@@ -10,12 +10,14 @@ import 'package:fl_clash/features/form/form_page.dart';
 import 'package:fl_clash/features/form/form_row.dart';
 import 'package:fl_clash/l10n/l10n.dart';
 import 'package:fl_clash/models/custom_proxy_names.dart';
-import 'package:fl_clash/models/models.dart' show Group, Proxy, ProxyExt;
+import 'package:fl_clash/models/models.dart'
+    show Group, Profile, Proxy, ProxyExt;
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/ui/ui.dart';
 import 'package:fl_clash/views/access.dart';
+import 'package:fl_clash/views/config/general.dart' show startupItems;
 import 'package:fl_clash/views/dashboard/widgets/widgets.dart';
 import 'package:fl_clash/views/proxies/card.dart';
 import 'package:fl_clash/views/proxies/proxies.dart';
@@ -86,13 +88,21 @@ class PanelAccount {
     this.stats, {
     this.overview,
     this.subscriptions,
-  });
+  }) : localProfile = null;
+  const PanelAccount.local(Profile profile)
+    : localProfile = profile,
+      user = const {},
+      subscription = const {},
+      stats = const [],
+      overview = null,
+      subscriptions = null;
+  final Profile? localProfile;
   final PanelSubscriptions? subscriptions;
   final Future<PanelOverview>? overview;
   final PanelData user;
   final PanelData subscription;
   final List<dynamic> stats;
-  String get email => user['email'] as String;
+  String get email => user['email'] as String? ?? '';
   String? get link {
     try {
       return panelSubscription('${subscription['subscribe_url']}').toString();
@@ -339,7 +349,7 @@ class _PanelState extends ConsumerState<UserPanel> {
                         },
                 ),
               if (!mobile) const PanelThemeButton(),
-              if (!mobile)
+              if (!mobile && widget.account.localProfile == null)
                 IconButton(
                   tooltip: widget.account.email,
                   icon: const GlyphIcon(AppGlyphs.account),

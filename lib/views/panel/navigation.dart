@@ -153,6 +153,7 @@ class _Settings extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = context.appLocalizations;
+    final local = panel.account.localProfile != null;
     Widget row(_Page page) {
       final (name, glyph) = page.item(l);
       return ListItem(
@@ -178,18 +179,32 @@ class _Settings extends StatelessWidget {
             spacing: 16,
             children: [
               group([
-                ListItem(
-                  leading: const GlyphIcon(AppGlyphs.account),
-                  title: Text(l.panelProfile),
-                  subtitle: Text(panel.account.email),
-                  onTap: () => go(_Page.profile),
-                ),
+                if (!local)
+                  ListItem(
+                    leading: const GlyphIcon(AppGlyphs.account),
+                    title: Text(l.panelProfile),
+                    subtitle: Text(panel.account.email),
+                    onTap: () => go(_Page.profile),
+                  ),
                 PanelHostButton(
                   host: panel.api.host,
                   select: panel.busy ? null : panel.selectHost,
                 ),
               ]),
-              group([row(_Page.plans), row(_Page.orders), row(_Page.cards)]),
+              if (!local)
+                group([row(_Page.plans), row(_Page.orders), row(_Page.cards)]),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: 6,
+                children: [
+                  Text(
+                    l.startupAndBackground,
+                    style: AppTextStyle.headline.of(context),
+                  ),
+                  group(startupItems(l)),
+                  Text(l.autoRunDesc, style: AppTextStyle.footnote.of(context)),
+                ],
+              ),
               group([
                 ListItem.open(
                   leading: const GlyphIcon(AppGlyphs.paintbrush),
@@ -205,9 +220,12 @@ class _Settings extends StatelessWidget {
                 row(_Page.studio),
                 row(_Page.servers),
               ]),
-              group([row(_Page.docs), row(_Page.tickets), row(_Page.invite)]),
+              group([
+                row(_Page.docs),
+                if (!local) ...[row(_Page.tickets), row(_Page.invite)],
+              ]),
               TextButton(
-                onPressed: panel.busy ? null : panel.logout,
+                onPressed: panel.busy && !local ? null : panel.logout,
                 child: Text(l.panelLogout),
               ),
               group([row(_Page.about)]),

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/common/panel_storage.dart';
 import 'package:fl_clash/common/panel_subscriptions.dart';
 import 'package:fl_clash/common/xboard.dart';
 import 'package:fl_clash/providers/actions/panel_profile.dart';
@@ -10,7 +11,6 @@ import 'package:fl_clash/ui/ui.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import 'panel.dart';
 
@@ -24,11 +24,6 @@ class PanelGate extends ConsumerStatefulWidget {
 }
 
 class _PanelGateState extends ConsumerState<PanelGate> {
-  static const _key = 'zd.panel.session';
-  static const _hostKey = 'zd.panel.host';
-  static const _vault = FlutterSecureStorage(
-    mOptions: MacOsOptions(usesDataProtectionKeychain: false),
-  );
   late final _api = widget.createClient?.call() ?? Xboard();
   late final PanelProfile _profile;
   Timer? _timer;
@@ -59,19 +54,27 @@ class _PanelGateState extends ConsumerState<PanelGate> {
 
   Future<void> _restore() async {
     try {
-      final preferred = await _vault.read(key: _hostKey);
+      _api.session = await PanelStorage.session();
+      final preferred = await PanelStorage.host();
       if (preferred != null && panelHosts.contains(preferred)) {
         _api.selectHost(preferred);
       }
-      _api.session = PanelSession.decode(await _vault.read(key: _key));
     } catch (_) {
       _volatile = true;
     }
     if (!mounted) return;
     try {
       if (_api.session != null) {
+        final cached = ref.read(currentProfileProvider);
+        if (!widget.skipAutoSetup && cached != null && isPanelProfile(cached)) {
+          setState(() {
+            _account = PanelAccount.local(cached);
+            _restoring = false;
+          });
+        }
         await _sync(skipSetup: widget.skipAutoSetup);
-      } else if (ref.read(profilesProvider).isNotEmpty || system.isAndroid) {
+      } else if (!_volatile &&
+          (ref.read(profilesProvider).isNotEmpty || system.isAndroid)) {
         await _profile.clear();
       }
     } catch (error) {
@@ -102,7 +105,7 @@ class _PanelGateState extends ConsumerState<PanelGate> {
       _busy = true;
     });
     try {
-      await _vault.write(key: _hostKey, value: host);
+      await PanelStorage.saveHost(host);
     } catch (_) {
       _volatile = true;
     } finally {
@@ -120,10 +123,13 @@ class _PanelGateState extends ConsumerState<PanelGate> {
     });
     try {
       await action();
+      if (!mounted) return;
       final session = _api.session;
       if (session == null) throw const PanelFailure();
+      if (ref.read(profilesProvider).isNotEmpty) await _profile.clear();
+      if (!mounted || _api.session != session) return;
       try {
-        await _vault.write(key: _key, value: session.encode());
+        await PanelStorage.save(session);
         _volatile = false;
       } catch (_) {
         _volatile = true;
@@ -148,7 +154,7 @@ class _PanelGateState extends ConsumerState<PanelGate> {
       _expired = expired;
     });
     try {
-      await Future.wait([_vault.delete(key: _key), _profile.clear()]);
+      await Future.wait([PanelStorage.clear(), _profile.clear()]);
     } catch (error) {
       _failure = error;
     } finally {
@@ -196,7 +202,8 @@ class _PanelGateState extends ConsumerState<PanelGate> {
       );
       if (switching && subscriptions.unavailable) throw const PanelFailure();
       final sub = subscriptions.subscription;
-      if (system.isAndroid && _account == null && !skipSetup) {
+      final firstSync = _account == null || _account!.localProfile != null;
+      if (system.isAndroid && firstSync && !skipSetup) {
         await ref.read(systemActionProvider.notifier).initializeAccessControl();
         if (!mounted || _api.session != session) return;
       }
@@ -211,7 +218,7 @@ class _PanelGateState extends ConsumerState<PanelGate> {
         );
         _api.session = session = next;
         try {
-          await _vault.write(key: _key, value: next.encode());
+          await PanelStorage.save(next);
         } catch (_) {
           _volatile = true;
         }

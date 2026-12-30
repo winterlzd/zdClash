@@ -261,32 +261,41 @@ ConfigToggleItem _appSettingToggle({
   );
 }
 
+List<Widget> startupItems(
+  AppLocalizations appLocalizations, {
+  bool includeSilentLaunch = false,
+}) {
+  return [
+    if (system.isDesktop || system.isAndroid)
+      _appSettingToggle(
+        title: (l) => l.autoLaunch,
+        select: (state) => state.autoLaunch,
+        update: (state, value) => state.copyWith(autoLaunch: value),
+      ),
+    if (system.isDesktop && includeSilentLaunch)
+      _appSettingToggle(
+        title: (l) => l.silentLaunch,
+        select: (state) => state.silentLaunch,
+        update: (state, value) => state.copyWith(silentLaunch: value),
+      ),
+    _appSettingToggle(
+      title: (l) => l.autoRun,
+      select: (state) => state.autoRun,
+      update: (state, value) => state.copyWith(autoRun: value),
+    ),
+    ListItem.open(
+      title: Text(appLocalizations.onDemand),
+      widget: const OnDemandView(),
+    ),
+  ];
+}
+
 class GeneralView extends ConsumerWidget {
   const GeneralView({super.key});
 
   List<Widget> _startupItems(AppLocalizations appLocalizations) {
     return [
-      if (system.isDesktop || system.isAndroid)
-        _appSettingToggle(
-          title: (l) => l.autoLaunch,
-          select: (state) => state.autoLaunch,
-          update: (state, value) => state.copyWith(autoLaunch: value),
-        ),
-      if (system.isDesktop)
-        _appSettingToggle(
-          title: (l) => l.silentLaunch,
-          select: (state) => state.silentLaunch,
-          update: (state, value) => state.copyWith(silentLaunch: value),
-        ),
-      _appSettingToggle(
-        title: (l) => l.autoRun,
-        select: (state) => state.autoRun,
-        update: (state, value) => state.copyWith(autoRun: value),
-      ),
-      ListItem.open(
-        title: Text(appLocalizations.onDemand),
-        widget: const OnDemandView(),
-      ),
+      ...startupItems(appLocalizations, includeSilentLaunch: true),
       _appSettingToggle(
         title: (l) => l.minimizeOnExit,
         select: (state) => state.minimizeOnExit,

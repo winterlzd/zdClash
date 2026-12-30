@@ -97,14 +97,17 @@ class Bootstrap {
     _bootDecision = await bootGuard.evaluate(
       profileId: config.currentProfileId,
     );
+    final profiles = panelProfiles(await database.profilesDao.query().get());
+    final selected = _bootDecision.isDegraded
+        ? null
+        : await cachedPanelProfileId(profiles, config.currentProfileId);
     config = config.copyWith(
-      currentProfileId: null,
+      currentProfileId: selected,
       hotKeyActions: const [],
       networkProps: NetworkProps(bypassDomain: platformDefaultBypassDomain),
       vpnProps: defaultVpnProps,
       appSettingProps: config.appSettingProps.copyWith(
         silentLaunch: false,
-        autoRun: false,
         autoCheckUpdate: false,
         statusCardExitAddress: true,
         checkCertificate: true,
@@ -157,8 +160,7 @@ class Bootstrap {
           darkSeed: dynamicColor.darkSeed,
           accentColor: dynamicColor.accentColor,
         );
-    final profiles = await database.profilesDao.query().get();
-    container.read(profilesProvider.notifier).reorder(panelProfiles(profiles));
+    container.read(profilesProvider.notifier).reorder(profiles);
     loadAppLocalizations(
       getLocaleForString(config.appSettingProps.locale) ??
           WidgetsBinding.instance.platformDispatcher.locale,
@@ -202,7 +204,11 @@ class Bootstrap {
     await _container.read(coreActionProvider.notifier).startCore();
     try {
       if (!_bootDecision.isDegraded) {
-        await _container.read(setupActionProvider.notifier).initStatus();
+        await _container
+            .read(setupActionProvider.notifier)
+            .initStatus(
+              allowAutoRun: _container.read(currentProfileIdProvider) != null,
+            );
       }
     } finally {
       // The screens hold their loading state until this, failed start or not.

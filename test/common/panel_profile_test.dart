@@ -10,6 +10,7 @@ import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/actions/panel_profile.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
@@ -84,6 +85,36 @@ void main() {
     api = _Api()..session = const PanelSession('net.zdk.cool', 'example');
     addTearDown(api.close);
   });
+
+  test(
+    'offline startup requires the selected, unexpired local file and session',
+    () async {
+      FlutterSecureStorage.setMockInitialValues({});
+      addTearDown(() => FlutterSecureStorage.setMockInitialValues({}));
+      await profiles.synchronize(api, email, subscription);
+      final saved = container.read(currentProfileProvider)!;
+      Future<int?> restore(Profile profile) =>
+          cachedPanelProfileId([profile], saved.id);
+      expect(await restore(saved), isNull);
+      FlutterSecureStorage.setMockInitialValues({
+        'zd.panel.session': api.session!.encode(),
+      });
+      expect(await restore(saved), saved.id);
+      expect(await restore(saved.copyWith(id: 0)), isNull);
+      expect(await restore(saved.copyWith(url: 'https://example.org')), isNull);
+      expect(
+        await restore(
+          saved.copyWith(subscriptionInfo: const SubscriptionInfo(expire: 1)),
+        ),
+        isNull,
+      );
+      final file = await saved.file;
+      await file.writeAsString('');
+      expect(await restore(saved), isNull);
+      await file.delete();
+      expect(await restore(saved), isNull);
+    },
+  );
 
   test(
     'a database read during a write cannot bring back an external subscription',

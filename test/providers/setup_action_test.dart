@@ -2375,26 +2375,26 @@ void main() {
       },
     );
 
-    test('starts the core when autoRun is enabled', () async {
-      container.read(appSettingProvider.notifier).value = const AppSettingProps(
-        autoRun: true,
-      );
-
-      await container.read(setupActionProvider.notifier).initStatus();
-
-      expect(action.coreRunningCalls, [true]);
-    });
-
-    test('only applies the profile when autoRun is disabled', () async {
-      container.read(appSettingProvider.notifier).value = const AppSettingProps(
-        autoRun: false,
-      );
-
-      await container.read(setupActionProvider.notifier).initStatus();
-
-      expect(action.coreRunningCalls, isEmpty);
-      expect(action.applyProfileCalls, 1);
-    });
+    for (final (enabled, allowed) in [
+      (true, true),
+      (true, false),
+      (false, true),
+    ]) {
+      test('restore with autoRun=$enabled and allowed=$allowed', () async {
+        container.read(appSettingProvider.notifier).value = AppSettingProps(
+          autoRun: enabled,
+        );
+        final setup = container.read(setupActionProvider.notifier);
+        await setup.initStatus(allowAutoRun: allowed);
+        expect(container.read(appSettingProvider).autoRun, enabled);
+        if (enabled && allowed) {
+          expect(action.coreRunningCalls, [true]);
+        } else {
+          expect(action.coreRunningCalls, isEmpty);
+          expect(action.applyProfileCalls, 1);
+        }
+      });
+    }
 
     test('takes over a run the service already has and pushes its config '
         'again', () async {

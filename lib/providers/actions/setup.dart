@@ -161,9 +161,9 @@ class SetupAction extends _$SetupAction
     );
   }
 
-  Future<void> initStatus() async {
+  Future<void> initStatus({bool allowAutoRun = true}) async {
     observeService();
-    if (_initialRun == null) await _restoreStatus();
+    if (_initialRun == null) await _restoreStatus(allowAutoRun);
     if (_initialRun == null) {
       await globalState.safeRun(() => applyProfile(force: true));
     }
@@ -174,9 +174,9 @@ class SetupAction extends _$SetupAction
     }
   }
 
-  Future<void> _restoreStatus() async {
+  Future<void> _restoreStatus(bool allowAutoRun) async {
     final previous = _runs.latest;
-    final autoRun = ref.read(appSettingProvider).autoRun;
+    final autoRun = allowAutoRun && ref.read(appSettingProvider).autoRun;
     final (revision, snapshot) =
         _android?.restore(autoRun) ?? (null, restoreService(autoRun));
     final original = RunRequest(revision: revision);

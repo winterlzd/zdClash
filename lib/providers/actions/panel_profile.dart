@@ -1,7 +1,9 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:crypto/crypto.dart';
 import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/common/panel_storage.dart';
 import 'package:fl_clash/common/xboard.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
@@ -21,6 +23,28 @@ bool isPanelProfile(Profile p) =>
 
 List<Profile> panelProfiles(List<Profile> rows) =>
     rows.where(isPanelProfile).toList();
+
+Future<int?> cachedPanelProfileId(List<Profile> rows, int? selected) async {
+  if (rows.length != 1) return null;
+  final profile = rows.single;
+  if (!isPanelProfile(profile) || profile.id != selected) return null;
+  final info = profile.subscriptionInfo;
+  if (info == null ||
+      info.expire > 0 &&
+          info.expire * 1000 <= DateTime.now().millisecondsSinceEpoch) {
+    return null;
+  }
+  try {
+    if (await (await profile.file).length() == 0) return null;
+  } on FileSystemException {
+    return null;
+  }
+  try {
+    return await PanelStorage.session() == null ? null : profile.id;
+  } catch (_) {
+    return null;
+  }
+}
 
 class PanelProfileStore extends Profiles {
   @override

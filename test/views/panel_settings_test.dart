@@ -1,6 +1,12 @@
+import 'dart:async';
+
 import 'package:fl_clash/common/xboard.dart';
+import 'package:fl_clash/enum/enum.dart';
+import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
+import 'package:fl_clash/views/config/on_demand.dart';
+import 'package:fl_clash/views/dashboard/widgets/status_card.dart';
 import 'package:fl_clash/views/panel/gate.dart';
 import 'package:fl_clash/views/panel/panel.dart';
 import 'package:flutter/widgets.dart';
@@ -12,7 +18,23 @@ import 'package:package_info_plus/package_info_plus.dart';
 import '../helpers/test_app.dart';
 import '../helpers/test_profiles.dart';
 
+class _Setup extends SetupAction {
+  @override
+  Future<bool> setRunning(bool running, {bool initialize = false}) async {
+    expect(running, isFalse);
+    return true;
+  }
+}
+
+class _Toggle extends CommonAction {
+  int taps = 0;
+
+  @override
+  void toggleRunning() => taps++;
+}
+
 class _Api extends Xboard {
+  Completer<void>? slowInfo;
   PanelData? draft;
   int usage = 128;
   bool revoked = false;
@@ -24,6 +46,7 @@ class _Api extends Xboard {
     String? method,
     Map<String, String>? query,
   }) async {
+    if (endpoint == 'info') await slowInfo?.future;
     if (endpoint.startsWith('rule-studio/')) draft = body;
     if (endpoint == 'sub-tokens' && offline) throw const PanelFailure();
     final value = switch (endpoint) {
@@ -111,8 +134,9 @@ void main() {
     WidgetTester tester, {
     Size size = const Size(360, 810),
     int? subId,
+    Completer<void>? slowInfo,
   }) async {
-    api = _Api();
+    api = _Api()..slowInfo = slowInfo;
     FlutterSecureStorage.setMockInitialValues({
       'zd.panel.session': PanelSession(
         panelHosts.first,
@@ -127,7 +151,23 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     final container = ProviderContainer(
       overrides: [
-        profilesProvider.overrideWith(TestProfiles.new),
+        profilesProvider.overrideWith(
+          () => TestProfiles([
+            if (slowInfo != null)
+              const Profile(
+                id: 123,
+                label: 'Zhendong',
+                type: ProfileType.url,
+                autoUpdate: false,
+                autoUpdateDuration: Duration.zero,
+                subscriptionInfo: SubscriptionInfo(total: 2048),
+              ),
+          ]),
+        ),
+        if (slowInfo != null)
+          currentProfileIdProvider.overrideWithBuild((_, _) => 123),
+        commonActionProvider.overrideWith(_Toggle.new),
+        setupActionProvider.overrideWith(_Setup.new),
         initProvider.overrideWithBuild((_, _) => true),
       ],
     );
@@ -143,7 +183,11 @@ void main() {
         ),
       ),
     );
-    await tester.pumpAndSettle();
+    if (slowInfo != null) {
+      await tester.pump(const Duration(milliseconds: 300));
+    } else {
+      await tester.pumpAndSettle();
+    }
   }
 
   Future<void> tap(WidgetTester tester, String label) async {
@@ -153,6 +197,61 @@ void main() {
     await tester.tap(target);
     await tester.pumpAndSettle();
   }
+
+  testWidgets(
+    'the cached switch and settings work while the panel is unreachable',
+    (tester) async {
+      final slow = Completer<void>();
+      await pump(tester, slowInfo: slow, subId: 8);
+      expect(find.byType(StatusCard), findsOneWidget);
+      expect(find.text('本地'), findsOneWidget);
+      expect(find.text('主订阅'), findsNothing);
+      await tester.tap(find.byTooltip('启动'));
+      final action = globalState.container.read(commonActionProvider.notifier);
+      expect((action as _Toggle).taps, 1);
+      await tester.tap(find.text('设置').last);
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('自启动'), findsOneWidget);
+      slow.completeError(const PanelFailure());
+      await tester.pumpAndSettle();
+      expect(globalState.container.read(currentProfileIdProvider), 123);
+      await tester.tap(find.text('仪表盘').last);
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.byType(StatusCard), findsOneWidget);
+      expect(tester.widget<UserPanel>(find.byType(UserPanel)).error, isNotNull);
+    },
+  );
+
+  testWidgets(
+    'an expired session clears the local profile even during a slow refresh',
+    (tester) async {
+      final slow = Completer<void>();
+      await pump(tester, slowInfo: slow);
+      expect(find.byType(StatusCard), findsOneWidget);
+      api.session = null;
+      api.onExpired!();
+      slow.complete();
+      await tester.pumpAndSettle();
+      expect(find.byType(PanelLogin), findsOneWidget);
+      expect(globalState.container.read(profilesProvider), isEmpty);
+      expect(await const FlutterSecureStorage().readAll(), isEmpty);
+    },
+  );
+
+  testWidgets(
+    'startup switches update the app settings and open Wi-Fi exclusions',
+    (tester) async {
+      await pump(tester);
+      await tap(tester, '设置');
+      await tap(tester, '自启动');
+      await tap(tester, '自动运行');
+      final settings = globalState.container.read(appSettingProvider);
+      expect(settings.autoLaunch, isTrue);
+      expect(settings.autoRun, isTrue);
+      await tap(tester, '按需运行');
+      expect(find.byType(OnDemandView), findsOneWidget);
+    },
+  );
 
   testWidgets('sub-proxy drives dashboard quota, sharing and timed refresh', (
     tester,

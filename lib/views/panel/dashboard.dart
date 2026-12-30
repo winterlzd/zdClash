@@ -179,6 +179,18 @@ class _Subscription extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = context.appLocalizations;
+    if (account.localProfile case final profile?) {
+      final expiry = profile.subscriptionInfo?.expire ?? 0;
+      return _Box(
+        l.panelDashboardName,
+        detail: [
+          l.local,
+          if (profile.lastUpdateDate case final updated?)
+            '${l.lastUpdated} ${_date(updated.millisecondsSinceEpoch ~/ 1000)}',
+          if (expiry > 0) '${l.expireTime} ${_date(expiry)}',
+        ].join('   ·   '),
+      );
+    }
     final sub = account.subscription;
     final plan = panelMap(sub['plan'])['name'];
     final reset = panelNumber(sub['reset_day']);

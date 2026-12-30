@@ -1211,7 +1211,7 @@ void main() {
 
 class _BootSetup extends SetupAction {
   @override
-  Future<void> initStatus() async {}
+  Future<void> initStatus({bool allowAutoRun = true}) async {}
 }
 
 class _BootUpdate extends UpdateAction {
