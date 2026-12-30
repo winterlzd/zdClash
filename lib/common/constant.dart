@@ -192,7 +192,7 @@ const profilesStoreKey = PageStorageKey<String>('profiles');
 
 const defaultPrimaryColor = 0xFF34C759;
 
-const maxLogsLength = 512;
+const maxLogsLength = 1024;
 const maxRequestsLength = 1000;
 const maxDnsQueriesLength = 512;
 const pausedMaxLogsLength = maxLogsLength * 2;

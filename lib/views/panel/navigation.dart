@@ -211,6 +211,67 @@ class _Settings extends StatelessWidget {
                 onPressed: panel.busy ? null : panel.logout,
                 child: Text(l.panelLogout),
               ),
+              group([row(_Page.about)]),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _PanelAbout extends StatelessWidget {
+  const _PanelAbout();
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.appLocalizations;
+    return SingleChildScrollView(
+      padding: EdgeInsets.fromLTRB(16, 32, 16, 32 + context.bottomInset),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 560),
+          child: Column(
+            spacing: 12,
+            children: [
+              Image.asset('assets/images/icon.png', width: 88, height: 88),
+              Text(appName, style: AppTextStyle.title1.of(context)),
+              Text(
+                'v${globalState.packageInfo.version}',
+                style: AppTextStyle.subheadline
+                    .of(context)
+                    .copyWith(color: context.colorScheme.onSurfaceVariant),
+              ),
+              const SizedBox(height: 8),
+              Card(
+                inert: true,
+                padding: const EdgeInsets.all(18),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: 14,
+                  children: [
+                    Text(l.panelOrigin, style: AppTextStyle.body.of(context)),
+                    ListItem(
+                      leading: const GlyphIcon(AppGlyphs.code),
+                      title: const Text('FlClash'),
+                      subtitle: const Text('v0.9.7 · 3bd22c49'),
+                      trailing: const GlyphIcon(AppGlyphs.openExternal),
+                      onTap: () => dialogs.openUrl(
+                        'https://github.com/concord-net/FlClash/tree/3bd22c49',
+                      ),
+                    ),
+                    ListItem(
+                      leading: const GlyphIcon(AppGlyphs.rules),
+                      title: Text(l.disclaimerLicenseTitle),
+                      subtitle: const Text('GNU GPL v3'),
+                      trailing: const GlyphIcon(AppGlyphs.openExternal),
+                      onTap: () => dialogs.openUrl(
+                        'https://www.gnu.org/licenses/gpl-3.0.html',
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ],
           ),
         ),

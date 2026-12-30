@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/common/panel_subscriptions.dart';
 import 'package:fl_clash/common/xboard.dart';
 import 'package:fl_clash/providers/actions/panel_profile.dart';
 import 'package:fl_clash/providers/providers.dart';
@@ -155,9 +156,14 @@ class _PanelGateState extends ConsumerState<PanelGate> {
     }
   }
 
-  Future<void> _sync({bool skipSetup = false}) async {
-    final session = _api.session;
+  Future<void> _sync({
+    bool skipSetup = false,
+    bool switching = false,
+    int? id,
+  }) async {
+    var session = _api.session;
     if (_busy || session == null) return;
+    final selected = switching ? id : session.subId;
     _timer?.cancel();
     setState(() {
       _busy = true;
@@ -168,6 +174,10 @@ class _PanelGateState extends ConsumerState<PanelGate> {
         _api.get('info'),
         _api.get('getSubscribe'),
         _api.get('getStat').catchError((Object _) => []),
+        if (selected != null)
+          _api.get('sub-tokens')
+        else
+          _api.get('sub-tokens').catchError((Object _) => null),
       ], eagerError: true);
       if (!mounted || _api.session != session) return;
       final user = panelMap(values.first);
@@ -175,22 +185,52 @@ class _PanelGateState extends ConsumerState<PanelGate> {
       if (email is! String || email.isEmpty || values[1] is! PanelData) {
         throw PanelRequestFailure(session.host, PanelIssue.response);
       }
-      final account = PanelAccount(
-        user,
+      final tokens = panelMap(values[3]);
+      if (selected != null && tokens['tokens'] is! List) {
+        throw const PanelFailure();
+      }
+      final subscriptions = PanelSubscriptions(
         panelMap(values[1]),
-        values[2] is List ? values[2] as List : [],
-        overview: PanelOverview.load(_api),
+        tokens,
+        selected,
       );
+      if (switching && subscriptions.unavailable) throw const PanelFailure();
+      final sub = subscriptions.subscription;
       if (system.isAndroid && _account == null && !skipSetup) {
         await ref.read(systemActionProvider.notifier).initializeAccessControl();
         if (!mounted || _api.session != session) return;
       }
-      setState(() => _account = account);
+      if (switching) {
+        await _profile.synchronize(_api, email, sub);
+        if (!mounted || _api.session != session) return;
+        final next = PanelSession(
+          session.host,
+          session.authorization,
+          marker: session.marker,
+          subId: selected,
+        );
+        _api.session = session = next;
+        try {
+          await _vault.write(key: _key, value: next.encode());
+        } catch (_) {
+          _volatile = true;
+        }
+        if (!mounted || _api.session != next) return;
+      }
+      setState(
+        () => _account = PanelAccount(
+          user,
+          sub,
+          values[2] is List ? values[2] as List : [],
+          subscriptions: subscriptions,
+          overview: PanelOverview.load(_api, tokens),
+        ),
+      );
       if (skipSetup) {
         _failure = const PanelFailure();
         return;
       }
-      await _profile.synchronize(_api, email, account.subscription);
+      if (!switching) await _profile.synchronize(_api, email, sub);
     } catch (error) {
       if (_api.session == session) _failure = error;
     } finally {
@@ -224,6 +264,7 @@ class _PanelGateState extends ConsumerState<PanelGate> {
         refresh: _sync,
         logout: _logout,
         selectHost: _selectHost,
+        selectSubscription: (id) => _sync(switching: true, id: id),
       );
     }
     if (_api.session != null) {

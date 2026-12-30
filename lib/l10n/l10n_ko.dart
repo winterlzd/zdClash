@@ -12,6 +12,37 @@ class AppLocalizationsKo extends AppLocalizations {
   String get panelBrand => 'zdClash';
 
   @override
+  String get panelSubProxy => '하위 프록시';
+
+  @override
+  String get panelAccountTraffic => '계정 총 트래픽';
+
+  @override
+  String get panelMain => '기본 구독';
+
+  @override
+  String get panelShared => '기본 한도 공유';
+
+  @override
+  String get panelUnavailable => '하위 프록시를 사용할 수 없습니다. 다시 선택하세요.';
+
+  @override
+  String get panelTarget => '라우팅 대상';
+
+  @override
+  String get panelOrigin =>
+      'zdClash는 오픈 소스 프로젝트 FlClash에서 파생되었으며 GNU GPL v3에 따라 배포됩니다.';
+
+  @override
+  String get panelScenes => '서비스별 라우팅';
+
+  @override
+  String get panelEntry => '진입 노드';
+
+  @override
+  String get panelExit => '출구 노드';
+
+  @override
   String get panelDashboardName => 'Zhendong 프록시';
 
   @override

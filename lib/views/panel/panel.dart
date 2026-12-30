@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/common/panel_subscriptions.dart';
 import 'package:fl_clash/common/panel_traffic.dart';
 import 'package:fl_clash/common/xboard.dart';
 import 'package:fl_clash/enum/enum.dart';
@@ -11,6 +12,7 @@ import 'package:fl_clash/l10n/l10n.dart';
 import 'package:fl_clash/models/custom_proxy_names.dart';
 import 'package:fl_clash/models/models.dart' show Group, Proxy, ProxyExt;
 import 'package:fl_clash/providers/providers.dart';
+import 'package:fl_clash/state.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/ui/ui.dart';
 import 'package:fl_clash/views/access.dart';
@@ -21,12 +23,14 @@ import 'package:fl_clash/views/theme.dart';
 import 'package:fl_clash/widgets/active_polling.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:markdown/markdown.dart' as md;
 import 'package:url_launcher/url_launcher.dart';
 
 part 'dashboard.dart';
 part 'overview.dart';
 part 'servers.dart';
 part 'sections.dart';
+part 'article.dart';
 part 'billing.dart';
 part 'traffic.dart';
 part 'plans.dart';
@@ -41,6 +45,7 @@ enum _Page {
   servers,
   proxies,
   settings,
+  about,
   studio,
   plans,
   orders,
@@ -60,6 +65,7 @@ enum _Page {
     servers => (l.panelServers, AppGlyphs.radar),
     proxies => (l.proxies, AppGlyphs.proxies),
     settings => (l.settings, AppGlyphs.settings),
+    about => (l.about, AppGlyphs.info),
     studio => (l.panelStudio, AppGlyphs.split),
     plans => (l.panelPlans, AppGlyphs.resourceBox),
     orders || order => (l.panelOrders, AppGlyphs.profiles),
@@ -74,7 +80,14 @@ enum _Page {
 }
 
 class PanelAccount {
-  const PanelAccount(this.user, this.subscription, this.stats, {this.overview});
+  const PanelAccount(
+    this.user,
+    this.subscription,
+    this.stats, {
+    this.overview,
+    this.subscriptions,
+  });
+  final PanelSubscriptions? subscriptions;
   final Future<PanelOverview>? overview;
   final PanelData user;
   final PanelData subscription;
@@ -198,6 +211,7 @@ class UserPanel extends ConsumerStatefulWidget {
     required this.refresh,
     required this.logout,
     this.selectHost,
+    this.selectSubscription,
   });
   final Xboard api;
   final PanelAccount account;
@@ -206,6 +220,7 @@ class UserPanel extends ConsumerStatefulWidget {
   final Future<void> Function() refresh;
   final Future<void> Function() logout;
   final ValueChanged<String>? selectHost;
+  final ValueChanged<int?>? selectSubscription;
 
   @override
   ConsumerState<UserPanel> createState() => _PanelState();
@@ -300,60 +315,72 @@ class _PanelState extends ConsumerState<UserPanel> {
       isMobileView: mobile,
     );
     return Padding(
-      padding: EdgeInsets.fromLTRB(controls.width + 10, 6, 10, 6),
-      child: Row(
-        children: [
-          if (detail || !mobile)
-            IconButton(
-              tooltip: detail ? l.back : l.sidebar,
-              icon: GlyphIcon(
-                detail ? AppGlyphs.arrowBack : AppGlyphs.appsList,
-              ),
-              onPressed: detail
-                  ? _back
-                  : () => setState(() => _collapsed = !_collapsed),
-            ),
-          if (!mobile)
-            SizedBox(
-              width: 190,
-              child: Text(
-                l.panelBrand,
-                style: AppTextStyle.headline.of(context),
-              ),
-            ),
-          Expanded(
-            child: Text(
-              _page.item(l).$1,
-              overflow: TextOverflow.ellipsis,
-              style: AppTextStyle.title3.of(context, emphasized: true),
-            ),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      child: SizedBox(
+        height: math.max(44, MediaQuery.textScalerOf(context).scale(26)),
+        child: NavigationToolbar(
+          leading: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SizedBox(width: controls.width),
+              if (detail || !mobile)
+                IconButton(
+                  tooltip: detail ? l.back : l.sidebar,
+                  icon: GlyphIcon(
+                    detail ? AppGlyphs.arrowBack : AppGlyphs.appsList,
+                  ),
+                  onPressed: detail
+                      ? _back
+                      : () => setState(() => _collapsed = !_collapsed),
+                ),
+              if (!mobile)
+                Text(l.panelBrand, style: AppTextStyle.headline.of(context)),
+            ],
           ),
-          if (_page != _Page.assistant && _page != _Page.settings)
-            IconButton(
-              tooltip: l.update,
-              icon: const GlyphIcon(AppGlyphs.refresh),
-              onPressed: widget.busy
-                  ? null
-                  : () {
-                      setState(() => _revision++);
-                      unawaited(widget.refresh());
-                    },
-            ),
-          if (!mobile) const PanelThemeButton(),
-          if (!mobile)
-            IconButton(
-              tooltip: widget.account.email,
-              icon: const GlyphIcon(AppGlyphs.account),
-              onPressed: () => _go(_Page.profile),
-            ),
-        ],
+          middle: Text(
+            _page.item(l).$1,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AppTextStyle.title3.of(context, emphasized: true),
+          ),
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (_page != _Page.assistant &&
+                  _page != _Page.settings &&
+                  _page != _Page.about)
+                IconButton(
+                  tooltip: l.update,
+                  icon: const GlyphIcon(AppGlyphs.refresh),
+                  onPressed: widget.busy
+                      ? null
+                      : () {
+                          setState(() => _revision++);
+                          unawaited(widget.refresh());
+                        },
+                ),
+              if (!mobile) const PanelThemeButton(),
+              if (!mobile)
+                IconButton(
+                  tooltip: widget.account.email,
+                  icon: const GlyphIcon(AppGlyphs.account),
+                  onPressed: () => _go(_Page.profile),
+                ),
+            ],
+          ),
+        ),
       ),
     );
   }
 
   Widget _body() => switch (_page) {
-    _Page.dashboard => _Dashboard(account: widget.account, go: _go),
+    _Page.dashboard => _Dashboard(
+      account: widget.account,
+      go: _go,
+      select: widget.busy ? null : widget.selectSubscription,
+    ),
     _Page.settings => _Settings(panel: widget, go: _go),
+    _Page.about => const _PanelAbout(),
     _Page.servers => _Servers(api: widget.api, go: _go, revision: _revision),
     _Page.proxies =>
       ref.watch(currentProfileProvider.select((p) => p != null))

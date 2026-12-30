@@ -1,7 +1,12 @@
 part of 'panel.dart';
 
 class _Dashboard extends ConsumerWidget {
-  const _Dashboard({required this.account, required this.go});
+  const _Dashboard({
+    required this.account,
+    required this.go,
+    required this.select,
+  });
+  final ValueChanged<int?>? select;
   final PanelAccount account;
   final _Go go;
 
@@ -14,12 +19,12 @@ class _Dashboard extends ConsumerWidget {
       builder: (context, box) {
         final wide =
             box.maxWidth >= 800 * MediaQuery.textScalerOf(context).scale(1);
-        Widget pair(Widget first, Widget second, {int span = 1}) => wide
+        Widget pair(Widget first, Widget second) => wide
             ? Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 spacing: 14,
                 children: [
-                  Expanded(flex: span, child: first),
+                  Expanded(child: first),
                   Expanded(child: second),
                 ],
               )
@@ -37,20 +42,22 @@ class _Dashboard extends ConsumerWidget {
                 spacing: 14,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  if (!ready)
-                    subscription
-                  else
+                  if (ready && wide)
                     pair(
-                      subscription,
-                      const Column(
-                        spacing: 12,
-                        children: [
-                          RepaintBoundary(child: StatusCard()),
-                          ConnectionStatsCard(connectionsOnly: true),
-                        ],
-                      ),
-                      span: box.maxWidth >= 1060 ? 2 : 1,
+                      const RepaintBoundary(child: StatusCard()),
+                      const ConnectionStatsCard(connectionsOnly: true),
+                    )
+                  else if (ready)
+                    const RepaintBoundary(child: StatusCard()),
+                  subscription,
+                  if (account.subscriptions case final subscriptions?)
+                    _SubscriptionPicker(
+                      subscriptions: subscriptions,
+                      select: select,
+                      manage: () => go(_Page.profile),
                     ),
+                  if (ready && !wide)
+                    const ConnectionStatsCard(connectionsOnly: true),
                   if (account.overview case final overview?)
                     FutureBuilder<PanelOverview>(
                       future: overview,
@@ -93,6 +100,62 @@ class _Dashboard extends ConsumerWidget {
   }
 }
 
+class _SubscriptionPicker extends StatelessWidget {
+  const _SubscriptionPicker({
+    required this.subscriptions,
+    required this.select,
+    required this.manage,
+  });
+  final PanelSubscriptions subscriptions;
+  final ValueChanged<int?>? select;
+  final VoidCallback manage;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.appLocalizations;
+    final token = subscriptions.token;
+    final regions = panelRows(
+      token?['region_badges'],
+    ).map((r) => '${r['flag'] ?? ''} ${r['label'] ?? r['code']}').join(' · ');
+    final label = subscriptions.unavailable
+        ? l.panelUnavailable
+        : token?['name']?.toString() ?? l.panelMain;
+    return PopupAnchor(
+      targetBuilder: (open) => Card(
+        inert: true,
+        padding: EdgeInsets.zero,
+        child: ListItem(
+          leading: const GlyphIcon(AppGlyphs.link),
+          title: Text(l.panelSubProxy),
+          subtitle: Text([label, if (regions.isNotEmpty) regions].join(' · ')),
+          trailing: const GlyphIcon(AppGlyphs.chevronDown, size: 18),
+          onTap: select == null ? null : open,
+        ),
+      ),
+      popupBuilder: (_) => PopupMenu(
+        items: [
+          for (final id in <int?>[null, ...subscriptions.choices.keys])
+            PopupMenuItem(
+              label: id == null
+                  ? l.panelMain
+                  : '${subscriptions.choices[id]!['name']}',
+              checked: id == subscriptions.id,
+              onPressed: () {
+                if (context.mounted && subscriptions.id != id) select?.call(id);
+              },
+            ),
+          PopupMenuItem(
+            label: l.panelTokens,
+            section: const PopupMenuSection(),
+            glyph: AppGlyphs.settings,
+            onPressed: manage,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _Subscription extends StatelessWidget {
   const _Subscription({required this.account, required this.go});
   final PanelAccount account;
@@ -125,7 +188,9 @@ class _Subscription extends StatelessWidget {
                     .of(context, emphasized: true)
                     .copyWith(color: colors.primary),
               ),
-              if (plan != null)
+              if (account.subscriptions?.unavailable == true)
+                Text(l.panelUnavailable, style: TextStyle(color: colors.error))
+              else if (plan != null)
                 Text(
                   expired ? l.panelExpired : l.panelActive,
                   style: TextStyle(
@@ -169,7 +234,8 @@ class _Subscription extends StatelessWidget {
               ),
             ],
           ),
-          _traffic(context, sub, reset),
+          if (account.subscriptions?.unavailable != true)
+            _traffic(context, sub, reset),
           if (account.link case final link?) _share(l, link),
         ],
       ),
@@ -178,9 +244,12 @@ class _Subscription extends StatelessWidget {
 
   Widget _traffic(BuildContext context, PanelData sub, num reset) {
     final l = context.appLocalizations;
-    final used = panelNumber(sub['u']) + panelNumber(sub['d']);
+    final subscriptions = account.subscriptions;
+    final used =
+        subscriptions?.used ?? panelNumber(sub['u']) + panelNumber(sub['d']);
+    final shared = subscriptions?.shared ?? false;
     final total = panelNumber(sub['transfer_enable']);
-    final remain = math.max(0, total - used);
+    final remain = subscriptions?.remaining ?? math.max(0, total - used);
     return Card(
       inert: true,
       padding: const EdgeInsets.all(14),
@@ -189,16 +258,21 @@ class _Subscription extends StatelessWidget {
         spacing: 10,
         children: [
           Text(
-            '${l.usedTraffic}   ${_bytes(used)} / ${_bytes(total)}',
+            '${l.usedTraffic}   ${_bytes(used)} / ${shared ? l.panelShared : _bytes(total)}',
             style: AppTextStyle.headline.of(context),
           ),
           LinearProgressIndicator(
-            value: total <= 0 ? 0 : (used / total).clamp(0, 1),
+            value: total <= 0
+                ? 0
+                : ((shared ? total - remain : used) / total).clamp(0, 1),
           ),
           Text(
             '${l.panelRemaining}  ${_bytes(remain)}${reset > 0 ? '   ·   ${l.panelDaily} ${_bytes(remain / reset)}' : ''}',
           ),
-          Text('↑ ${_bytes(sub['u'])}     ↓ ${_bytes(sub['d'])}'),
+          if (subscriptions?.token == null ||
+              subscriptions?.token?['u'] != null &&
+                  subscriptions?.token?['d'] != null)
+            Text('↑ ${_bytes(sub['u'])}     ↓ ${_bytes(sub['d'])}'),
           Wrap(
             children: [
               TextButton(

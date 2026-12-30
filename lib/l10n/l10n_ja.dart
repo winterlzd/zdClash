@@ -12,6 +12,37 @@ class AppLocalizationsJa extends AppLocalizations {
   String get panelBrand => 'zdClash';
 
   @override
+  String get panelSubProxy => 'サブプロキシ';
+
+  @override
+  String get panelAccountTraffic => 'アカウントの総通信量';
+
+  @override
+  String get panelMain => 'メインサブスクリプション';
+
+  @override
+  String get panelShared => 'メインと共有';
+
+  @override
+  String get panelUnavailable => 'サブプロキシが利用できません。選び直してください。';
+
+  @override
+  String get panelTarget => 'ルーティング先';
+
+  @override
+  String get panelOrigin =>
+      'zdClash はオープンソースプロジェクト FlClash から派生し、GNU GPL v3 の下で配布されています。';
+
+  @override
+  String get panelScenes => 'サービス別ルーティング';
+
+  @override
+  String get panelEntry => '入口ノード';
+
+  @override
+  String get panelExit => '出口ノード';
+
+  @override
   String get panelDashboardName => 'Zhendong プロキシ';
 
   @override

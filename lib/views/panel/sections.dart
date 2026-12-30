@@ -171,6 +171,15 @@ class _SectionState extends State<_Section> {
         );
       }
       final data = snapshot.requireData;
+      if (widget.page == _Page.article) {
+        final doc = panelMap(data.first);
+        return _Article(
+          title: '${doc['title'] ?? l.panelDocs}',
+          body: '${doc['body'] ?? doc['content'] ?? ''}',
+          origin: Uri.https(api.host, '/'),
+          open: (url) => run(() => _open(url)),
+        );
+      }
       if (widget.page == _Page.studio) {
         return _Studio(data: panelMap(data.first), panel: widget.panel);
       }
@@ -194,7 +203,6 @@ class _SectionState extends State<_Section> {
         _Page.order => order(panelMap(data.first), panelRows(data.last)),
         _Page.cards => cards(panelMap(data.first)),
         _Page.docs => docs(data.first),
-        _Page.article => article(panelMap(data.first)),
         _Page.tickets => tickets(panelRows(data.first)),
         _Page.ticket => ticket(panelMap(data.first)),
         _Page.invite => invite(data),
@@ -249,22 +257,6 @@ class _SectionState extends State<_Section> {
                 ),
               ],
             ),
-    ];
-  }
-
-  List<Widget> article(PanelData doc) {
-    final body = _plain(doc['body'] ?? doc['content']);
-    return [
-      _Box(
-        '${doc['title'] ?? l.panelDocs}',
-        content: SelectableText(body),
-        actions: [
-          for (final url in RegExp(
-            r'''https://[^\s<>"')]+''',
-          ).allMatches(body).map((m) => m[0]!).toSet())
-            button(Uri.tryParse(url)?.host ?? l.link, () => _open(url)),
-        ],
-      ),
     ];
   }
 }

@@ -12,6 +12,36 @@ class AppLocalizationsZh extends AppLocalizations {
   String get panelBrand => 'zdClash';
 
   @override
+  String get panelSubProxy => '子代理';
+
+  @override
+  String get panelAccountTraffic => '账号总流量';
+
+  @override
+  String get panelMain => '主订阅';
+
+  @override
+  String get panelShared => '共享主配额';
+
+  @override
+  String get panelUnavailable => '子代理不可用，请重新选择';
+
+  @override
+  String get panelTarget => '路由目标';
+
+  @override
+  String get panelOrigin => 'zdClash 衍生自开源项目 FlClash，遵循 GNU GPL v3 开源协议。';
+
+  @override
+  String get panelScenes => '场景分流';
+
+  @override
+  String get panelEntry => '入口节点';
+
+  @override
+  String get panelExit => '出口节点';
+
+  @override
   String get panelDashboardName => 'Zhendong 代理';
 
   @override

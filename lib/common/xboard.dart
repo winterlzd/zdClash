@@ -77,7 +77,8 @@ Uri panelSubscription(String value) {
 }
 
 class PanelSession {
-  const PanelSession(this.host, this.authorization, {this.marker});
+  const PanelSession(this.host, this.authorization, {this.marker, this.subId});
+  final int? subId;
   final String host;
   final String authorization;
   final String? marker;
@@ -91,24 +92,28 @@ class PanelSession {
           'Origin': 'https://$host',
         };
 
-  String encode() => jsonEncode([host, authorization, ?marker]);
+  String encode() => jsonEncode([host, authorization, ?marker, ?subId]);
 
   static PanelSession? decode(String? value) {
     if (value == null) return null;
     try {
       final data = jsonDecode(value);
+      final subId = data is List && data.isNotEmpty && data.last is int
+          ? data.removeLast() as int
+          : null;
+      if (subId != null && subId <= 0) return null;
       if (data
           case [final String host, final String cookies, final String marker]
           when panelHosts.contains(host) &&
               cookies.isNotEmpty &&
               marker.isNotEmpty) {
-        return PanelSession(host, cookies, marker: marker);
+        return PanelSession(host, cookies, marker: marker, subId: subId);
       }
       if (data case [
         final String host,
         final String auth,
       ] when panelHosts.contains(host) && auth.trim().isNotEmpty) {
-        return PanelSession(host, auth);
+        return PanelSession(host, auth, subId: subId);
       }
     } on FormatException {
       return null;

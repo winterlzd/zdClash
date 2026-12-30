@@ -15,7 +15,7 @@ class _TrafficViewState extends State<_TrafficView> {
   Widget _summary(BuildContext context) {
     final l = context.appLocalizations;
     final values = [
-      (l.totalTraffic, _range.total),
+      (l.panelAccountTraffic, _range.total),
       (l.panelBilled, _range.billed),
       (l.panelAverage, _range.average),
       (l.panelPeak, _range.peak?.close ?? 0),

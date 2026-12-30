@@ -1,5 +1,15 @@
 import Cocoa
 import FlutterMacOS
+import passkeys_darwin
+
+// Flutter's generated registrant calls this name unconditionally, including on Monterey.
+enum PasskeysPlugin {
+    static func register(with registrar: FlutterPluginRegistrar) {
+        if #available(macOS 13.5, *) {
+            passkeys_darwin.PasskeysPlugin.register(with: registrar)
+        }
+    }
+}
 
 class MainFlutterWindow: NSWindow {
     private var hiddenAtLaunch = false

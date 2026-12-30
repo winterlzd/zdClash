@@ -250,7 +250,7 @@ extension _Personal on _SectionState {
           .map((s) => s.trim())
           .where((s) => s.isNotEmpty)
           .toList(),
-    });
+    }, refresh: true);
   }
 
   Widget tokenCard(PanelData token) {
@@ -284,6 +284,7 @@ extension _Personal on _SectionState {
             active ? '$path/revoke' : path,
             {},
             method: active ? 'POST' : 'DELETE',
+            refresh: true,
           );
         }),
       ],

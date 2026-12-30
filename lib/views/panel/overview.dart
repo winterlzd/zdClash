@@ -26,7 +26,7 @@ class PanelOverview {
   final num cards;
   final Uri? wallpaper;
 
-  static Future<PanelOverview> load(Xboard api) async {
+  static Future<PanelOverview> load(Xboard api, PanelData tokens) async {
     Future<dynamic> optional(String endpoint, [Map<String, String>? query]) =>
         api.get(endpoint, query).catchError((Object _) => null);
     final values = await Future.wait([
@@ -38,7 +38,6 @@ class PanelOverview {
             (Object error) =>
                 error is PanelExpired ? null : optional('stat/getTrafficLog'),
           ),
-      optional('sub-tokens'),
       optional('reset-cards'),
       optional('wallpaper'),
     ]);
@@ -48,13 +47,13 @@ class PanelOverview {
       final size = panelNumber(row['u']) + panelNumber(row['d']);
       days[day] = (days[day] ?? 0) + size;
     }
-    final url = Uri.tryParse('${panelMap(values[5])['wallpaper_url']}');
+    final url = Uri.tryParse('${panelMap(values[4])['wallpaper_url']}');
     return PanelOverview._(
       panelRows(values[0]),
       panelMap(values[1]),
       days,
-      panelMap(panelMap(values[3])['summary']),
-      panelNumber(panelMap(values[4])['available_count']),
+      panelMap(tokens['summary']),
+      panelNumber(panelMap(values[3])['available_count']),
       url != null &&
               url.scheme == 'https' &&
               url.host.isNotEmpty &&
@@ -109,7 +108,7 @@ class PanelOverview {
     final total = samples.fold<num>(0, (a, b) => a + b);
     final color = context.colorScheme.primary;
     return _Box(
-      '${l.trafficUsage}   ·   ${l.usageDay} × 30',
+      '${l.panelAccountTraffic}   ·   ${l.usageDay} × 30',
       detail: days.isEmpty ? l.noData : _bytes(total),
       content: SizedBox(
         height: 72,

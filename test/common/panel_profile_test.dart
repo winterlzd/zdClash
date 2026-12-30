@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:fl_clash/common/panel_subscriptions.dart';
 import 'package:fl_clash/common/xboard.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
@@ -37,11 +38,13 @@ class _Setup extends SetupAction {
 }
 
 class _Api extends Xboard {
+  Uri? lastDownload;
   String config = 'proxies: []';
   Completer<void>? pending;
 
   @override
   Future<Uint8List> download(Uri source) async {
+    lastDownload = source;
     await pending?.future;
     return utf8.encode(config);
   }
@@ -179,6 +182,64 @@ void main() {
       setup.accept = true;
       await profiles.synchronize(api, email, subscription);
       expect(setup.applies, 2);
+    },
+  );
+
+  test(
+    'a child uses its own URL and quota, then fails closed on revocation',
+    () async {
+      const child = {
+        'id': 7,
+        'name': 'Travel',
+        'status': 'active',
+        'subscribe_url': 'https://net.zdk.cool/s?token=travel',
+        'u': 40,
+        'd': 60,
+        'used': 100,
+        'transfer_limit': 400,
+        'expired_at': 4102444800,
+      };
+      PanelSubscriptions select(PanelData row) => PanelSubscriptions(
+        {...subscription, 'u': 100, 'd': 120},
+        {
+          'tokens': [row],
+        },
+        7,
+      );
+      await profiles.synchronize(api, email, subscription);
+      final limited = select(child);
+      expect(limited.remaining, 300);
+      expect(limited.subscription['expired_at'], 4102444800);
+      api.config = 'proxies: []\nmode: rule';
+      await profiles.synchronize(api, email, limited.subscription);
+      expect(api.lastDownload.toString(), child['subscribe_url']);
+      expect(setup.applies, 1);
+      final profile = container.read(currentProfileProvider)!;
+      expect(profile.url, isEmpty);
+      expect(profile.subscriptionInfo!.total, 400);
+      expect(profile.subscriptionInfo!.upload, 40);
+      expect(profile.subscriptionInfo!.download, 60);
+      final shared = select({...child, 'transfer_limit': 0});
+      expect(shared.used, 100);
+      expect(shared.remaining, 804);
+      expect(shared.shared, isTrue);
+      for (final change in [
+        {'status': 'revoked'},
+        {'expired_at': 1},
+        {'used': 400},
+        {'subscribe_url': 'https://example.org/other'},
+      ]) {
+        final disabled = select({...child, ...change});
+        expect(disabled.unavailable, isTrue);
+        expect(disabled.subscription['subscribe_url'], isNull);
+      }
+      await profiles.synchronize(
+        api,
+        email,
+        select({...child, 'status': 'revoked'}).subscription,
+      );
+      expect(container.read(currentProfileProvider), isNull);
+      expect(api.lastDownload.toString(), child['subscribe_url']);
     },
   );
 

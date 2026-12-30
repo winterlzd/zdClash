@@ -225,18 +225,20 @@ extension _Billing on _SectionState {
   List<Widget> cards(PanelData data) => [
     _Box('${l.panelCards}   ${data['available_count'] ?? 0}'),
     for (final card in panelRows(data['cards']))
-      _Box(
-        '${card['name'] ?? l.panelCards} #${card['id']}',
-        detail: _date(card['expired_at']),
-        actions: [
-          button(l.reset, () async {
+      Card(
+        inert: true,
+        padding: EdgeInsets.zero,
+        child: ListItem(
+          title: Text('${card['name'] ?? l.panelCards} #${card['id']}'),
+          subtitle: Text(_date(card['expired_at'])),
+          trailing: button(l.reset, () async {
             if (await confirm(l.resetTip)) {
               await change('reset-cards/use', {
                 'card_id': card['id'],
               }, refresh: true);
             }
           }),
-        ],
+        ),
       ),
     for (final card in panelRows(data['recent_used']))
       _Box(

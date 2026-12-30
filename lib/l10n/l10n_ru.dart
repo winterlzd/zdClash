@@ -12,6 +12,38 @@ class AppLocalizationsRu extends AppLocalizations {
   String get panelBrand => 'zdClash';
 
   @override
+  String get panelSubProxy => 'Дополнительный прокси';
+
+  @override
+  String get panelAccountTraffic => 'Трафик аккаунта';
+
+  @override
+  String get panelMain => 'Основная подписка';
+
+  @override
+  String get panelShared => 'Общая квота';
+
+  @override
+  String get panelUnavailable =>
+      'Дополнительный прокси недоступен. Выберите другую подписку.';
+
+  @override
+  String get panelTarget => 'Направить через';
+
+  @override
+  String get panelOrigin =>
+      'zdClash основан на проекте с открытым исходным кодом FlClash и распространяется по лицензии GNU GPL v3.';
+
+  @override
+  String get panelScenes => 'Маршрутизация по сервисам';
+
+  @override
+  String get panelEntry => 'Входной узел';
+
+  @override
+  String get panelExit => 'Выходной узел';
+
+  @override
   String get panelDashboardName => 'Прокси Zhendong';
 
   @override

@@ -589,6 +589,32 @@ jobs:
           if-no-files-found: error
           overwrite: true
 
+  panel-tests:
+    name: Flutter panel tests
+    if: github.ref == 'refs/heads/ci/android'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+      - name: Prepare Flutter tests
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgtk-3-dev libsecret-1-dev
+          yq -i '.hooks.user_defines.setup.build_assets = false' pubspec.yaml
+          flutter pub get
+      - name: Test subscriptions, panel navigation and network defaults
+        run: >-
+          flutter test --no-pub --reporter expanded
+          test/views/panel_test.dart test/views/panel_navigation_test.dart
+          test/views/panel_settings_test.dart test/common/panel_profile_test.dart
+          test/common/xboard_test.dart test/providers/panel_network_test.dart
+
   desktop-preview:
     name: Desktop (${{ matrix.platform }}, ${{ matrix.arch }})
     if: github.ref == 'refs/heads/ci/android'

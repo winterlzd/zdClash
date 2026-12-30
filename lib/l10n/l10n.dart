@@ -111,6 +111,66 @@ abstract class AppLocalizations {
   /// **'zdClash'**
   String get panelBrand;
 
+  /// No description provided for @panelSubProxy.
+  ///
+  /// In en, this message translates to:
+  /// **'Sub-proxy'**
+  String get panelSubProxy;
+
+  /// No description provided for @panelAccountTraffic.
+  ///
+  /// In en, this message translates to:
+  /// **'Account traffic'**
+  String get panelAccountTraffic;
+
+  /// No description provided for @panelMain.
+  ///
+  /// In en, this message translates to:
+  /// **'Main subscription'**
+  String get panelMain;
+
+  /// No description provided for @panelShared.
+  ///
+  /// In en, this message translates to:
+  /// **'Shared quota'**
+  String get panelShared;
+
+  /// No description provided for @panelUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Sub-proxy unavailable. Choose another subscription.'**
+  String get panelUnavailable;
+
+  /// No description provided for @panelTarget.
+  ///
+  /// In en, this message translates to:
+  /// **'Route to'**
+  String get panelTarget;
+
+  /// No description provided for @panelOrigin.
+  ///
+  /// In en, this message translates to:
+  /// **'zdClash is based on the open-source FlClash project and is distributed under the GNU GPL v3.'**
+  String get panelOrigin;
+
+  /// No description provided for @panelScenes.
+  ///
+  /// In en, this message translates to:
+  /// **'Routing by service'**
+  String get panelScenes;
+
+  /// No description provided for @panelEntry.
+  ///
+  /// In en, this message translates to:
+  /// **'Entry node'**
+  String get panelEntry;
+
+  /// No description provided for @panelExit.
+  ///
+  /// In en, this message translates to:
+  /// **'Exit node'**
+  String get panelExit;
+
   /// No description provided for @panelDashboardName.
   ///
   /// In en, this message translates to:

@@ -554,6 +554,10 @@ void main() {
       (tester) async {
         await pump(tester, panel(), size, ready: true);
         expect(find.byType(StatusCard), findsOneWidget);
+        expect(
+          tester.getBottomLeft(find.byType(StatusCard)).dy,
+          lessThan(tester.getTopLeft(find.text('Zhendong 代理')).dy),
+        );
         expect(find.byType(ProxyGroupsCard), findsOneWidget);
         expect(find.byType(NetworkSpeedCard), findsOneWidget);
         expect(

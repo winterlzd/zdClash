@@ -12,6 +12,38 @@ class AppLocalizationsEs extends AppLocalizations {
   String get panelBrand => 'zdClash';
 
   @override
+  String get panelSubProxy => 'Proxy secundario';
+
+  @override
+  String get panelAccountTraffic => 'Tráfico de la cuenta';
+
+  @override
+  String get panelMain => 'Suscripción principal';
+
+  @override
+  String get panelShared => 'Cuota compartida';
+
+  @override
+  String get panelUnavailable =>
+      'El proxy secundario no está disponible. Elige otra suscripción.';
+
+  @override
+  String get panelTarget => 'Destino';
+
+  @override
+  String get panelOrigin =>
+      'zdClash deriva del proyecto de código abierto FlClash y se distribuye bajo la licencia GNU GPL v3.';
+
+  @override
+  String get panelScenes => 'Enrutamiento por servicio';
+
+  @override
+  String get panelEntry => 'Nodo de entrada';
+
+  @override
+  String get panelExit => 'Nodo de salida';
+
+  @override
   String get panelDashboardName => 'Proxy Zhendong';
 
   @override
