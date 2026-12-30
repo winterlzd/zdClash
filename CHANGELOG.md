@@ -1,5 +1,20 @@
 # Changelog
 
+## v0.9.8 (2026-12-30)
+
+**Features**
+
+- **panel** Switch sub-proxies and organize routing, docs and account settings (59d67c5)
+- **panel** Route DNS by region and ship zdClash desktop previews (ca25c71)
+- **panel** Open directly to login and group server protocols (15222a3)
+- **panel,android** Add zdClash navigation, domain selection and node history (b8bf969)
+- **panel** Sign in to Zhendong and switch proxy nodes. (5517f81)
+
+**Bug Fixes**
+
+- **panel** Group by Xboard machines and retain every protocol variant (0230165)
+- **panel** Decode JSON login responses and report session failures (74e62be)
+
 ## v0.9.7 (2026-12-21)
 
 **Features**

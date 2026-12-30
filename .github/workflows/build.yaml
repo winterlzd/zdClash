@@ -204,7 +204,7 @@ jobs:
 
   android:
     name: Android unit tests
-    if: github.event_name == 'workflow_dispatch' || !github.event.repository.private || github.ref == 'refs/heads/ci/android'
+    if: github.event_name == 'workflow_dispatch' || !github.event.repository.private || github.ref == 'refs/heads/ci/android' || (github.repository == 'winterlzd/zdClash' && startsWith(github.ref, 'refs/tags/v'))
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -422,7 +422,7 @@ jobs:
           echo "$TAG builds $name+$build"
 
   build:
-    if: github.ref != 'refs/heads/ci/android'
+    if: github.ref != 'refs/heads/ci/android' && (github.repository != 'winterlzd/zdClash' || github.event_name == 'workflow_dispatch' && github.ref_type != 'tag')
     needs: version
     runs-on: ${{ matrix.os }}
     strategy:
@@ -493,14 +493,19 @@ jobs:
           mv pubspec.yaml.tmp pubspec.yaml
 
       - name: Setup Android Signing
-        if: startsWith(matrix.platform,'android')
+        if: matrix.platform == 'android' && (github.repository != 'winterlzd/zdClash' || github.ref_type == 'tag')
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE }}
           SIGNING_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           SIGNING_STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
           SIGNING_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          REQUIRE_RELEASE_KEY: ${{ github.repository == 'winterlzd/zdClash' && github.ref_type == 'tag' }}
         run: |
           if [[ -z "$KEYSTORE_BASE64" ]]; then
+            if [[ "$REQUIRE_RELEASE_KEY" == 'true' ]]; then
+              echo '::error::The Android release keystore is missing'
+              exit 1
+            fi
             echo '::notice::Using the Android development signature and .dev application ID'
             exit 0
           fi
@@ -591,7 +596,7 @@ jobs:
 
   panel-tests:
     name: Flutter panel tests
-    if: github.ref == 'refs/heads/ci/android'
+    if: &zd_packages github.ref == 'refs/heads/ci/android' || (github.repository == 'winterlzd/zdClash' && startsWith(github.ref, 'refs/tags/v'))
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -617,7 +622,7 @@ jobs:
 
   desktop-preview:
     name: Desktop (${{ matrix.platform }}, ${{ matrix.arch }})
-    if: github.ref == 'refs/heads/ci/android'
+    if: *zd_packages
     needs: version
     runs-on: ${{ matrix.os }}
     env:
@@ -637,7 +642,7 @@ jobs:
 
   xboard-plugin:
     name: Xboard server bindings
-    if: github.ref == 'refs/heads/ci/android'
+    if: *zd_packages
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -657,7 +662,7 @@ jobs:
 
   android-preview:
     name: Android APK (${{ matrix.arch }})
-    if: github.ref == 'refs/heads/ci/android'
+    if: *zd_packages
     needs: version
     runs-on: ${{ matrix.os }}
     env:

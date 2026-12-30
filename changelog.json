@@ -2,6 +2,59 @@
   "schemaVersion": 2,
   "versions": [
     {
+      "version": "0.9.8",
+      "tag": "v0.9.8",
+      "date": "2026-12-30",
+      "prerelease": false,
+      "groups": [
+        {
+          "type": "feat",
+          "entries": [
+            {
+              "id": "59d67c5",
+              "scope": "panel",
+              "text": "Switch sub-proxies and organize routing, docs and account settings"
+            },
+            {
+              "id": "ca25c71",
+              "scope": "panel",
+              "text": "Route DNS by region and ship zdClash desktop previews"
+            },
+            {
+              "id": "15222a3",
+              "scope": "panel",
+              "text": "Open directly to login and group server protocols"
+            },
+            {
+              "id": "b8bf969",
+              "scope": "panel,android",
+              "text": "Add zdClash navigation, domain selection and node history"
+            },
+            {
+              "id": "5517f81",
+              "scope": "panel",
+              "text": "Sign in to Zhendong and switch proxy nodes."
+            }
+          ]
+        },
+        {
+          "type": "fix",
+          "entries": [
+            {
+              "id": "0230165",
+              "scope": "panel",
+              "text": "Group by Xboard machines and retain every protocol variant"
+            },
+            {
+              "id": "74e62be",
+              "scope": "panel",
+              "text": "Decode JSON login responses and report session failures"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "version": "0.9.7",
       "tag": "v0.9.7",
       "date": "2026-12-21",
