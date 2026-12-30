@@ -9,8 +9,10 @@ String _read(String path) => File(path).readAsStringSync();
 YamlMap _yaml(String path) => loadYaml(_read(path)) as YamlMap;
 
 void main() {
+  const applicationId = 'gay.zhendong.zdclash';
   test('the app keeps its name', () {
-    expect(appName, 'FlClash');
+    expect(appName, 'zdClash');
+    expect(_yaml('build_config.yaml')['product_name'], appName);
     final installer = _yaml('windows/packaging/exe/make_config.yaml');
     expect(
       installer['display_name'],
@@ -26,7 +28,7 @@ void main() {
     );
     expect(
       _read('macos/Runner/Configs/AppInfo.xcconfig'),
-      contains('PRODUCT_BUNDLE_IDENTIFIER = $packageName\n'),
+      contains('PRODUCT_BUNDLE_IDENTIFIER = $applicationId\n'),
     );
     expect(
       'INFOPLIST_KEY_CFBundleDisplayName = $appName;'
@@ -34,7 +36,7 @@ void main() {
           .length,
       3,
     );
-    expect(_yaml('build_config.yaml')['core_bundle_id'], '$packageName.core');
+    expect(_yaml('build_config.yaml')['core_bundle_id'], '$applicationId.core');
     final dmg = _yaml('macos/packaging/dmg/make_config.yaml');
     expect(dmg['title'], appName);
     expect(
@@ -44,7 +46,7 @@ void main() {
   });
 
   test('Windows names the installer, folders and data directory', () {
-    const productDirectory = 'clash';
+    const productDirectory = appName;
     const binary = appName;
     expect(
       _read('windows/CMakeLists.txt'),
@@ -54,7 +56,8 @@ void main() {
     expect(runner, contains('"FileDescription", "$appName"'));
     expect(runner, contains('"ProductName", "$productDirectory"'));
     expect(runner, contains('"OriginalFilename", "$binary.exe"'));
-    expect(runner, contains('"InternalName", "clash"'));
+    expect(runner, contains('"InternalName", "$appName"'));
+    expect(runner, contains('"CompanyName", "gay.zhendong"'));
     expect(
       _read('windows/runner/main.cpp'),
       contains('window.Create(L"$appName"'),
@@ -64,12 +67,12 @@ void main() {
     expect(installer['app_name'], appName);
     expect(installer['display_name'], appName);
     expect(installer['executable_name'], '$binary.exe');
-    expect(installer['app_id'], '728B3532-C74B-4870-9068-BE70FE12A3E6');
+    expect(installer['app_id'], '14EAB4AC-90EE-4691-A28D-2206049D8C2E');
     expect(installer['install_dir_name'], isNull);
     expect(
       _read('windows/packaging/exe/inno_setup.iss'),
       contains(
-        r'{userappdata}\com.follow\'
+        r'{userappdata}\gay.zhendong\'
         '$productDirectory',
       ),
     );
@@ -82,7 +85,7 @@ void main() {
     );
     expect(
       _read('linux/CMakeLists.txt'),
-      contains('set(APPLICATION_ID "$packageName")'),
+      contains('set(APPLICATION_ID "$applicationId")'),
     );
     expect(
       '"$appName"'.allMatches(_read('linux/runner/my_application.cc')).length,
@@ -95,11 +98,11 @@ void main() {
     }
     expect(
       _yaml('linux/packaging/deb/make_config.yaml')['package_name'],
-      appName,
+      appName.toLowerCase(),
     );
     expect(
       _yaml('linux/packaging/rpm/make_config.yaml')['package_name'],
-      isNull,
+      appName.toLowerCase(),
     );
   });
 
@@ -111,7 +114,7 @@ void main() {
         contains('<string name="app_name">zdClash</string>'),
       );
       final gradle = _read('android/app/build.gradle.kts');
-      expect(gradle, contains('applicationId = "gay.zhendong.zdclash"'));
+      expect(gradle, contains('applicationId = "$applicationId"'));
       expect(gradle, contains('namespace = "$packageName"'));
     },
   );

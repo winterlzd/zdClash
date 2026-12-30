@@ -1,4 +1,5 @@
-display_name: FlClash
+display_name: zdClash
+package_name: zdclash
 
 packager: chen08209
 packagerEmail: chen08209@gmail.com
@@ -32,12 +33,12 @@ postuninstall_scripts:
 
 
 keywords:
-  - FlClash
+  - zdClash
   - Clash
   - Concord
   - Proxy
 
-generic_name: FlClash
+generic_name: zdClash
 
 group: Applications/Internet
 

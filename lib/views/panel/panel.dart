@@ -9,7 +9,7 @@ import 'package:fl_clash/features/form/form_page.dart';
 import 'package:fl_clash/features/form/form_row.dart';
 import 'package:fl_clash/l10n/l10n.dart';
 import 'package:fl_clash/models/custom_proxy_names.dart';
-import 'package:fl_clash/models/models.dart' show Group, Proxy;
+import 'package:fl_clash/models/models.dart' show Group, Proxy, ProxyExt;
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/ui/ui.dart';
@@ -251,73 +251,28 @@ class _PanelState extends ConsumerState<UserPanel> {
   }
 
   Widget _sidebar() {
-    final colors = context.colorScheme;
-    final groups = {
-      l.panelOverview: [
-        _Page.dashboard,
-        _Page.servers,
-        _Page.proxies,
-        _Page.studio,
-      ],
-      l.panelBilling: [_Page.plans, _Page.orders, _Page.traffic],
-      l.panelSupport: [
-        _Page.docs,
-        _Page.tickets,
-        _Page.profile,
-        _Page.settings,
-      ],
-    };
+    final selected = _history.isEmpty ? _page : _history.first.$1;
     return SingleChildScrollView(
       padding: const EdgeInsets.all(12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 3,
         children: [
-          for (final group in groups.entries) ...[
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 14, 8, 6),
-              child: Text(
-                group.key,
-                style: AppTextStyle.footnote
-                    .of(context, emphasized: true)
-                    .copyWith(color: colors.onSurfaceVariant),
-              ),
-            ),
-            for (final page in group.value) _destination(page),
-          ],
-          const SizedBox(height: 8),
-          TextButton.icon(
-            onPressed: widget.logout,
-            icon: const GlyphIcon(AppGlyphs.power),
-            label: Text(l.panelLogout),
-          ),
+          for (final page in _tabs) _destination(page, page == selected),
         ],
       ),
     );
   }
 
-  Widget _destination(_Page page) {
+  Widget _destination(_Page page, bool selected) {
     final (title, icon) = page.item(l);
-    final selected = page == _page;
-    final index = page == _Page.orders
-        ? 0
-        : page == _Page.tickets
-        ? 1
-        : -1;
-    final stats = widget.account.stats;
-    final count = index >= 0 && stats.length > index
-        ? panelNumber(stats[index])
-        : 0;
     return Semantics(
       selected: selected,
       child: Card(
         isSelected: selected,
         fill: selected ? null : Colors.transparent,
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        onPressed: () {
-          _history.clear();
-          _show(page, null);
-        },
+        onPressed: () => _go(page),
         child: Row(
           spacing: 10,
           children: [
@@ -331,7 +286,6 @@ class _PanelState extends ConsumerState<UserPanel> {
                 ),
               ),
             ),
-            if (count > 0) Text('$count'),
           ],
         ),
       ),
@@ -485,7 +439,7 @@ class _PanelState extends ConsumerState<UserPanel> {
                               return Image.network(
                                 url.toString(),
                                 fit: BoxFit.cover,
-                                cacheWidth: 1600,
+                                cacheWidth: mobile ? 800 : 1600,
                                 opacity: const AlwaysStoppedAnimation(0.16),
                                 errorBuilder: (_, _, _) =>
                                     const SizedBox.shrink(),

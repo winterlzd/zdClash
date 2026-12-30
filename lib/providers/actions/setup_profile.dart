@@ -6,6 +6,8 @@ import 'package:fl_clash/core/core.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/custom_profile_issues.dart';
 import 'package:fl_clash/models/models.dart';
+import 'package:fl_clash/providers/actions/panel_network.dart';
+import 'package:fl_clash/providers/actions/panel_profile.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -63,23 +65,33 @@ class SetupProfileBuilder {
                 _ref.read(profileProvider(profileId))?.scriptId,
           )
         : Recipe(source: await _writeSource(setupState));
-    return source.withPatch(
-      recipePatchOf(
-        PatchInputs(
-          patchConfig: inputs.patchConfig,
-          overrides: setupState.overrides,
-          bypassPrivateRoute: inputs.bypassPrivateRoute,
-          appendSystemDns: inputs.appendSystemDns,
-          addedRules: setupState.addedRules,
-          defaultUA: globalState.packageInfo.ua,
-          authentication: inputs.authentication.credentials,
-          exitTargets: setupState.exitTargets,
-          mitmModules: setupState.mitmModules,
-          tailscale: await inputs.tailscale.withDefaultHostname(
-            () => _ref.read(tailnetDefaultHostnameProvider.future),
-          ),
+    final patch = recipePatchOf(
+      PatchInputs(
+        patchConfig: inputs.patchConfig,
+        overrides: setupState.overrides,
+        bypassPrivateRoute: inputs.bypassPrivateRoute,
+        appendSystemDns: inputs.appendSystemDns,
+        addedRules: setupState.addedRules,
+        defaultUA: globalState.packageInfo.ua,
+        authentication: inputs.authentication.credentials,
+        exitTargets: setupState.exitTargets,
+        mitmModules: setupState.mitmModules,
+        tailscale: await inputs.tailscale.withDefaultHostname(
+          () => _ref.read(tailnetDefaultHostnameProvider.future),
         ),
       ),
+    );
+    if (profileId != null && type == ProfileType.url) {
+      final profile = _ref.read(profileProvider(profileId));
+      if (profile != null && isPanelProfile(profile)) {
+        final preview = await _ref.read(
+          sourcePreviewProvider(profileId).future,
+        );
+        if (preview != null) patch.addAll(panelNetworkPatch(preview));
+      }
+    }
+    return source.withPatch(
+      patch,
       hostEffects: !_ref.read(isDeveloperBuildProvider),
     );
   }

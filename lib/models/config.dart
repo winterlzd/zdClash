@@ -119,6 +119,9 @@ const defaultThemeProps = ThemeProps(
   liquidGlass: LiquidGlassMode.standard,
 );
 const initialAndroidVpn = VpnProps(
+  systemProxy: false,
+  allowBypass: false,
+  dnsHijacking: true,
   smartSelectionPending: true,
   accessControlProps: AccessControlProps(
     enable: true,

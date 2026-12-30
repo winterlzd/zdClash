@@ -257,6 +257,9 @@ void main() {
       final restored = _PanelApi();
       await pump(tester, PanelGate(createClient: () => restored), size);
       expect(restored.requests, contains('getSubscribe'));
+      await tester.tap(find.text('设置').first);
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('退出登录'));
       await tester.tap(find.text('退出登录'));
       await tester.pumpAndSettle();
       expect(find.byType(PanelLogin), findsOneWidget);
@@ -498,14 +501,29 @@ void main() {
   );
 
   testWidgets(
-    'desktop sidebar exposes account features and no configuration imports',
+    'desktop sidebar mirrors the mobile tabs and opens account settings',
     (tester) async {
       await pump(tester, panel(), const Size(1280, 940));
       expect(find.text('Example'), findsOneWidget);
       expect(find.textContaining('¥12.00'), findsOneWidget);
-      for (final item in ['概览与连接', '订阅与账单', '支持与账户', '代理', '我的订单']) {
-        expect(find.text(item), findsWidgets);
-      }
+      final sidebar = find
+          .ancestor(
+            of: find.text('设置').first,
+            matching: find.byType(SingleChildScrollView),
+          )
+          .first;
+      final labels = find.descendant(of: sidebar, matching: find.byType(Text));
+      expect(tester.widgetList<Text>(labels).map((t) => t.data), [
+        '仪表盘',
+        '代理',
+        '流量明细',
+        '设置',
+      ]);
+      expect(find.text('概览与连接'), findsNothing);
+      await tester.tap(find.text('设置').first);
+      await tester.pumpAndSettle();
+      expect(find.text('我的订单'), findsOneWidget);
+      expect(find.text('个人中心'), findsOneWidget);
       for (final item in ['网络', 'DNS', 'MITM', '添加配置', '配置文件']) {
         expect(find.text(item), findsNothing);
       }

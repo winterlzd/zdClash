@@ -1,15 +1,15 @@
-display_name: FlClash
+display_name: zdClash
 
 icon: ./assets/images/icon.png
 
 
 keywords:
-  - FlClash
+  - zdClash
   - Clash
   - Concord
   - Proxy
 
-generic_name: FlClash
+generic_name: zdClash
 
 categories:
   - Network

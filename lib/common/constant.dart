@@ -13,7 +13,8 @@ import 'system.dart';
 
 /// Subscription servers match it in the User-Agent and the Helper accepts a
 /// Core socket only under a directory of this name.
-const appName = 'FlClash';
+const coreIdentity = 'FlClash';
+const appName = 'zdClash';
 
 /// The status card's glow while su is granted stays off until the card shows
 /// something that needs root again.
@@ -56,7 +57,7 @@ String _privateSocketPath() {
         ? Directory.systemTemp.path
         : runtime;
   }
-  return '$base/$appName/${_randomId()}.sock';
+  return '$base/$coreIdentity/${_randomId()}.sock';
 }
 
 String _randomId() {
@@ -191,9 +192,9 @@ const profilesStoreKey = PageStorageKey<String>('profiles');
 
 const defaultPrimaryColor = 0xFF34C759;
 
-const maxLogsLength = 1024;
-const maxRequestsLength = 2000;
-const maxDnsQueriesLength = 1024;
+const maxLogsLength = 512;
+const maxRequestsLength = 1000;
+const maxDnsQueriesLength = 512;
 const pausedMaxLogsLength = maxLogsLength * 2;
 const pausedMaxDnsQueriesLength = maxDnsQueriesLength * 2;
 

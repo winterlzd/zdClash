@@ -21,6 +21,8 @@ class _Server {
   final int index;
   String get name => '${node['name']}';
   String get id => '${node['id'] ?? name}';
+  late final binding = _Machine.bindingOf(this);
+  late final protocolSuffix = _protocolSuffix(this);
   late final region = _region();
   late final probes = panelMap(telemetry['cn_latency']);
   late final search =

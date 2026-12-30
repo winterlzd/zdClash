@@ -23,8 +23,7 @@ String _protocol(String type) => switch (type.toLowerCase()) {
 
 final _tagSeparator = RegExp('[^a-z0-9]+');
 
-String _protocolLabel(Proxy proxy, _Server server) {
-  final protocol = _protocol(proxy.type);
+String _protocolSuffix(_Server server) {
   final tags =
       server.node['protocol_tags'] ?? server.telemetry['protocol_tags'];
   const labels = {
@@ -43,10 +42,10 @@ String _protocolLabel(Proxy proxy, _Server server) {
     if (text is! String || text.isEmpty) continue;
     final words = text.toLowerCase().split(_tagSeparator);
     for (final entry in labels.entries) {
-      if (words.contains(entry.key)) return '$protocol ${entry.value}';
+      if (words.contains(entry.key)) return ' ${entry.value}';
     }
   }
-  return protocol;
+  return '';
 }
 
 typedef _Variant = ({Proxy proxy, _Server server, String label});
@@ -57,7 +56,7 @@ class _Machine {
   final String title;
   final variants = <String, _Variant>{};
 
-  factory _Machine.from(_Server server) {
+  static ({String key, String title}) bindingOf(_Server server) {
     for (final row in [server.node, server.telemetry]) {
       if (!row.containsKey('machine_id') && !row.containsKey('machine')) {
         continue;
@@ -66,16 +65,16 @@ class _Machine {
       final id = int.tryParse('${row['machine_id'] ?? machine['id']}');
       if (id == null || id <= 0) break;
       final name = (row['machine_name'] ?? machine['name'])?.toString().trim();
-      return _Machine(
-        'machine:$id',
-        name == null || name.isEmpty ? server.name : name,
+      return (
+        key: 'machine:$id',
+        title: name == null || name.isEmpty ? server.name : name,
       );
     }
-    return _Machine('node:${server.id}', server.name);
+    return (key: 'node:${server.id}', title: server.name);
   }
 
   void add(Proxy proxy, _Server server) {
-    final base = _protocolLabel(proxy, server);
+    final base = '${_protocol(proxy.type)}${server.protocolSuffix}';
     var label = base;
     for (var n = 2; variants.containsKey(label); n++) {
       label = '$base $n';
@@ -83,11 +82,13 @@ class _Machine {
     variants[label] = (proxy: proxy, server: server, label: label);
   }
 
-  bool matches(SearchQuery query) => query.matches([
+  late final search = SearchQuery.textOf([
     title,
     ...variants.keys,
     for (final v in variants.values) v.proxy.name,
   ]);
+
+  late final options = variants.keys.toList(growable: false);
 
   _Variant variant(String? selected, String? preferred) =>
       variants.values.where((v) => v.proxy.name == selected).firstOrNull ??
@@ -107,6 +108,7 @@ class _PanelProxies extends ConsumerStatefulWidget {
 class _PanelProxiesState extends ConsumerState<_PanelProxies>
     with WidgetsBindingObserver, ActivePollingMixin<_PanelProxies> {
   Map<String, _Server?> _byName = {};
+  var _rows = Expando<List<({Proxy proxy, _Machine? machine})>>();
   final _preferred = <(String, String), String>{};
 
   @override
@@ -130,7 +132,10 @@ class _PanelProxiesState extends ConsumerState<_PanelProxies>
       final key = _nodeKey(node.name);
       index[key] = index.containsKey(key) ? null : node;
     }
-    setState(() => _byName = index);
+    setState(() {
+      _byName = index;
+      _rows = Expando();
+    });
   }
 
   _Server? _lookup(Proxy proxy) {
@@ -216,7 +221,7 @@ class _PanelProxiesState extends ConsumerState<_PanelProxies>
                       title: Text(l.protocol),
                       trailing: ProtocolPicker(
                         protocol: variant.label,
-                        options: machine.variants.keys.toList(),
+                        options: machine.options,
                         select: (value) => _select(group, machine, value),
                         style: AppTextStyle.body.of(context),
                       ),
@@ -237,57 +242,54 @@ class _PanelProxiesState extends ConsumerState<_PanelProxies>
     );
   }
 
+  List<({Proxy proxy, _Machine? machine})> _groupRows(Group group) {
+    final machines = <String, _Machine>{};
+    final rows = <({Proxy proxy, _Machine? machine})>[];
+    for (final proxy in group.all) {
+      final node = _lookup(proxy);
+      if (node == null ||
+          reservedCustomProxyNames.contains(proxy.name) ||
+          GroupTypeExtension.getGroupType(proxy.type) != null) {
+        rows.add((proxy: proxy, machine: null));
+        continue;
+      }
+      final binding = node.binding;
+      final machine = machines.putIfAbsent(binding.key, () {
+        final value = _Machine(binding.key, binding.title);
+        rows.add((proxy: proxy, machine: value));
+        return value;
+      });
+      machine.add(proxy, node);
+    }
+    return rows;
+  }
+
   Group _project(
     Group group,
     SearchQuery query,
     Map<(String, String), ProxyStatus> statuses,
   ) {
     final selected = ref.watch(selectedProxyNameProvider(group.name));
-    final machines = <String, _Machine>{};
-    final rows = <Proxy>[];
-    final positions = <String, int>{};
-    for (final proxy in group.all) {
-      final node = _lookup(proxy);
-      if (node == null ||
-          reservedCustomProxyNames.contains(proxy.name) ||
-          GroupTypeExtension.getGroupType(proxy.type) != null) {
-        if (query.matches([proxy.name, proxy.type])) rows.add(proxy);
+    final rows = _rows[group] ??= _groupRows(group);
+    final visible = <Proxy>[];
+    for (final (:proxy, :machine) in rows) {
+      if (machine == null) {
+        if (query.matches(proxy.searchFields)) visible.add(proxy);
         continue;
       }
-      final binding = _Machine.from(node);
-      final machine = machines.putIfAbsent(binding.key, () => binding);
-      if (machine.variants.isEmpty) {
-        positions[machine.key] = rows.length;
-        rows.add(proxy);
-      }
-      machine.add(proxy, node);
-    }
-    final hidden = <int>{};
-    for (final machine in machines.values) {
-      final position = positions[machine.key]!;
-      if (query.isNotEmpty && !machine.matches(query)) {
-        hidden.add(position);
-        continue;
-      }
+      if (query.isNotEmpty && !query.matchesText(machine.search)) continue;
       final variant = machine.variant(
         selected,
         _preferred[(group.name, machine.key)],
       );
-      rows[position] = variant.proxy;
+      visible.add(variant.proxy);
       statuses[(group.name, variant.proxy.name)] = _status(
         group,
         machine,
         variant,
       );
     }
-    return group.copyWith(
-      all: hidden.isEmpty
-          ? rows
-          : [
-              for (final (i, proxy) in rows.indexed)
-                if (!hidden.contains(i)) proxy,
-            ],
-    );
+    return group.copyWith(all: visible);
   }
 
   ProxyStatus _status(Group group, _Machine machine, _Variant variant) {
@@ -298,7 +300,7 @@ class _PanelProxiesState extends ConsumerState<_PanelProxies>
       title: machine.title,
       online: status == null ? null : _on(status),
       protocol: variant.label,
-      options: machine.variants.keys.toList(),
+      options: machine.options,
       select: (value) => _select(group, machine, value),
       showHistory: () => _open(group, machine),
     );

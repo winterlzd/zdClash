@@ -62,6 +62,13 @@ void main() {
     expect(config.proxiesStyleProps.type, ProxiesType.tab);
   });
 
+  test('Android uses tunnel DNS without advertising an HTTP proxy', () {
+    expect(saved().enable, isTrue);
+    expect(saved().allowBypass, isFalse);
+    expect(saved().systemProxy, isFalse);
+    expect(saved().dnsHijacking, isTrue);
+  });
+
   test(
     'smart selection uses the visible internet apps once after permission',
     () async {

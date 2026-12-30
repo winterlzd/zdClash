@@ -431,24 +431,30 @@ jobs:
         include:
           - platform: android
             os: ubuntu-latest
-          - platform: windows
+          - &windows-x64
+            platform: windows
             os: Windows-2022
             arch: amd64
             flutter-channel: master
-          - platform: linux
+          - &linux-x64
+            platform: linux
             os: ubuntu-22.04
             arch: amd64
-          - platform: macos
+          - &macos-x64
+            platform: macos
             os: macos-latest
             arch: amd64
-          - platform: macos
+          - &macos-arm64
+            platform: macos
             os: macos-latest
             arch: arm64
-          - platform: windows
+          - &windows-arm64
+            platform: windows
             os: windows-11-arm
             arch: arm64
             flutter-channel: master
-          - platform: linux
+          - &linux-arm64
+            platform: linux
             os: ubuntu-24.04-arm
             arch: arm64
             flutter-channel: master
@@ -582,6 +588,26 @@ jobs:
           path: ./dist
           if-no-files-found: error
           overwrite: true
+
+  desktop-preview:
+    name: Desktop (${{ matrix.platform }}, ${{ matrix.arch }})
+    if: github.ref == 'refs/heads/ci/android'
+    needs: version
+    runs-on: ${{ matrix.os }}
+    env:
+      CARGO_PROFILE_RELEASE_LTO: 'off'
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: '16'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - *windows-x64
+          - *linux-x64
+          - *macos-arm64
+          - *macos-x64
+          - *windows-arm64
+          - *linux-arm64
+    steps: *package-steps
 
   xboard-plugin:
     name: Xboard server bindings

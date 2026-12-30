@@ -122,9 +122,7 @@ class ApplicationState extends ConsumerState<Application> {
               child: child!,
             );
           },
-          title: system.isAndroid
-              ? 'zdClash'
-              : appTitle(developerBuild: ref.watch(isDeveloperBuildProvider)),
+          title: appTitle(developerBuild: ref.watch(isDeveloperBuildProvider)),
           locale: getLocaleForString(locale),
           supportedLocales: AppLocalizations.supportedLocales,
           themeMode: themeProps.themeMode,

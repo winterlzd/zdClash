@@ -11,16 +11,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 const _origin = 'https://net.zhendong.gay';
 
-List<Profile> panelProfiles(List<Profile> rows) => [
-  for (final p in rows)
-    if (p.type == ProfileType.url &&
-        p.url.isEmpty &&
-        !p.autoUpdate &&
-        !p.trustInbounds &&
-        p.scriptId == null &&
-        p.label == 'Zhendong')
-      p,
-];
+bool isPanelProfile(Profile p) =>
+    p.type == ProfileType.url &&
+    p.url.isEmpty &&
+    !p.autoUpdate &&
+    !p.trustInbounds &&
+    p.scriptId == null &&
+    p.label == 'Zhendong';
+
+List<Profile> panelProfiles(List<Profile> rows) =>
+    rows.where(isPanelProfile).toList();
 
 class PanelProfileStore extends Profiles {
   @override

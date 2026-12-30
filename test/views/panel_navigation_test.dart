@@ -272,6 +272,9 @@ void main() {
     (tester) async {
       await pump(tester, proxies: true);
       await press(tester, '代理');
+      final options = tester
+          .widget<ProtocolPicker>(find.byType(ProtocolPicker))
+          .options;
       await press(tester, 'VLESS');
       expect(find.text('JP link'), findsNothing);
       await press(tester, 'Hysteria2');
@@ -291,6 +294,20 @@ void main() {
           'edge';
       await tester.pumpAndSettle();
       expect(find.byType(ProxyCard), findsOneWidget);
+      expect(
+        tester.widget<ProtocolPicker>(find.byType(ProtocolPicker)).options,
+        same(options),
+      );
+      api.bound = false;
+      await tester.pump(const Duration(seconds: 31));
+      await tester.pumpAndSettle();
+      expect(find.text('Tokyo edge'), findsNothing);
+      globalState.container
+              .read(queryProvider(QueryTag.proxies).notifier)
+              .value =
+          '';
+      await tester.pumpAndSettle();
+      expect(find.byType(ProxyCard), findsNWidgets(2));
     },
   );
 
