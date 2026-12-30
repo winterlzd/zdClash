@@ -79,6 +79,8 @@ class _AppStateManagerState extends ConsumerState<AppStateManager>
   }
 
   void _showIgnoredInbounds(IgnoredInboundsNotice notice) {
+    final profile = ref.read(profilesProvider).getProfile(notice.profileId);
+    if (profile == null || profile.url.isEmpty) return;
     dialogs.showBanner(
       currentAppLocalizations.ignoredInbounds(notice.count),
       level: BannerLevel.warning,
@@ -89,7 +91,7 @@ class _AppStateManagerState extends ConsumerState<AppStateManager>
   void _editProfile(int profileId) {
     final context = rootNavigatorKey.currentContext;
     final profile = ref.read(profilesProvider).getProfile(profileId);
-    if (context == null || profile == null) {
+    if (context == null || profile == null || profile.url.isEmpty) {
       return;
     }
     unawaited(navigationPort?.editProfile(context, profile));

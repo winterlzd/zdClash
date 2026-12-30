@@ -175,6 +175,7 @@ class ProfilesAction extends _$ProfilesAction {
 
   /// Null, nothing written, once [profile] is gone or reads from another URL.
   Future<Profile?> _refresh(Profile profile, {bool ifMissing = false}) async {
+    if (profile.url.isEmpty) return null;
     final keys = ref.read(updatingKeysProvider.notifier);
     final operation = keys.start(profile.updatingKey);
     bool isCurrent() =>

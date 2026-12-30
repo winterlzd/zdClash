@@ -9,6 +9,195 @@ class AppLocalizationsRu extends AppLocalizations {
   AppLocalizationsRu([String locale = 'ru']) : super(locale);
 
   @override
+  String get panelBrand => 'Прокси Zhendong';
+
+  @override
+  String get panelLogin => 'Войти';
+
+  @override
+  String get panelSecure => 'Безопасный вход';
+
+  @override
+  String get panelWelcome => 'С возвращением';
+
+  @override
+  String get panelHint =>
+      'Войдите с почтой для управления подпиской и подключения.';
+
+  @override
+  String get panelEmail => 'Электронная почта';
+
+  @override
+  String get panelLogout => 'Выйти';
+
+  @override
+  String get panelForgot => 'Забыли пароль?';
+
+  @override
+  String get panelRegister => 'Регистрация';
+
+  @override
+  String get panelSecurity =>
+      'Не передавайте данные входа и ссылку на подписку.';
+
+  @override
+  String get panelSession => 'Сеанс истёк. Войдите снова.';
+
+  @override
+  String get panelVault =>
+      'Хранилище недоступно. При перезапуске войдите снова.';
+
+  @override
+  String get panelOverview => 'Обзор и подключение';
+
+  @override
+  String get panelBilling => 'Подписка и оплата';
+
+  @override
+  String get panelSupport => 'Помощь и аккаунт';
+
+  @override
+  String get panelServers => 'Статус узлов';
+
+  @override
+  String get panelClients => 'Скачать клиент';
+
+  @override
+  String get panelStudio => 'Маршрутизация';
+
+  @override
+  String get panelPlans => 'Купить подписку';
+
+  @override
+  String get panelOrders => 'Мои заказы';
+
+  @override
+  String get panelTraffic => 'История трафика';
+
+  @override
+  String get panelDocs => 'Документация';
+
+  @override
+  String get panelTickets => 'Мои обращения';
+
+  @override
+  String get panelProfile => 'Личный кабинет';
+
+  @override
+  String get panelNodes => 'Сменить узел';
+
+  @override
+  String get panelBalance => 'Баланс';
+
+  @override
+  String get panelNoPlan => 'Нет подписки';
+
+  @override
+  String get panelRefreshError => 'Сбой синхронизации. Проверьте подписку.';
+
+  @override
+  String get panelRemaining => 'Осталось';
+
+  @override
+  String get panelCards => 'Карты сброса';
+
+  @override
+  String get panelRenew => 'Продлить / сменить';
+
+  @override
+  String get panelExpired => 'Подписка истекла';
+
+  @override
+  String get panelActive => 'Активно';
+
+  @override
+  String get panelDaily => 'Доступно в день';
+
+  @override
+  String get panelReset => 'Дней до сброса';
+
+  @override
+  String get panelPrice => 'Период оплаты';
+
+  @override
+  String get panelOnce => 'Разово';
+
+  @override
+  String get panelGift => 'Подарочная карта';
+
+  @override
+  String get panelCoupon => 'Промокод';
+
+  @override
+  String get panelPay => 'Оплатить';
+
+  @override
+  String get panelPending => 'Ожидает оплаты';
+
+  @override
+  String get panelProcessing => 'Обработка';
+
+  @override
+  String get panelCancelled => 'Отменено';
+
+  @override
+  String get panelDiscounted => 'Зачтено';
+
+  @override
+  String get panelSubject => 'Тема';
+
+  @override
+  String get panelMessage => 'Сообщение';
+
+  @override
+  String get panelReply => 'Ответить';
+
+  @override
+  String get panelChange => 'Изменить пароль';
+
+  @override
+  String get panelNew => 'Новый пароль';
+
+  @override
+  String get panelSessions => 'Активные сеансы';
+
+  @override
+  String get panelPasskeys => 'Ключи доступа';
+
+  @override
+  String get panelTokens => 'Доп. подписки';
+
+  @override
+  String get panelRegions => 'Регионы';
+
+  @override
+  String get panelReminders => 'Уведомления';
+
+  @override
+  String get panelReport => 'Отчёт за месяц';
+
+  @override
+  String get panelChains => 'Цепочки прокси';
+
+  @override
+  String get panelRevoke => 'Отозвать';
+
+  @override
+  String get panelResetLink => 'Сбросить ссылку';
+
+  @override
+  String get panelAssistant => 'ИИ-помощник';
+
+  @override
+  String get panelWallpaper => 'Обои';
+
+  @override
+  String get panelInvite => 'Приглашения';
+
+  @override
+  String get panelTransfer => 'Перевести на баланс';
+
+  @override
   String get rule => 'Правило';
 
   @override

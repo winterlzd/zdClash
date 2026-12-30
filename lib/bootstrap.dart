@@ -6,6 +6,7 @@ import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/common/launch.dart';
 import 'package:fl_clash/common/tray.dart';
 import 'package:fl_clash/common/window.dart';
+import 'package:fl_clash/providers/actions/panel_profile.dart';
 import 'package:fl_clash/database/database.dart';
 import 'package:fl_clash/database/migration.dart';
 import 'package:fl_clash/enum/enum.dart';
@@ -32,6 +33,7 @@ class Bootstrap {
   }
 
   BootDecision _bootDecision = const BootDecision();
+  bool get skipAutoSetup => _bootDecision.isDegraded;
   Object? _resetMixedPort;
 
   Future<ProviderContainer> init(int version) async {
@@ -41,6 +43,8 @@ class Bootstrap {
     );
     windowPort = window;
     trayPort = appTray;
+    appTray?.controlsEnabled = () =>
+        _container.read(currentProfileProvider) != null;
     navigationPort = navigation;
     final dynamicColor = await _initDynamicColor();
     return _initData(version, dynamicColor);
@@ -91,14 +95,27 @@ class Bootstrap {
     final storedConfig = await preferences.getConfigMap();
     _resetMixedPort = unusableMixedPort(storedConfig?['patchClashConfig']);
     var config = await migration.run();
-    if (_resetMixedPort != null) {
-      await preferences.saveConfig(config);
-    }
     _bootDecision = await bootGuard.evaluate(
       profileId: config.currentProfileId,
     );
-    if (_bootDecision.recovery == BootRecovery.clearProfile) {
-      config = config.copyWith(currentProfileId: null);
+    config = config.copyWith(
+      currentProfileId: null,
+      hotKeyActions: const [],
+      networkProps: NetworkProps(bypassDomain: platformDefaultBypassDomain),
+      vpnProps: defaultVpnProps,
+      appSettingProps: config.appSettingProps.copyWith(
+        silentLaunch: false,
+        autoRun: false,
+        autoCheckUpdate: false,
+        statusCardExitAddress: true,
+        checkCertificate: true,
+      ),
+      patchClashConfig: defaultClashConfig.copyWith(
+        mode: config.patchClashConfig.mode,
+      ),
+    );
+    if (_resetMixedPort != null ||
+        _bootDecision.recovery == BootRecovery.clearProfile) {
       await preferences.saveConfig(config);
     }
     final patchClashConfig = config.patchClashConfig.ensureControllerSecret();
@@ -123,6 +140,13 @@ class Bootstrap {
       overrides: [
         ...appStateOverrides,
         ...configOverrides,
+        profilesProvider.overrideWith(PanelProfileStore.new),
+        sharedStateProvider.overrideWith((ref) {
+          final state = sharedState(ref);
+          return ref.watch(currentProfileProvider) == null
+              ? state.copyWith(vpnOptions: null)
+              : state;
+        }),
         hostCredentialProvider.overrideWithValue(hostCredential),
       ],
     );
@@ -135,7 +159,7 @@ class Bootstrap {
           accentColor: dynamicColor.accentColor,
         );
     final profiles = await database.profilesDao.query().get();
-    container.read(profilesProvider.notifier).reorder(profiles);
+    container.read(profilesProvider.notifier).reorder(panelProfiles(profiles));
     loadAppLocalizations(
       getLocaleForString(config.appSettingProps.locale) ??
           WidgetsBinding.instance.platformDispatcher.locale,
@@ -159,8 +183,6 @@ class Bootstrap {
 
   Future<void> _initApp() async {
     unawaited(_container.read(systemActionProvider.notifier).updateTray());
-    unawaited(_container.read(updateActionProvider.notifier).settle());
-    unawaited(_container.read(updateActionProvider.notifier).checkUpdate());
     unawaited(
       autoLaunch?.updateStatus(_container.read(appSettingProvider).autoLaunch),
     );
@@ -189,9 +211,6 @@ class Bootstrap {
     } finally {
       // The screens hold their loading state until this, failed start or not.
       _container.read(initProvider.notifier).value = true;
-    }
-    if (!_bootDecision.isDegraded) {
-      unawaited(_container.read(resourcesActionProvider.notifier).autoUpdate());
     }
     await bootGuard.markRunning();
     unawaited(_container.read(locationPermissionsProvider.notifier).refresh());

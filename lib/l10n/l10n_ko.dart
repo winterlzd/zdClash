@@ -9,6 +9,192 @@ class AppLocalizationsKo extends AppLocalizations {
   AppLocalizationsKo([String locale = 'ko']) : super(locale);
 
   @override
+  String get panelBrand => 'Zhendong 프록시';
+
+  @override
+  String get panelLogin => '로그인';
+
+  @override
+  String get panelSecure => '보안 로그인';
+
+  @override
+  String get panelWelcome => '다시 오신 것을 환영합니다';
+
+  @override
+  String get panelHint => '가입 이메일로 로그인하여 구독을 관리하고 연결하세요.';
+
+  @override
+  String get panelEmail => '이메일';
+
+  @override
+  String get panelLogout => '로그아웃';
+
+  @override
+  String get panelForgot => '비밀번호 찾기';
+
+  @override
+  String get panelRegister => '회원가입';
+
+  @override
+  String get panelSecurity => '계정 정보와 구독 링크를 공유하지 마세요.';
+
+  @override
+  String get panelSession => '세션이 만료되었습니다. 다시 로그인하세요.';
+
+  @override
+  String get panelVault => '보안 저장소를 사용할 수 없습니다. 다음 실행 시 다시 로그인하세요.';
+
+  @override
+  String get panelOverview => '개요 및 연결';
+
+  @override
+  String get panelBilling => '구독 및 결제';
+
+  @override
+  String get panelSupport => '지원 및 계정';
+
+  @override
+  String get panelServers => '노드 상태';
+
+  @override
+  String get panelClients => '클라이언트 다운로드';
+
+  @override
+  String get panelStudio => '라우팅 설정';
+
+  @override
+  String get panelPlans => '구독 구매';
+
+  @override
+  String get panelOrders => '내 주문';
+
+  @override
+  String get panelTraffic => '트래픽 상세';
+
+  @override
+  String get panelDocs => '사용 설명서';
+
+  @override
+  String get panelTickets => '내 문의';
+
+  @override
+  String get panelProfile => '내 계정';
+
+  @override
+  String get panelNodes => '노드 전환';
+
+  @override
+  String get panelBalance => '잔액';
+
+  @override
+  String get panelNoPlan => '구독 없음';
+
+  @override
+  String get panelRefreshError => '구독 동기화 실패. 요금제를 확인하세요.';
+
+  @override
+  String get panelRemaining => '남은 용량';
+
+  @override
+  String get panelCards => '초기화 카드';
+
+  @override
+  String get panelRenew => '갱신 / 변경';
+
+  @override
+  String get panelExpired => '구독 만료';
+
+  @override
+  String get panelActive => '서비스 정상';
+
+  @override
+  String get panelDaily => '일일 사용량';
+
+  @override
+  String get panelReset => '초기화까지 남은 일수';
+
+  @override
+  String get panelPrice => '결제 주기';
+
+  @override
+  String get panelOnce => '일회성';
+
+  @override
+  String get panelGift => '기프트 카드 사용';
+
+  @override
+  String get panelCoupon => '쿠폰 코드';
+
+  @override
+  String get panelPay => '결제하기';
+
+  @override
+  String get panelPending => '결제 대기';
+
+  @override
+  String get panelProcessing => '처리 중';
+
+  @override
+  String get panelCancelled => '취소됨';
+
+  @override
+  String get panelDiscounted => '상계됨';
+
+  @override
+  String get panelSubject => '제목';
+
+  @override
+  String get panelMessage => '메시지';
+
+  @override
+  String get panelReply => '답장';
+
+  @override
+  String get panelChange => '비밀번호 변경';
+
+  @override
+  String get panelNew => '새 비밀번호';
+
+  @override
+  String get panelSessions => '활성 세션';
+
+  @override
+  String get panelPasskeys => '패스키';
+
+  @override
+  String get panelTokens => '하위 구독';
+
+  @override
+  String get panelRegions => '지역';
+
+  @override
+  String get panelReminders => '알림';
+
+  @override
+  String get panelReport => '월간 보고서';
+
+  @override
+  String get panelChains => '체인 프록시';
+
+  @override
+  String get panelRevoke => '해지';
+
+  @override
+  String get panelResetLink => '구독 링크 재설정';
+
+  @override
+  String get panelAssistant => 'AI 도우미';
+
+  @override
+  String get panelWallpaper => '배경 화면';
+
+  @override
+  String get panelInvite => '초대';
+
+  @override
+  String get panelTransfer => '잔액으로 이체';
+
+  @override
   String get rule => '규칙';
 
   @override

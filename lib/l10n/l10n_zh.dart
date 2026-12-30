@@ -9,6 +9,192 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
+  String get panelBrand => 'Zhendong 代理';
+
+  @override
+  String get panelLogin => '登录';
+
+  @override
+  String get panelSecure => '安全登录';
+
+  @override
+  String get panelWelcome => '欢迎回来';
+
+  @override
+  String get panelHint => '请使用注册邮箱登录用户控制台，管理订阅并连接代理。';
+
+  @override
+  String get panelEmail => '电子邮箱';
+
+  @override
+  String get panelLogout => '退出登录';
+
+  @override
+  String get panelForgot => '忘记密码？';
+
+  @override
+  String get panelRegister => '注册账号';
+
+  @override
+  String get panelSecurity => '请妥善保管账号凭据与订阅链接，切勿公开分享。';
+
+  @override
+  String get panelSession => '登录已失效，请重新登录。';
+
+  @override
+  String get panelVault => '安全存储不可用，下次启动需重新登录。';
+
+  @override
+  String get panelOverview => '概览与连接';
+
+  @override
+  String get panelBilling => '订阅与账单';
+
+  @override
+  String get panelSupport => '支持与账户';
+
+  @override
+  String get panelServers => '节点状态';
+
+  @override
+  String get panelClients => '客户端下载';
+
+  @override
+  String get panelStudio => '分流自定';
+
+  @override
+  String get panelPlans => '购买订阅';
+
+  @override
+  String get panelOrders => '我的订单';
+
+  @override
+  String get panelTraffic => '流量明细';
+
+  @override
+  String get panelDocs => '使用文档';
+
+  @override
+  String get panelTickets => '我的工单';
+
+  @override
+  String get panelProfile => '个人中心';
+
+  @override
+  String get panelNodes => '切换节点';
+
+  @override
+  String get panelBalance => '余额';
+
+  @override
+  String get panelNoPlan => '暂未开通套餐';
+
+  @override
+  String get panelRefreshError => '订阅同步失败，请检查套餐状态后重试。';
+
+  @override
+  String get panelRemaining => '剩余流量';
+
+  @override
+  String get panelCards => '流量重置卡';
+
+  @override
+  String get panelRenew => '续费 / 变更';
+
+  @override
+  String get panelExpired => '订阅已到期';
+
+  @override
+  String get panelActive => '服务正常';
+
+  @override
+  String get panelDaily => '日均可用';
+
+  @override
+  String get panelReset => '距重置天数';
+
+  @override
+  String get panelPrice => '计费周期';
+
+  @override
+  String get panelOnce => '一次性';
+
+  @override
+  String get panelGift => '兑换礼品卡';
+
+  @override
+  String get panelCoupon => '优惠码';
+
+  @override
+  String get panelPay => '立即支付';
+
+  @override
+  String get panelPending => '待支付';
+
+  @override
+  String get panelProcessing => '处理中';
+
+  @override
+  String get panelCancelled => '已取消';
+
+  @override
+  String get panelDiscounted => '已折抵';
+
+  @override
+  String get panelSubject => '主题';
+
+  @override
+  String get panelMessage => '消息内容';
+
+  @override
+  String get panelReply => '回复';
+
+  @override
+  String get panelChange => '修改密码';
+
+  @override
+  String get panelNew => '新密码';
+
+  @override
+  String get panelSessions => '在线会话';
+
+  @override
+  String get panelPasskeys => '通行密钥';
+
+  @override
+  String get panelTokens => '子订阅令牌';
+
+  @override
+  String get panelRegions => '地区';
+
+  @override
+  String get panelReminders => '提醒设置';
+
+  @override
+  String get panelReport => '月度报告';
+
+  @override
+  String get panelChains => '链式代理';
+
+  @override
+  String get panelRevoke => '撤销';
+
+  @override
+  String get panelResetLink => '重置订阅链接';
+
+  @override
+  String get panelAssistant => 'AI 助手';
+
+  @override
+  String get panelWallpaper => '壁纸';
+
+  @override
+  String get panelInvite => '我的邀请';
+
+  @override
+  String get panelTransfer => '转入余额';
+
+  @override
   String get rule => '规则';
 
   @override

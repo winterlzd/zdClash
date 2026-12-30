@@ -26,12 +26,14 @@ class RequestsView extends ConsumerStatefulWidget {
 
   /// What the page opens on, in place of what was last picked on it.
   final RequestsEntry? entry;
+  final bool connectionsOnly;
   final MitmQuery? httpQuery;
 
   const RequestsView({
     super.key,
     this.scrollController,
     this.entry,
+    this.connectionsOnly = false,
     @visibleForTesting this.httpQuery,
   });
 
@@ -51,9 +53,10 @@ class _RequestsViewState extends ConsumerState<RequestsView>
   ProviderSubscription<bool>? _httpVisibilitySubscription;
 
   var _query = '';
-  late var _segment =
-      widget.entry?.segment ??
-      ref.read(appSettingProvider).requestsView.segment;
+  late var _segment = widget.connectionsOnly
+      ? RequestsSegment.connections
+      : widget.entry?.segment ??
+            ref.read(appSettingProvider).requestsView.segment;
 
   /// Each segment shown so far, kept as it was left while another shows.
   final _bodies = <RequestsSegment, Widget>{};
@@ -436,21 +439,30 @@ class _RequestsViewState extends ConsumerState<RequestsView>
             onSelect: _select,
             child: body,
           );
-    final header = _RequestsHeader(
-      segment: _segment,
-      showsHttp: showsHttp,
-      onChanged: _pickSegment,
-      connectionsFilters: _connections.filters,
-      httpFilters: _http.filters,
-      dnsFilters: _dns.filters,
-    );
+    final header = widget.connectionsOnly
+        ? Padding(
+            padding: const EdgeInsets.only(top: _headerTop, bottom: 4),
+            child: ConditionFilterRow(
+              controller: _connections.filters,
+              order: (context) =>
+                  connectionOrderButton(context, _connections.filters),
+            ),
+          )
+        : _RequestsHeader(
+            segment: _segment,
+            showsHttp: showsHttp,
+            onChanged: _pickSegment,
+            connectionsFilters: _connections.filters,
+            httpFilters: _http.filters,
+            dnsFilters: _dns.filters,
+          );
     return Scaffold(
       title: PageLabel.requests.label,
       searchState: AppBarSearchState(onSearch: _search),
       header: split ? null : header,
       menuItems: _buildMenuItems(
         hasActive: hasActive,
-        offersCapture: offersCapture,
+        offersCapture: !widget.connectionsOnly && offersCapture,
       ),
       body: split
           ? RequestsSplitLayout(

@@ -15,7 +15,8 @@ import 'traffic_beat.dart';
 /// The counts of the three feeds, each opening its list, for the phone and
 /// for a desktop page too short for the table.
 class ConnectionStatsCard extends ConsumerStatefulWidget {
-  const ConnectionStatsCard({super.key});
+  const ConnectionStatsCard({super.key, this.connectionsOnly = false});
+  final bool connectionsOnly;
 
   @override
   ConsumerState<ConnectionStatsCard> createState() =>
@@ -44,7 +45,9 @@ class _ConnectionStatsCardState extends ConsumerState<ConnectionStatsCard>
     super.initState();
     connectionCount.addListener(_connectionsMoved);
     ref.listenManual(requestCountProvider, (_, _) => _eventsCounted());
-    ref.listenManual(dnsQueryCountProvider, (_, _) => _eventsCounted());
+    if (!widget.connectionsOnly) {
+      ref.listenManual(dnsQueryCountProvider, (_, _) => _eventsCounted());
+    }
   }
 
   void _connectionsMoved() => showOnBeat(_showCounts);
@@ -84,8 +87,12 @@ class _ConnectionStatsCardState extends ConsumerState<ConnectionStatsCard>
         dashboardCardRadius(DashboardDensityScope.of(context)) - _inset;
     Widget stat(DashboardFeed feed, int count) => MemoBuilder(
       inputs: [feed, radius, count, appLocalizations],
-      builder: (_) =>
-          _Stat(feed: feed, shape: AppShape.all(radius), count: _Count(count)),
+      builder: (_) => _Stat(
+        feed: feed,
+        shape: AppShape.all(radius),
+        count: _Count(count),
+        connectionsOnly: widget.connectionsOnly,
+      ),
     );
     return DashboardCard(
       semanticLabel: appLocalizations.connectionStats,
@@ -94,7 +101,7 @@ class _ConnectionStatsCardState extends ConsumerState<ConnectionStatsCard>
         children: [
           stat(DashboardFeed.connections, _connections),
           stat(DashboardFeed.requests, _requests),
-          stat(DashboardFeed.dns, _dns),
+          if (!widget.connectionsOnly) stat(DashboardFeed.dns, _dns),
         ],
       ),
     );
@@ -120,7 +127,14 @@ class _Count extends StatelessWidget {
 }
 
 class _Stat extends StatelessWidget {
-  const _Stat({required this.feed, required this.shape, required this.count});
+  const _Stat({
+    required this.feed,
+    required this.shape,
+    required this.count,
+    required this.connectionsOnly,
+  });
+
+  final bool connectionsOnly;
 
   final DashboardFeed feed;
   final OutlinedBorder shape;
@@ -134,7 +148,8 @@ class _Stat extends StatelessWidget {
         shape: shape,
         padding: const EdgeInsets.symmetric(vertical: 10),
         childFills: true,
-        onPressed: () => openDashboardFeed(context, feed),
+        onPressed: () =>
+            openDashboardFeed(context, feed, connectionsOnly: connectionsOnly),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           spacing: 2,

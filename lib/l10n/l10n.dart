@@ -105,6 +105,378 @@ abstract class AppLocalizations {
     Locale('zh'),
   ];
 
+  /// No description provided for @panelBrand.
+  ///
+  /// In en, this message translates to:
+  /// **'Zhendong Proxy'**
+  String get panelBrand;
+
+  /// No description provided for @panelLogin.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in'**
+  String get panelLogin;
+
+  /// No description provided for @panelSecure.
+  ///
+  /// In en, this message translates to:
+  /// **'Secure sign-in'**
+  String get panelSecure;
+
+  /// No description provided for @panelWelcome.
+  ///
+  /// In en, this message translates to:
+  /// **'Welcome back'**
+  String get panelWelcome;
+
+  /// No description provided for @panelHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in with your registered email to manage your subscription and connect.'**
+  String get panelHint;
+
+  /// No description provided for @panelEmail.
+  ///
+  /// In en, this message translates to:
+  /// **'Email address'**
+  String get panelEmail;
+
+  /// No description provided for @panelLogout.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign out'**
+  String get panelLogout;
+
+  /// No description provided for @panelForgot.
+  ///
+  /// In en, this message translates to:
+  /// **'Forgot password?'**
+  String get panelForgot;
+
+  /// No description provided for @panelRegister.
+  ///
+  /// In en, this message translates to:
+  /// **'Create account'**
+  String get panelRegister;
+
+  /// No description provided for @panelSecurity.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep your credentials and subscription link private.'**
+  String get panelSecurity;
+
+  /// No description provided for @panelSession.
+  ///
+  /// In en, this message translates to:
+  /// **'Session expired. Sign in again.'**
+  String get panelSession;
+
+  /// No description provided for @panelVault.
+  ///
+  /// In en, this message translates to:
+  /// **'Secure storage unavailable. Sign in again on next launch.'**
+  String get panelVault;
+
+  /// No description provided for @panelOverview.
+  ///
+  /// In en, this message translates to:
+  /// **'Overview & connection'**
+  String get panelOverview;
+
+  /// No description provided for @panelBilling.
+  ///
+  /// In en, this message translates to:
+  /// **'Subscription & billing'**
+  String get panelBilling;
+
+  /// No description provided for @panelSupport.
+  ///
+  /// In en, this message translates to:
+  /// **'Support & account'**
+  String get panelSupport;
+
+  /// No description provided for @panelServers.
+  ///
+  /// In en, this message translates to:
+  /// **'Node status'**
+  String get panelServers;
+
+  /// No description provided for @panelClients.
+  ///
+  /// In en, this message translates to:
+  /// **'Download clients'**
+  String get panelClients;
+
+  /// No description provided for @panelStudio.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom routing'**
+  String get panelStudio;
+
+  /// No description provided for @panelPlans.
+  ///
+  /// In en, this message translates to:
+  /// **'Buy subscription'**
+  String get panelPlans;
+
+  /// No description provided for @panelOrders.
+  ///
+  /// In en, this message translates to:
+  /// **'My orders'**
+  String get panelOrders;
+
+  /// No description provided for @panelTraffic.
+  ///
+  /// In en, this message translates to:
+  /// **'Traffic details'**
+  String get panelTraffic;
+
+  /// No description provided for @panelDocs.
+  ///
+  /// In en, this message translates to:
+  /// **'Documentation'**
+  String get panelDocs;
+
+  /// No description provided for @panelTickets.
+  ///
+  /// In en, this message translates to:
+  /// **'My tickets'**
+  String get panelTickets;
+
+  /// No description provided for @panelProfile.
+  ///
+  /// In en, this message translates to:
+  /// **'Personal center'**
+  String get panelProfile;
+
+  /// No description provided for @panelNodes.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch proxy'**
+  String get panelNodes;
+
+  /// No description provided for @panelBalance.
+  ///
+  /// In en, this message translates to:
+  /// **'Balance'**
+  String get panelBalance;
+
+  /// No description provided for @panelNoPlan.
+  ///
+  /// In en, this message translates to:
+  /// **'No subscription yet'**
+  String get panelNoPlan;
+
+  /// No description provided for @panelRefreshError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not sync the subscription. Check your plan and retry.'**
+  String get panelRefreshError;
+
+  /// No description provided for @panelRemaining.
+  ///
+  /// In en, this message translates to:
+  /// **'Remaining'**
+  String get panelRemaining;
+
+  /// No description provided for @panelCards.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset cards'**
+  String get panelCards;
+
+  /// No description provided for @panelRenew.
+  ///
+  /// In en, this message translates to:
+  /// **'Renew / change'**
+  String get panelRenew;
+
+  /// No description provided for @panelExpired.
+  ///
+  /// In en, this message translates to:
+  /// **'Subscription expired'**
+  String get panelExpired;
+
+  /// No description provided for @panelActive.
+  ///
+  /// In en, this message translates to:
+  /// **'Service active'**
+  String get panelActive;
+
+  /// No description provided for @panelDaily.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily allowance'**
+  String get panelDaily;
+
+  /// No description provided for @panelReset.
+  ///
+  /// In en, this message translates to:
+  /// **'Days until reset'**
+  String get panelReset;
+
+  /// No description provided for @panelPrice.
+  ///
+  /// In en, this message translates to:
+  /// **'Billing period'**
+  String get panelPrice;
+
+  /// No description provided for @panelOnce.
+  ///
+  /// In en, this message translates to:
+  /// **'One-time'**
+  String get panelOnce;
+
+  /// No description provided for @panelGift.
+  ///
+  /// In en, this message translates to:
+  /// **'Redeem gift card'**
+  String get panelGift;
+
+  /// No description provided for @panelCoupon.
+  ///
+  /// In en, this message translates to:
+  /// **'Coupon code'**
+  String get panelCoupon;
+
+  /// No description provided for @panelPay.
+  ///
+  /// In en, this message translates to:
+  /// **'Pay now'**
+  String get panelPay;
+
+  /// No description provided for @panelPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Pending payment'**
+  String get panelPending;
+
+  /// No description provided for @panelProcessing.
+  ///
+  /// In en, this message translates to:
+  /// **'Processing'**
+  String get panelProcessing;
+
+  /// No description provided for @panelCancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancelled'**
+  String get panelCancelled;
+
+  /// No description provided for @panelDiscounted.
+  ///
+  /// In en, this message translates to:
+  /// **'Credited'**
+  String get panelDiscounted;
+
+  /// No description provided for @panelSubject.
+  ///
+  /// In en, this message translates to:
+  /// **'Subject'**
+  String get panelSubject;
+
+  /// No description provided for @panelMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Message'**
+  String get panelMessage;
+
+  /// No description provided for @panelReply.
+  ///
+  /// In en, this message translates to:
+  /// **'Reply'**
+  String get panelReply;
+
+  /// No description provided for @panelChange.
+  ///
+  /// In en, this message translates to:
+  /// **'Change password'**
+  String get panelChange;
+
+  /// No description provided for @panelNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New password'**
+  String get panelNew;
+
+  /// No description provided for @panelSessions.
+  ///
+  /// In en, this message translates to:
+  /// **'Active sessions'**
+  String get panelSessions;
+
+  /// No description provided for @panelPasskeys.
+  ///
+  /// In en, this message translates to:
+  /// **'Passkeys'**
+  String get panelPasskeys;
+
+  /// No description provided for @panelTokens.
+  ///
+  /// In en, this message translates to:
+  /// **'Sub-subscriptions'**
+  String get panelTokens;
+
+  /// No description provided for @panelRegions.
+  ///
+  /// In en, this message translates to:
+  /// **'Regions'**
+  String get panelRegions;
+
+  /// No description provided for @panelReminders.
+  ///
+  /// In en, this message translates to:
+  /// **'Reminders'**
+  String get panelReminders;
+
+  /// No description provided for @panelReport.
+  ///
+  /// In en, this message translates to:
+  /// **'Monthly report'**
+  String get panelReport;
+
+  /// No description provided for @panelChains.
+  ///
+  /// In en, this message translates to:
+  /// **'Proxy chains'**
+  String get panelChains;
+
+  /// No description provided for @panelRevoke.
+  ///
+  /// In en, this message translates to:
+  /// **'Revoke'**
+  String get panelRevoke;
+
+  /// No description provided for @panelResetLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset subscription link'**
+  String get panelResetLink;
+
+  /// No description provided for @panelAssistant.
+  ///
+  /// In en, this message translates to:
+  /// **'AI assistant'**
+  String get panelAssistant;
+
+  /// No description provided for @panelWallpaper.
+  ///
+  /// In en, this message translates to:
+  /// **'Wallpaper'**
+  String get panelWallpaper;
+
+  /// No description provided for @panelInvite.
+  ///
+  /// In en, this message translates to:
+  /// **'Invitations'**
+  String get panelInvite;
+
+  /// No description provided for @panelTransfer.
+  ///
+  /// In en, this message translates to:
+  /// **'Transfer to balance'**
+  String get panelTransfer;
+
   /// No description provided for @rule.
   ///
   /// In en, this message translates to:

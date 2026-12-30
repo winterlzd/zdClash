@@ -11,7 +11,6 @@ import 'package:native/window.dart';
 import 'app_ports.dart';
 import 'constant.dart';
 import 'print.dart';
-import 'protocol.dart';
 import 'system.dart';
 
 class Window implements WindowPort {
@@ -40,14 +39,6 @@ class Window implements WindowPort {
   }
 
   Future<void> init(int version, WindowProps props) async {
-    if (!developerBuild) {
-      if (system.isWindows) {
-        unawaited(protocol.registerWindows(protocolSchemes));
-      }
-      if (system.isLinux) {
-        unawaited(protocol.registerLinux(protocolSchemes));
-      }
-    }
     await desktopWindow.ensureInitialized();
     _supportsPosition = !system.isMacOS;
     if (system.isLinux) {

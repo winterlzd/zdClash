@@ -30,6 +30,12 @@ class _TrayManagerState extends ConsumerState<TrayManager> {
     super.initState();
     _subscription = Tray.instance.events.listen(_handleTrayEvent);
     ref.listenManual(trayStateProvider, (_, _) => _requestUpdate());
+    if (appTray?.controlsEnabled != null) {
+      ref.listenManual(
+        currentProfileProvider.select((p) => p != null),
+        (_, _) => _requestUpdate(),
+      );
+    }
     ref.listenManual(loadedLocaleProvider, (prev, next) {
       if (prev != null) {
         _requestUpdate();

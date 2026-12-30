@@ -1,0 +1,145 @@
+import 'dart:convert';
+
+import 'package:crypto/crypto.dart';
+import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/common/xboard.dart';
+import 'package:fl_clash/enum/enum.dart';
+import 'package:fl_clash/models/models.dart';
+import 'package:fl_clash/providers/providers.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+const _origin = 'https://net.zhendong.gay';
+
+List<Profile> panelProfiles(List<Profile> rows) => [
+  for (final p in rows)
+    if (p.type == ProfileType.url &&
+        p.url.isEmpty &&
+        !p.autoUpdate &&
+        !p.trustInbounds &&
+        p.scriptId == null &&
+        p.label == 'Zhendong')
+      p,
+];
+
+class PanelProfileStore extends Profiles {
+  @override
+  List<Profile> visible(List<Profile> rows) => panelProfiles(rows);
+}
+
+class PanelProfile {
+  PanelProfile(this.container);
+  final ProviderContainer container;
+  Future<void> _pending = Future.value();
+  bool _retryApply = false;
+
+  Future<void> _queue(Future<void> Function() run) {
+    final result = _pending.then((_) => run());
+    _pending = result.catchError((Object _) {});
+    return result;
+  }
+
+  Future<void> clear() => _queue(_clear);
+
+  Future<void> _clear() async {
+    final setup = container.read(setupActionProvider.notifier);
+    _retryApply = false;
+    container.read(currentProfileIdProvider.notifier).value = null;
+    try {
+      await setup.setRunning(false);
+    } finally {
+      await Future.wait([
+        if (system.isAndroid)
+          preferences.saveShareState(container.read(sharedStateProvider)),
+        for (final p in panelProfiles(container.read(profilesProvider)))
+          container.read(profilesActionProvider.notifier).deleteProfile(p.id),
+      ]);
+    }
+  }
+
+  Future<void> synchronize(Xboard api, String email, PanelData sub) async {
+    final session = api.session;
+    if (session == null) throw const PanelExpired();
+    final digest = sha256.convert(utf8.encode('$_origin/$email'));
+    final id = int.parse(digest.toString().substring(0, 15), radix: 16);
+    if (container.read(profilesProvider).any((p) => p.id != id)) {
+      await clear();
+      if (api.session != session) return;
+    }
+    final url = sub['subscribe_url'];
+    final expiry = panelNumber(sub['expired_at']);
+    if (url == null ||
+        url == '' ||
+        sub['plan'] == null ||
+        (expiry > 0 &&
+            expiry * 1000 <= DateTime.now().millisecondsSinceEpoch)) {
+      if (container.read(profilesProvider).isNotEmpty) await clear();
+      return;
+    }
+    final uri = panelSubscription(url as String);
+    final bytes = await api.download(uri);
+    await _queue(() async {
+      if (api.session != session) return;
+      final profile = Profile(
+        id: id,
+        // Retain the Core's subscription restrictions without persisting the token URL.
+        type: ProfileType.url,
+        label: 'Zhendong',
+        autoUpdate: false,
+        autoUpdateDuration: defaultUpdateDuration,
+        subscriptionInfo: SubscriptionInfo(
+          upload: panelNumber(sub['u']).toInt(),
+          download: panelNumber(sub['d']).toInt(),
+          total: panelNumber(sub['transfer_enable']).toInt(),
+          expire: expiry.toInt(),
+        ),
+      );
+      final wasSelected = container.read(currentProfileIdProvider) == id;
+      if (wasSelected && !_retryApply) {
+        final file = await profile.file;
+        if (await file.exists() &&
+            listEquals(await file.readAsBytes(), bytes)) {
+          if (api.session != session) return;
+          container
+              .read(profilesProvider.notifier)
+              .updateProfile(
+                id,
+                (p) => p.copyWith(subscriptionInfo: profile.subscriptionInfo),
+              );
+          return;
+        }
+      }
+      final core = container.read(coreHandlerProvider);
+      final saved = await profile.saveFile(
+        bytes,
+        validate: core.validateProfile,
+        onWrite: () {
+          if (api.session != session) throw const PanelExpired();
+        },
+      );
+      final latest = container.read(profilesProvider).getProfile(id);
+      if (api.session != session) {
+        await (await profile.file).safeDelete();
+        return;
+      }
+      container
+          .read(profilesActionProvider.notifier)
+          .putProfile(
+            saved.copyWith(
+              currentGroupName: latest?.currentGroupName,
+              selectedMap: latest?.selectedMap ?? const {},
+              unfoldSet: latest?.unfoldSet ?? const {},
+            ),
+          );
+      if (wasSelected) {
+        _retryApply = true;
+        if (!await container
+            .read(setupActionProvider.notifier)
+            .applyProfile(force: true)) {
+          throw const PanelFailure();
+        }
+        _retryApply = false;
+      }
+    });
+  }
+}

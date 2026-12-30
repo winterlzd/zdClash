@@ -9,6 +9,196 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get panelBrand => 'Zhendong Proxy';
+
+  @override
+  String get panelLogin => 'Sign in';
+
+  @override
+  String get panelSecure => 'Secure sign-in';
+
+  @override
+  String get panelWelcome => 'Welcome back';
+
+  @override
+  String get panelHint =>
+      'Sign in with your registered email to manage your subscription and connect.';
+
+  @override
+  String get panelEmail => 'Email address';
+
+  @override
+  String get panelLogout => 'Sign out';
+
+  @override
+  String get panelForgot => 'Forgot password?';
+
+  @override
+  String get panelRegister => 'Create account';
+
+  @override
+  String get panelSecurity =>
+      'Keep your credentials and subscription link private.';
+
+  @override
+  String get panelSession => 'Session expired. Sign in again.';
+
+  @override
+  String get panelVault =>
+      'Secure storage unavailable. Sign in again on next launch.';
+
+  @override
+  String get panelOverview => 'Overview & connection';
+
+  @override
+  String get panelBilling => 'Subscription & billing';
+
+  @override
+  String get panelSupport => 'Support & account';
+
+  @override
+  String get panelServers => 'Node status';
+
+  @override
+  String get panelClients => 'Download clients';
+
+  @override
+  String get panelStudio => 'Custom routing';
+
+  @override
+  String get panelPlans => 'Buy subscription';
+
+  @override
+  String get panelOrders => 'My orders';
+
+  @override
+  String get panelTraffic => 'Traffic details';
+
+  @override
+  String get panelDocs => 'Documentation';
+
+  @override
+  String get panelTickets => 'My tickets';
+
+  @override
+  String get panelProfile => 'Personal center';
+
+  @override
+  String get panelNodes => 'Switch proxy';
+
+  @override
+  String get panelBalance => 'Balance';
+
+  @override
+  String get panelNoPlan => 'No subscription yet';
+
+  @override
+  String get panelRefreshError =>
+      'Could not sync the subscription. Check your plan and retry.';
+
+  @override
+  String get panelRemaining => 'Remaining';
+
+  @override
+  String get panelCards => 'Reset cards';
+
+  @override
+  String get panelRenew => 'Renew / change';
+
+  @override
+  String get panelExpired => 'Subscription expired';
+
+  @override
+  String get panelActive => 'Service active';
+
+  @override
+  String get panelDaily => 'Daily allowance';
+
+  @override
+  String get panelReset => 'Days until reset';
+
+  @override
+  String get panelPrice => 'Billing period';
+
+  @override
+  String get panelOnce => 'One-time';
+
+  @override
+  String get panelGift => 'Redeem gift card';
+
+  @override
+  String get panelCoupon => 'Coupon code';
+
+  @override
+  String get panelPay => 'Pay now';
+
+  @override
+  String get panelPending => 'Pending payment';
+
+  @override
+  String get panelProcessing => 'Processing';
+
+  @override
+  String get panelCancelled => 'Cancelled';
+
+  @override
+  String get panelDiscounted => 'Credited';
+
+  @override
+  String get panelSubject => 'Subject';
+
+  @override
+  String get panelMessage => 'Message';
+
+  @override
+  String get panelReply => 'Reply';
+
+  @override
+  String get panelChange => 'Change password';
+
+  @override
+  String get panelNew => 'New password';
+
+  @override
+  String get panelSessions => 'Active sessions';
+
+  @override
+  String get panelPasskeys => 'Passkeys';
+
+  @override
+  String get panelTokens => 'Sub-subscriptions';
+
+  @override
+  String get panelRegions => 'Regions';
+
+  @override
+  String get panelReminders => 'Reminders';
+
+  @override
+  String get panelReport => 'Monthly report';
+
+  @override
+  String get panelChains => 'Proxy chains';
+
+  @override
+  String get panelRevoke => 'Revoke';
+
+  @override
+  String get panelResetLink => 'Reset subscription link';
+
+  @override
+  String get panelAssistant => 'AI assistant';
+
+  @override
+  String get panelWallpaper => 'Wallpaper';
+
+  @override
+  String get panelInvite => 'Invitations';
+
+  @override
+  String get panelTransfer => 'Transfer to balance';
+
+  @override
   String get rule => 'Rule';
 
   @override

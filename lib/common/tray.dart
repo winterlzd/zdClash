@@ -24,6 +24,7 @@ class AppTray implements TrayPort {
   final bool isWindows;
 
   bool _isShutDown = false;
+  bool Function()? controlsEnabled;
 
   AppTray._internal({required this.isMacOS, required this.isWindows});
 
@@ -162,6 +163,7 @@ class AppTray implements TrayPort {
       },
     );
 
+    if (controlsEnabled?.call() == false) return [showItem, exitItem];
     return [
       showItem,
       TrayMenuCheckbox(
@@ -200,7 +202,7 @@ class AppTray implements TrayPort {
         ),
       const TrayMenuSeparator(),
       if (listsGroups) ..._buildGroupMenu(trayState: trayState, read: read),
-      if (trayState.isStart) ...[
+      if (controlsEnabled == null && trayState.isStart) ...[
         TrayMenuCheckbox(
           label: appLocalizations.tun,
           checked: trayState.tunEnable,

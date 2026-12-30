@@ -9,6 +9,195 @@ class AppLocalizationsEs extends AppLocalizations {
   AppLocalizationsEs([String locale = 'es']) : super(locale);
 
   @override
+  String get panelBrand => 'Proxy Zhendong';
+
+  @override
+  String get panelLogin => 'Iniciar sesión';
+
+  @override
+  String get panelSecure => 'Acceso seguro';
+
+  @override
+  String get panelWelcome => 'Te damos la bienvenida';
+
+  @override
+  String get panelHint =>
+      'Accede con tu correo para gestionar tu suscripción y conectarte.';
+
+  @override
+  String get panelEmail => 'Correo electrónico';
+
+  @override
+  String get panelLogout => 'Cerrar sesión';
+
+  @override
+  String get panelForgot => '¿Olvidaste la contraseña?';
+
+  @override
+  String get panelRegister => 'Crear cuenta';
+
+  @override
+  String get panelSecurity =>
+      'No compartas tus credenciales ni el enlace de suscripción.';
+
+  @override
+  String get panelSession => 'Sesión caducada. Vuelve a entrar.';
+
+  @override
+  String get panelVault =>
+      'Almacenamiento seguro no disponible. Vuelve a acceder al reiniciar.';
+
+  @override
+  String get panelOverview => 'Resumen y conexión';
+
+  @override
+  String get panelBilling => 'Suscripción y facturación';
+
+  @override
+  String get panelSupport => 'Ayuda y cuenta';
+
+  @override
+  String get panelServers => 'Estado de nodos';
+
+  @override
+  String get panelClients => 'Descargar clientes';
+
+  @override
+  String get panelStudio => 'Enrutamiento';
+
+  @override
+  String get panelPlans => 'Comprar suscripción';
+
+  @override
+  String get panelOrders => 'Mis pedidos';
+
+  @override
+  String get panelTraffic => 'Detalle de tráfico';
+
+  @override
+  String get panelDocs => 'Documentación';
+
+  @override
+  String get panelTickets => 'Mis consultas';
+
+  @override
+  String get panelProfile => 'Mi cuenta';
+
+  @override
+  String get panelNodes => 'Cambiar nodo';
+
+  @override
+  String get panelBalance => 'Saldo';
+
+  @override
+  String get panelNoPlan => 'Sin suscripción';
+
+  @override
+  String get panelRefreshError => 'Error de sincronización. Comprueba tu plan.';
+
+  @override
+  String get panelRemaining => 'Restante';
+
+  @override
+  String get panelCards => 'Tarjetas de reinicio';
+
+  @override
+  String get panelRenew => 'Renovar / cambiar';
+
+  @override
+  String get panelExpired => 'Suscripción caducada';
+
+  @override
+  String get panelActive => 'Servicio activo';
+
+  @override
+  String get panelDaily => 'Por día';
+
+  @override
+  String get panelReset => 'Días para reiniciar';
+
+  @override
+  String get panelPrice => 'Período';
+
+  @override
+  String get panelOnce => 'Pago único';
+
+  @override
+  String get panelGift => 'Canjear tarjeta';
+
+  @override
+  String get panelCoupon => 'Cupón';
+
+  @override
+  String get panelPay => 'Pagar';
+
+  @override
+  String get panelPending => 'Pendiente';
+
+  @override
+  String get panelProcessing => 'En proceso';
+
+  @override
+  String get panelCancelled => 'Cancelado';
+
+  @override
+  String get panelDiscounted => 'Abonado';
+
+  @override
+  String get panelSubject => 'Asunto';
+
+  @override
+  String get panelMessage => 'Mensaje';
+
+  @override
+  String get panelReply => 'Responder';
+
+  @override
+  String get panelChange => 'Cambiar contraseña';
+
+  @override
+  String get panelNew => 'Nueva contraseña';
+
+  @override
+  String get panelSessions => 'Sesiones activas';
+
+  @override
+  String get panelPasskeys => 'Claves de acceso';
+
+  @override
+  String get panelTokens => 'Suscripciones secundarias';
+
+  @override
+  String get panelRegions => 'Regiones';
+
+  @override
+  String get panelReminders => 'Avisos';
+
+  @override
+  String get panelReport => 'Informe mensual';
+
+  @override
+  String get panelChains => 'Cadenas de proxy';
+
+  @override
+  String get panelRevoke => 'Revocar';
+
+  @override
+  String get panelResetLink => 'Restablecer enlace';
+
+  @override
+  String get panelAssistant => 'Asistente IA';
+
+  @override
+  String get panelWallpaper => 'Fondo';
+
+  @override
+  String get panelInvite => 'Invitaciones';
+
+  @override
+  String get panelTransfer => 'Transferir al saldo';
+
+  @override
   String get rule => 'Regla';
 
   @override

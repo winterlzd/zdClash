@@ -37,11 +37,21 @@ class _AndroidContainerState extends ConsumerState<AndroidManager>
         unawaited(autoLaunch?.updateStatus(next));
       }
     });
-    ref.listenManual(loadedLocaleProvider, (prev, next) {
-      if (prev != null && prev != next && !developerBuild) {
-        app?.initShortcuts();
-      }
-    });
+    if (!developerBuild) {
+      ref.listenManual(currentProfileProvider.select((p) => p != null), (
+        _,
+        ready,
+      ) {
+        if (ready) unawaited(app?.initShortcuts());
+      });
+      ref.listenManual(loadedLocaleProvider, (prev, next) {
+        if (prev != null &&
+            prev != next &&
+            ref.read(currentProfileProvider) != null) {
+          unawaited(app?.initShortcuts());
+        }
+      });
+    }
     ref.listenManual(sharedStateProvider, (prev, next) {
       if (prev != next) {
         debouncer.call(FunctionTag.saveSharedFile, () async {

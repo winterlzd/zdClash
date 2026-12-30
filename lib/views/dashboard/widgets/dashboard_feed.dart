@@ -16,11 +16,16 @@ enum DashboardFeed {
   };
 }
 
-void openDashboardFeed(BuildContext context, DashboardFeed feed) {
+void openDashboardFeed(
+  BuildContext context,
+  DashboardFeed feed, {
+  bool connectionsOnly = false,
+}) {
   showSnapSheet(
     context,
     builder: (_, controller) => NestedPagedSheet(
       builder: (_) => RequestsView(
+        connectionsOnly: connectionsOnly,
         scrollController: controller,
         entry: switch (feed) {
           DashboardFeed.connections => RequestsEntry.activeConnections,

@@ -9,6 +9,192 @@ class AppLocalizationsJa extends AppLocalizations {
   AppLocalizationsJa([String locale = 'ja']) : super(locale);
 
   @override
+  String get panelBrand => 'Zhendong プロキシ';
+
+  @override
+  String get panelLogin => 'ログイン';
+
+  @override
+  String get panelSecure => '安全なログイン';
+
+  @override
+  String get panelWelcome => 'おかえりなさい';
+
+  @override
+  String get panelHint => '登録メールでログインして契約を管理し、接続します。';
+
+  @override
+  String get panelEmail => 'メールアドレス';
+
+  @override
+  String get panelLogout => 'ログアウト';
+
+  @override
+  String get panelForgot => 'パスワードを忘れた場合';
+
+  @override
+  String get panelRegister => '新規登録';
+
+  @override
+  String get panelSecurity => '認証情報と購読リンクを共有しないでください。';
+
+  @override
+  String get panelSession => '再度ログインしてください。';
+
+  @override
+  String get panelVault => '安全な保存ができないため、次回もログインが必要です。';
+
+  @override
+  String get panelOverview => '概要と接続';
+
+  @override
+  String get panelBilling => '契約と請求';
+
+  @override
+  String get panelSupport => 'サポートとアカウント';
+
+  @override
+  String get panelServers => 'ノードの状態';
+
+  @override
+  String get panelClients => 'クライアント';
+
+  @override
+  String get panelStudio => 'ルーティング設定';
+
+  @override
+  String get panelPlans => 'プラン購入';
+
+  @override
+  String get panelOrders => '注文履歴';
+
+  @override
+  String get panelTraffic => '通信量の詳細';
+
+  @override
+  String get panelDocs => '使い方';
+
+  @override
+  String get panelTickets => 'お問い合わせ';
+
+  @override
+  String get panelProfile => 'マイページ';
+
+  @override
+  String get panelNodes => 'ノード切替';
+
+  @override
+  String get panelBalance => '残高';
+
+  @override
+  String get panelNoPlan => '未契約';
+
+  @override
+  String get panelRefreshError => 'プランを確認し、再度同期してください。';
+
+  @override
+  String get panelRemaining => '残量';
+
+  @override
+  String get panelCards => 'リセットカード';
+
+  @override
+  String get panelRenew => '更新・変更';
+
+  @override
+  String get panelExpired => '期限切れ';
+
+  @override
+  String get panelActive => '利用可能';
+
+  @override
+  String get panelDaily => '一日あたり';
+
+  @override
+  String get panelReset => 'リセットまでの日数';
+
+  @override
+  String get panelPrice => '請求期間';
+
+  @override
+  String get panelOnce => '一括';
+
+  @override
+  String get panelGift => 'ギフトカード交換';
+
+  @override
+  String get panelCoupon => 'クーポン';
+
+  @override
+  String get panelPay => '支払う';
+
+  @override
+  String get panelPending => '未払い';
+
+  @override
+  String get panelProcessing => '処理中';
+
+  @override
+  String get panelCancelled => 'キャンセル済み';
+
+  @override
+  String get panelDiscounted => '相殺済み';
+
+  @override
+  String get panelSubject => '件名';
+
+  @override
+  String get panelMessage => 'メッセージ';
+
+  @override
+  String get panelReply => '返信';
+
+  @override
+  String get panelChange => 'パスワード変更';
+
+  @override
+  String get panelNew => '新しいパスワード';
+
+  @override
+  String get panelSessions => 'セッション';
+
+  @override
+  String get panelPasskeys => 'パスキー';
+
+  @override
+  String get panelTokens => 'サブトークン';
+
+  @override
+  String get panelRegions => '地域';
+
+  @override
+  String get panelReminders => '通知';
+
+  @override
+  String get panelReport => '月次レポート';
+
+  @override
+  String get panelChains => 'プロキシチェーン';
+
+  @override
+  String get panelRevoke => '取り消す';
+
+  @override
+  String get panelResetLink => '購読リンクの再発行';
+
+  @override
+  String get panelAssistant => 'AI アシスタント';
+
+  @override
+  String get panelWallpaper => '壁紙';
+
+  @override
+  String get panelInvite => '招待';
+
+  @override
+  String get panelTransfer => '残高に移す';
+
+  @override
   String get rule => 'ルール';
 
   @override

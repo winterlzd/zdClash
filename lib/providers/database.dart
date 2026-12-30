@@ -141,20 +141,20 @@ Stream<Set<String>> customGroupNames(Ref ref) {
 class Profiles extends _$Profiles {
   late final _writes = _Writes(_reread);
 
+  List<Profile> visible(List<Profile> rows) => rows;
+
   @override
   List<Profile> build() {
     ref.listen(profilesStreamProvider, (_, next) {
-      if (_writes.admit()) {
-        state = next.value ?? [];
-      }
+      if (_writes.admit()) state = visible(next.value ?? []);
     });
-    return ref.read(profilesStreamProvider).value ?? [];
+    return visible(ref.read(profilesStreamProvider).value ?? []);
   }
 
   void _reread() {
     database.profilesDao.query().get().then((rows) {
       if (ref.mounted && _writes.admit()) {
-        state = rows;
+        state = visible(rows);
       }
     }, onError: _reportReread);
   }

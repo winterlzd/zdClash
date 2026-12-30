@@ -204,7 +204,7 @@ jobs:
 
   android:
     name: Android unit tests
-    if: *checks
+    if: github.event_name == 'workflow_dispatch' || !github.event.repository.private || github.ref == 'refs/heads/ci/android'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -387,8 +387,7 @@ jobs:
 
   version:
     name: Version
-    # Releases publish where the release links point: the public repository.
-    if: &release github.repository == 'concord-net/FlClash' && github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main' || github.ref == 'refs/heads/ci/android'
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.tag.outputs.version }}
@@ -400,11 +399,15 @@ jobs:
           sparse-checkout-cone-mode: false
 
       # Android refuses a lower versionCode, so the clock-based build number never drops below pubspec's.
-      - name: Resolve the version from the tag
+      - name: Resolve package version
         id: tag
         env:
           TAG: ${{ github.ref_name }}
         run: |
+          if [[ "$GITHUB_REF_TYPE" != tag ]]; then
+            echo "version=$(sed -n 's/^version: //p' pubspec.yaml)" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           if [[ ! "$TAG" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)(-pre\.[0-9]+(\+[0-9]+)?)?$ ]]; then
             echo "::error::$TAG is neither vX.Y.Z nor vX.Y.Z-pre.N[+M]"
             exit 1
@@ -419,10 +422,11 @@ jobs:
           echo "$TAG builds $name+$build"
 
   build:
-    if: *release
+    if: github.ref != 'refs/heads/ci/android'
     needs: version
     runs-on: ${{ matrix.os }}
     strategy:
+      fail-fast: false
       matrix:
         include:
           - platform: android
@@ -449,7 +453,7 @@ jobs:
             arch: arm64
             flutter-channel: master
 
-    steps:
+    steps: &package-steps
       - name: Setup rust
         if: startsWith(matrix.os, 'windows-11-arm')
         shell: pwsh
@@ -480,6 +484,11 @@ jobs:
           SIGNING_STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
           SIGNING_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
+          if [[ -z "$KEYSTORE_BASE64" ]]; then
+            echo '::notice::Using the Android development signature and .dev application ID'
+            exit 0
+          fi
+          : "${SIGNING_KEY_ALIAS:?}" "${SIGNING_STORE_PASSWORD:?}" "${SIGNING_KEY_PASSWORD:?}"
           printf '%s' "$KEYSTORE_BASE64" | base64 --decode > android/app/keystore.jks
           chmod 600 android/app/keystore.jks
           {
@@ -561,9 +570,24 @@ jobs:
         with:
           name: artifact-${{ matrix.platform }}${{ matrix.arch && format('-{0}', matrix.arch) }}
           path: ./dist
+          if-no-files-found: error
           overwrite: true
 
+  android-preview:
+    if: github.ref == 'refs/heads/ci/android'
+    needs: version
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        include:
+          - platform: android
+            os: ubuntu-latest
+            arch: ''
+            flutter-channel: stable
+    steps: *package-steps
+
   upload:
+    if: github.repository == 'concord-net/FlClash' && github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     permissions:
       contents: write
     needs: [ version, build, dart, plugins, android, rust, rust-core, windows-helper-test ]
