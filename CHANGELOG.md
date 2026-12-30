@@ -12,7 +12,7 @@
 
 **Bug Fixes**
 
-- **panel** Group by Xboard machines and retain every protocol variant (0230165)
+- **panel** Group protocols by Xboard server and recognize legacy US, Japan and Taiwan routes when binding data is missing (0230165)
 - **panel** Decode JSON login responses and report session failures (74e62be)
 
 ## v0.9.7 (2026-12-21)

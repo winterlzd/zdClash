@@ -43,7 +43,7 @@
             {
               "id": "0230165",
               "scope": "panel",
-              "text": "Group by Xboard machines and retain every protocol variant"
+              "text": "Group protocols by Xboard server and recognize legacy US, Japan and Taiwan routes when binding data is missing"
             },
             {
               "id": "74e62be",

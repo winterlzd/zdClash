@@ -311,7 +311,7 @@ void main() {
     },
   );
 
-  testWidgets('protocol suffixes never imply a machine binding', (
+  testWidgets('unknown routes and explicit bindings stay independent', (
     tester,
   ) async {
     await pump(
@@ -320,8 +320,8 @@ void main() {
       choices: const [
         Proxy(name: 'West vless', type: 'Vless'),
         Proxy(name: 'West hy2', type: 'Hysteria2'),
-        Proxy(name: 'East vless', type: 'Vless'),
-        Proxy(name: 'East hy2', type: 'Hysteria2'),
+        Proxy(name: '美国直连 vless', type: 'Vless'),
+        Proxy(name: '美国直连 hy2', type: 'Hysteria2'),
         Proxy(name: 'DIRECT', type: 'Direct'),
       ],
     );
@@ -329,8 +329,8 @@ void main() {
     api.nodes = [
       {'id': 1, 'name': 'West vless'},
       {'id': 2, 'name': 'West hy2'},
-      {'id': 3, 'name': 'East vless', 'machine_id': 9, 'machine_name': 'North'},
-      {'id': 4, 'name': 'East hy2', 'machine_id': null},
+      {'id': 3, 'name': '美国直连 vless', 'machine_id': 9, 'machine_name': 'North'},
+      {'id': 4, 'name': '美国直连 hy2', 'machine_id': null},
     ];
     await press(tester, '代理');
     expect(find.byType(ProxyCard), findsNWidgets(5));
@@ -338,7 +338,7 @@ void main() {
       'West vless',
       'West hy2',
       'North',
-      'East hy2',
+      '美国直连 hy2',
       'DIRECT',
     ]) {
       expect(find.text(name), findsOneWidget);
@@ -416,8 +416,55 @@ void main() {
       await tester.longPress(find.text('日本-GCP'));
       await tester.pumpAndSettle();
       expect(find.textContaining('71.0–71.0 %'), findsOneWidget);
+      for (final node in api.nodes) {
+        node.remove('machine_id');
+        node.remove('machine_name');
+      }
+      await tester.binding.handlePopRoute();
+      await tester.pump(const Duration(seconds: 31));
+      await tester.pumpAndSettle();
+      expect(find.byType(ProxyCard), findsNWidgets(3));
+      for (final name in ['日本-GCP', '台湾-GCP', '美国直连']) {
+        expect(find.text(name), findsOneWidget);
+      }
     },
   );
+
+  testWidgets('subscription alone keeps both US routes and Brutal choices', (
+    tester,
+  ) async {
+    const routes = ['美国直连', '美国优化联通'];
+    await pump(
+      tester,
+      proxies: true,
+      choices: [
+        for (final route in routes) ...[
+          Proxy(name: '🇺🇸 $route vless', type: 'Vless'),
+          Proxy(
+            name: '[vless]🇺🇸 $route vless MUX + Brutal TCP',
+            type: 'Vless',
+          ),
+          Proxy(name: '$route hy2', type: 'Hysteria2'),
+        ],
+      ],
+    );
+    api.nodes = [];
+    await press(tester, '代理');
+    expect(find.byType(ProxyCard), findsNWidgets(2));
+    for (final route in routes) {
+      final card = find.ancestor(
+        of: find.text(route),
+        matching: find.byType(ProxyCard),
+      );
+      await tester.tap(find.descendant(of: card, matching: find.text('VLESS')));
+      await tester.pumpAndSettle();
+      await press(tester, 'VLESS Brutal');
+      expect(action.calls.last, (
+        'Main',
+        '[vless]🇺🇸 $route vless MUX + Brutal TCP',
+      ));
+    }
+  });
 
   testWidgets('VLESS transports stay selectable within each bound machine', (
     tester,
