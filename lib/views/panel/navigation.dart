@@ -1,6 +1,16 @@
 part of 'panel.dart';
 
 const _tabs = [_Page.dashboard, _Page.proxies, _Page.traffic, _Page.settings];
+const _desktopPages = [
+  _Page.dashboard,
+  _Page.proxies,
+  _Page.traffic,
+  _Page.servers,
+  _Page.studio,
+  _Page.docs,
+  _Page.assistant,
+  _Page.settings,
+];
 
 class PanelHostButton extends StatelessWidget {
   const PanelHostButton({super.key, required this.host, required this.select});
@@ -30,13 +40,8 @@ class PanelHostButton extends StatelessWidget {
 }
 
 class _PanelViewport extends StatelessWidget {
-  const _PanelViewport({
-    required this.dock,
-    required this.assistant,
-    required this.child,
-  });
+  const _PanelViewport({required this.dock, required this.child});
   final Widget? dock;
-  final Widget? assistant;
   final Widget child;
 
   @override
@@ -52,17 +57,11 @@ class _PanelViewport extends StatelessWidget {
           fit: StackFit.expand,
           children: [
             BottomInsetScope(
-              inset: showDock
-                  ? NavigationDock.insetOf(context)
-                  : assistant != null
-                  ? 68
-                  : 0,
+              inset: showDock ? NavigationDock.insetOf(context) : 0,
               child: SafeArea(bottom: !showDock, child: child),
             ),
             if (showDock)
               Positioned(left: 0, right: 0, bottom: 0, child: dock!),
-            if (assistant != null && keyboard == 0)
-              Positioned(right: 20, bottom: 16, child: assistant!),
           ],
         ),
       ),

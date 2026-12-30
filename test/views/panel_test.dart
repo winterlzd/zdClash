@@ -500,36 +500,38 @@ void main() {
     },
   );
 
-  testWidgets(
-    'desktop sidebar mirrors the mobile tabs and opens account settings',
-    (tester) async {
-      await pump(tester, panel(), const Size(1280, 940));
-      expect(find.text('Example'), findsOneWidget);
-      expect(find.textContaining('¥12.00'), findsOneWidget);
-      final sidebar = find
-          .ancestor(
-            of: find.text('设置').first,
-            matching: find.byType(SingleChildScrollView),
-          )
-          .first;
-      final labels = find.descendant(of: sidebar, matching: find.byType(Text));
-      expect(tester.widgetList<Text>(labels).map((t) => t.data), [
-        '仪表盘',
-        '代理',
-        '流量明细',
-        '设置',
-      ]);
-      expect(find.text('概览与连接'), findsNothing);
-      await tester.tap(find.text('设置').first);
-      await tester.pumpAndSettle();
-      expect(find.text('我的订单'), findsOneWidget);
-      expect(find.text('个人中心'), findsOneWidget);
-      for (final item in ['网络', 'DNS', 'MITM', '添加配置', '配置文件']) {
-        expect(find.text(item), findsNothing);
-      }
-      expect(find.text('客户端下载'), findsNothing);
-    },
-  );
+  testWidgets('desktop sidebar starts at the top and exposes panel shortcuts', (
+    tester,
+  ) async {
+    await pump(tester, panel(client: _PanelApi()), const Size(1280, 940));
+    expect(find.text('Example'), findsOneWidget);
+    expect(find.textContaining('¥12.00'), findsOneWidget);
+    final sidebar = find.byType(NavigationSidebar);
+    expect(tester.getTopLeft(sidebar).dy, 0);
+    expect(tester.getTopLeft(find.text('仪表盘').first).dy, lessThan(120));
+    expect(
+      tester
+          .widget<NavigationSidebar>(sidebar)
+          .destinations
+          .map((d) => d.label),
+      ['仪表盘', '代理', '流量明细', '节点状态', '分流自定', '使用文档', 'AI 助手', '设置'],
+    );
+    expect(find.text('概览与连接'), findsNothing);
+    expect(find.byTooltip('AI 助手'), findsNothing);
+    await tester.tap(
+      find.descendant(of: sidebar, matching: find.text('AI 助手')),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(EditableText), findsOneWidget);
+    await tester.tap(find.text('设置').first);
+    await tester.pumpAndSettle();
+    expect(find.text('我的订单'), findsOneWidget);
+    expect(find.text('个人中心'), findsOneWidget);
+    for (final item in ['网络', 'DNS', 'MITM', '添加配置', '配置文件']) {
+      expect(find.text(item), findsNothing);
+    }
+    expect(find.text('客户端下载'), findsNothing);
+  });
 
   testWidgets('mobile dock opens settings and returns to dashboard', (
     tester,
@@ -554,6 +556,13 @@ void main() {
       (tester) async {
         await pump(tester, panel(), size, ready: true);
         expect(find.byType(StatusCard), findsOneWidget);
+        final subscription = find
+            .ancestor(of: find.text('Zhendong 代理'), matching: find.byType(Card))
+            .first;
+        expect(
+          tester.getSize(subscription).width,
+          tester.getSize(find.byType(StatusCard)).width,
+        );
         expect(
           tester.getBottomLeft(find.byType(StatusCard)).dy,
           lessThan(tester.getTopLeft(find.text('Zhendong 代理')).dy),

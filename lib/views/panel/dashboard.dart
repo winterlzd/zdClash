@@ -14,7 +14,21 @@ class _Dashboard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final ready = ref.watch(currentProfileProvider.select((p) => p != null));
     final l = context.appLocalizations;
-    final subscription = _Subscription(account: account, go: go);
+    final subscription = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 14,
+      children: [
+        _Subscription(account: account, go: go),
+        if (account.subscriptions case final subscriptions?)
+          _SubscriptionPicker(
+            subscriptions: subscriptions,
+            select: select,
+            manage: () => go(_Page.profile),
+          ),
+      ],
+    );
+    const speed = RepaintBoundary(child: NetworkSpeedCard());
+    const usage = RepaintBoundary(child: UsageTodayCard());
     return LayoutBuilder(
       builder: (context, box) {
         final wide =
@@ -49,13 +63,17 @@ class _Dashboard extends ConsumerWidget {
                     )
                   else if (ready)
                     const RepaintBoundary(child: StatusCard()),
-                  subscription,
-                  if (account.subscriptions case final subscriptions?)
-                    _SubscriptionPicker(
-                      subscriptions: subscriptions,
-                      select: select,
-                      manage: () => go(_Page.profile),
-                    ),
+                  if (ready && wide)
+                    pair(
+                      subscription,
+                      const Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        spacing: 14,
+                        children: [speed, usage],
+                      ),
+                    )
+                  else
+                    subscription,
                   if (ready && !wide)
                     const ConnectionStatsCard(connectionsOnly: true),
                   if (account.overview case final overview?)
@@ -78,10 +96,7 @@ class _Dashboard extends ConsumerWidget {
                       },
                     ),
                   if (ready) ...[
-                    pair(
-                      const RepaintBoundary(child: NetworkSpeedCard()),
-                      const RepaintBoundary(child: UsageTodayCard()),
-                    ),
+                    if (!wide) pair(speed, usage),
                     pair(const OutboundModeCard(), const ProxyGroupsCard()),
                     pair(
                       const RepaintBoundary(child: ServiceStatusCard()),
@@ -173,9 +188,9 @@ class _Subscription extends StatelessWidget {
     final colors = context.colorScheme;
     return Card(
       inert: true,
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(16),
       child: Column(
-        spacing: 14,
+        spacing: 8,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Wrap(
@@ -202,7 +217,7 @@ class _Subscription extends StatelessWidget {
           ),
           Text(
             l.panelDashboardName,
-            style: AppTextStyle.title1.of(context, emphasized: true),
+            style: AppTextStyle.title2.of(context, emphasized: true),
           ),
           Text(
             [

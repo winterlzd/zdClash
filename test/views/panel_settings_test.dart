@@ -258,7 +258,10 @@ void main() {
           of: find.byType(NavigationToolbar),
           matching: find.text(label),
         );
-        expect(tester.getCenter(title).dx, closeTo(size.width / 2, 1));
+        expect(
+          tester.getCenter(title).dx,
+          closeTo(tester.getCenter(find.byType(NavigationToolbar)).dx, 1),
+        );
       }
       await tap(tester, '流量重置卡');
       expect(

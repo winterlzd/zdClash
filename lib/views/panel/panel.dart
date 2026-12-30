@@ -231,7 +231,6 @@ class _PanelState extends ConsumerState<UserPanel> {
   _Page _page = _Page.dashboard;
   String? _id;
   final _history = <(_Page, String?)>[];
-  bool _collapsed = false;
   int _revision = 0;
   AppLocalizations get l => context.appLocalizations;
 
@@ -266,77 +265,57 @@ class _PanelState extends ConsumerState<UserPanel> {
   }
 
   Widget _sidebar() {
-    final selected = _history.isEmpty ? _page : _history.first.$1;
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: 3,
-        children: [
-          for (final page in _tabs) _destination(page, page == selected),
-        ],
-      ),
+    final canExpand = canExpandSidebar(ref.watch(viewModeProvider));
+    final expanded = ref.watch(
+      appSettingProvider.select((s) => s.sidebarExpanded),
     );
-  }
-
-  Widget _destination(_Page page, bool selected) {
-    final (title, icon) = page.item(l);
-    return Semantics(
-      selected: selected,
-      child: Card(
-        isSelected: selected,
-        fill: selected ? null : Colors.transparent,
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        onPressed: () => _go(page),
-        child: Row(
-          spacing: 10,
-          children: [
-            GlyphIcon(icon, size: 20, fill: selected ? 1 : 0),
-            Expanded(
-              child: Text(
-                title,
-                style: AppTextStyle.subheadline.of(
-                  context,
-                  emphasized: selected,
-                ),
-              ),
-            ),
-          ],
-        ),
+    final selected = [
+      _page,
+      for (final item in _history.reversed) item.$1,
+    ].firstWhere(_desktopPages.contains, orElse: () => _Page.dashboard);
+    final chrome = context.colorScheme.chromeSurface;
+    final opacity = ref.watch(windowBlurProvider);
+    return Surface(
+      color: opacity == null ? chrome : chrome.withValues(alpha: opacity),
+      shape: BorderDirectional(end: Divider.createBorderSide(context)),
+      child: NavigationSidebar(
+        destinations: [
+          for (final page in _desktopPages)
+            SidebarDestination(glyph: page.item(l).$2, label: page.item(l).$1),
+        ],
+        selectedIndex: _desktopPages.indexOf(selected),
+        expanded: canExpand && expanded,
+        windowControls: ViewScope.windowControlsOf(context),
+        onToggle: canExpand
+            ? () => ref
+                  .read(appSettingProvider.notifier)
+                  .update(
+                    (state) =>
+                        state.copyWith(sidebarExpanded: !state.sidebarExpanded),
+                  )
+            : null,
+        onSelected: (index) {
+          _history.clear();
+          _show(_desktopPages[index], null);
+        },
       ),
     );
   }
 
   Widget _header(bool mobile) {
-    final detail = _history.isNotEmpty;
-    final controls = windowControlsOverPage(
-      isMacOS: system.isMacOS,
-      version: ref.watch(versionProvider),
-      isMobileView: mobile,
-    );
+    final detail = _history.isNotEmpty || mobile && !_tabs.contains(_page);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       child: SizedBox(
         height: math.max(44, MediaQuery.textScalerOf(context).scale(26)),
         child: NavigationToolbar(
-          leading: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              SizedBox(width: controls.width),
-              if (detail || !mobile)
-                IconButton(
-                  tooltip: detail ? l.back : l.sidebar,
-                  icon: GlyphIcon(
-                    detail ? AppGlyphs.arrowBack : AppGlyphs.appsList,
-                  ),
-                  onPressed: detail
-                      ? _back
-                      : () => setState(() => _collapsed = !_collapsed),
-                ),
-              if (!mobile)
-                Text(l.panelBrand, style: AppTextStyle.headline.of(context)),
-            ],
-          ),
+          leading: detail
+              ? IconButton(
+                  tooltip: l.back,
+                  icon: const GlyphIcon(AppGlyphs.arrowBack),
+                  onPressed: _back,
+                )
+              : null,
           middle: Text(
             _page.item(l).$1,
             maxLines: 1,
@@ -427,67 +406,70 @@ class _PanelState extends ConsumerState<UserPanel> {
           unawaited(ref.read(systemActionProvider.notifier).handleClose());
         }
       },
-      child: Surface(
-        color: SurfaceLevel.page.colorOf(colors),
-        child: _PanelViewport(
-          dock: dock ? _PanelDock(page: _page, go: _go) : null,
-          assistant: !mobile && _page != _Page.assistant
-              ? _AssistantButton(go: _go)
-              : null,
-          child: Column(
-            children: [
-              if (_page == _Page.assistant)
-                TonalButtonTheme(
-                  glass: LiquidGlassScope.of(context),
-                  child: _header(mobile),
-                )
-              else if (!mobile || _page != _Page.proxies)
-                _header(mobile),
-              if (widget.busy) const LinearProgressIndicator(),
-              if (widget.error case final error?)
-                TextButton(
-                  onPressed: widget.busy ? null : widget.refresh,
-                  child: Text(
-                    '$error  ${l.retry}',
-                    style: TextStyle(color: colors.error),
-                  ),
-                ),
-              Expanded(
-                child: Stack(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (!mobile) _sidebar(),
+          Expanded(
+            child: Surface(
+              color: SurfaceLevel.page.colorOf(colors),
+              child: _PanelViewport(
+                dock: dock ? _PanelDock(page: _page, go: _go) : null,
+                child: Column(
                   children: [
-                    if (widget.account.overview case final overview?)
-                      Positioned.fill(
-                        child: IgnorePointer(
-                          child: FutureBuilder<PanelOverview>(
-                            future: overview,
-                            builder: (context, snapshot) {
-                              final url = snapshot.data?.wallpaper;
-                              if (url == null) return const SizedBox.shrink();
-                              return Image.network(
-                                url.toString(),
-                                fit: BoxFit.cover,
-                                cacheWidth: mobile ? 800 : 1600,
-                                opacity: const AlwaysStoppedAnimation(0.16),
-                                errorBuilder: (_, _, _) =>
-                                    const SizedBox.shrink(),
-                              );
-                            },
-                          ),
+                    if (_page == _Page.assistant)
+                      TonalButtonTheme(
+                        glass: LiquidGlassScope.of(context),
+                        child: _header(mobile),
+                      )
+                    else if (!mobile || _page != _Page.proxies)
+                      _header(mobile),
+                    if (widget.busy) const LinearProgressIndicator(),
+                    if (widget.error case final error?)
+                      TextButton(
+                        onPressed: widget.busy ? null : widget.refresh,
+                        child: Text(
+                          '$error  ${l.retry}',
+                          style: TextStyle(color: colors.error),
                         ),
                       ),
-                    Row(
-                      children: [
-                        if (!mobile && !_collapsed)
-                          SizedBox(width: 228, child: _sidebar()),
-                        Expanded(child: _body()),
-                      ],
+                    Expanded(
+                      child: Stack(
+                        children: [
+                          if (widget.account.overview case final overview?)
+                            Positioned.fill(
+                              child: IgnorePointer(
+                                child: FutureBuilder<PanelOverview>(
+                                  future: overview,
+                                  builder: (context, snapshot) {
+                                    final url = snapshot.data?.wallpaper;
+                                    if (url == null) {
+                                      return const SizedBox.shrink();
+                                    }
+                                    return Image.network(
+                                      url.toString(),
+                                      fit: BoxFit.cover,
+                                      cacheWidth: mobile ? 800 : 1600,
+                                      opacity: const AlwaysStoppedAnimation(
+                                        0.16,
+                                      ),
+                                      errorBuilder: (_, _, _) =>
+                                          const SizedBox.shrink(),
+                                    );
+                                  },
+                                ),
+                              ),
+                            ),
+                          Positioned.fill(child: _body()),
+                        ],
+                      ),
                     ),
                   ],
                 ),
               ),
-            ],
+            ),
           ),
-        ),
+        ],
       ),
     );
   }
