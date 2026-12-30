@@ -28,6 +28,14 @@ class _AccessViewState extends ConsumerState<AccessView>
   void initState() {
     super.initState();
     _pinedList = ref.read(accessControlStateProvider).currentList;
+    ref.listenManual(vpnSettingProvider, (before, after) {
+      if (before?.smartSelectionPending == true &&
+          !after.smartSelectionPending &&
+          ref.read(accessControlStateProvider) == before?.accessControlProps) {
+        _update((_) => after.accessControlProps);
+        _pinList();
+      }
+    });
     ref.listenManual(
       accessControlStateProvider.select((state) => state.mode),
       (_, _) => _pinList(),
@@ -55,6 +63,7 @@ class _AccessViewState extends ConsumerState<AccessView>
     final action = ref.read(systemActionProvider.notifier);
     await action.getPackages();
     final granted = await action.isInstalledAppsPermissionGranted();
+    if (granted && mounted) await action.initializeAccessControl();
     if (!mounted || granted == _installedAppsPermissionGranted) {
       return;
     }
@@ -139,28 +148,7 @@ class _AccessViewState extends ConsumerState<AccessView>
     if (chinaPackageNames == null || !mounted) {
       return;
     }
-    final china = chinaPackageNames.toSet();
-    _update((state) {
-      final visible = packages
-          .whereVisible(
-            isFilterSystemApp: state.isFilterSystemApp,
-            isFilterNonInternetApp: state.isFilterNonInternetApp,
-          )
-          .map((item) => item.packageName)
-          .toSet();
-      List<String> withVisible(List<String> list, bool Function(String) test) {
-        final hidden = list.where((item) => !visible.contains(item));
-        return [...hidden, ...visible.where(test)];
-      }
-
-      return state.copyWith(
-        acceptList: withVisible(
-          state.acceptList,
-          (item) => !china.contains(item),
-        ),
-        rejectList: withVisible(state.rejectList, china.contains),
-      );
-    });
+    _update((state) => state.intelligentSelection(packages, chinaPackageNames));
   }
 
   void _handleSelected(String packageName) {
@@ -198,6 +186,7 @@ class _AccessViewState extends ConsumerState<AccessView>
         .update(
           (state) => state.copyWith(
             accessControlProps: _withSortedList(accessControl),
+            smartSelectionPending: false,
           ),
         );
   }

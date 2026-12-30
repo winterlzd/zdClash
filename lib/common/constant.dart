@@ -189,7 +189,7 @@ const proxiesListStoreKey = PageStorageKey<String>('proxies_list');
 const toolsStoreKey = PageStorageKey<String>('tools');
 const profilesStoreKey = PageStorageKey<String>('profiles');
 
-const defaultPrimaryColor = 0xFFF44847;
+const defaultPrimaryColor = 0xFF34C759;
 
 const maxLogsLength = 1024;
 const maxRequestsLength = 2000;
@@ -199,17 +199,14 @@ const pausedMaxDnsQueriesLength = maxDnsQueriesLength * 2;
 
 const trafficSampleLength = 30;
 
-// The app's own red, then iOS 27's system colors but the deeper blue of
-// earlier iOS, in the order of the macOS accent colors, without the system red
-// that looks the same as the app's.
 const defaultPrimaryColors = [
-  defaultPrimaryColor,
+  0xFFF44847,
   0xFF007AFF,
   0xFFCB30E0,
   0xFFFF2D55,
   0xFFFF8D28,
   0xFFFFCC00,
-  0xFF34C759,
+  defaultPrimaryColor,
   0xFF8E8E93,
 ];
 

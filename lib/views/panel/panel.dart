@@ -10,25 +10,33 @@ import 'package:fl_clash/l10n/l10n.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/ui/ui.dart';
+import 'package:fl_clash/views/access.dart';
 import 'package:fl_clash/views/dashboard/widgets/widgets.dart';
+import 'package:fl_clash/views/proxies/card.dart';
 import 'package:fl_clash/views/proxies/proxies.dart';
+import 'package:fl_clash/views/theme.dart';
+import 'package:fl_clash/widgets/active_polling.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 part 'dashboard.dart';
 part 'overview.dart';
+part 'servers.dart';
 part 'sections.dart';
 part 'billing.dart';
+part 'plans.dart';
 part 'profile.dart';
 part 'studio.dart';
 part 'chat.dart';
+part 'navigation.dart';
+part 'proxy_status.dart';
 
 enum _Page {
   dashboard,
   servers,
   proxies,
-  clients,
+  settings,
   studio,
   plans,
   orders,
@@ -46,8 +54,8 @@ enum _Page {
   (String, Glyph) item(AppLocalizations l) => switch (this) {
     dashboard => (l.dashboard, AppGlyphs.dashboard),
     servers => (l.panelServers, AppGlyphs.radar),
-    proxies => (l.panelNodes, AppGlyphs.proxies),
-    clients => (l.panelClients, AppGlyphs.cloudDownload),
+    proxies => (l.proxies, AppGlyphs.proxies),
+    settings => (l.settings, AppGlyphs.settings),
     studio => (l.panelStudio, AppGlyphs.split),
     plans => (l.panelPlans, AppGlyphs.resourceBox),
     orders || order => (l.panelOrders, AppGlyphs.profiles),
@@ -80,6 +88,11 @@ class PanelAccount {
 String panelError(BuildContext context, Object? error) => switch (error) {
   PanelRequestFailure() =>
     '${error.host} · ${_requestError(context.appLocalizations, error)}',
+  PanelVerificationRequired() => context.appLocalizations.panelChallenge,
+  PanelPasskeyFailure(:final cancelled) =>
+    cancelled
+        ? context.appLocalizations.cancel
+        : context.appLocalizations.panelKeyError,
   PanelFailure(:final message?) => message,
   _ => context.appLocalizations.networkConnectionError,
 };
@@ -180,6 +193,7 @@ class UserPanel extends ConsumerStatefulWidget {
     this.error,
     required this.refresh,
     required this.logout,
+    this.selectHost,
   });
   final Xboard api;
   final PanelAccount account;
@@ -187,6 +201,7 @@ class UserPanel extends ConsumerStatefulWidget {
   final String? error;
   final Future<void> Function() refresh;
   final Future<void> Function() logout;
+  final ValueChanged<String>? selectHost;
 
   @override
   ConsumerState<UserPanel> createState() => _PanelState();
@@ -196,16 +211,26 @@ class _PanelState extends ConsumerState<UserPanel> {
   final _messages = <PanelData>[];
   _Page _page = _Page.dashboard;
   String? _id;
-  bool _menu = false;
+  final _history = <(_Page, String?)>[];
   bool _collapsed = false;
   int _revision = 0;
   AppLocalizations get l => context.appLocalizations;
 
   void _go(_Page page, [String? id]) {
+    if (page == _page && id == _id) return;
+    if (_tabs.contains(page)) {
+      _history.clear();
+    } else {
+      _history.add((_page, _id));
+    }
+    _show(page, id);
+  }
+
+  void _show(_Page page, String? id) {
+    FocusManager.instance.primaryFocus?.unfocus();
     setState(() {
       _page = page;
       _id = id;
-      _menu = false;
     });
     ref
         .read(currentPageLabelProvider.notifier)
@@ -214,13 +239,12 @@ class _PanelState extends ConsumerState<UserPanel> {
         );
   }
 
-  void _back() => _go(switch (_page) {
-    _Page.ticket => _Page.tickets,
-    _Page.order => _Page.orders,
-    _Page.article => _Page.docs,
-    _Page.invite => _Page.profile,
-    _ => _Page.dashboard,
-  });
+  void _back() {
+    final (page, id) = _history.isEmpty
+        ? (_Page.dashboard, null)
+        : _history.removeLast();
+    _show(page, id);
+  }
 
   Widget _sidebar() {
     final colors = context.colorScheme;
@@ -229,7 +253,6 @@ class _PanelState extends ConsumerState<UserPanel> {
         _Page.dashboard,
         _Page.servers,
         _Page.proxies,
-        _Page.clients,
         _Page.studio,
       ],
       l.panelBilling: [_Page.plans, _Page.orders, _Page.traffic],
@@ -237,7 +260,7 @@ class _PanelState extends ConsumerState<UserPanel> {
         _Page.docs,
         _Page.tickets,
         _Page.profile,
-        _Page.assistant,
+        _Page.settings,
       ],
     };
     return SingleChildScrollView(
@@ -287,7 +310,10 @@ class _PanelState extends ConsumerState<UserPanel> {
         isSelected: selected,
         fill: selected ? null : Colors.transparent,
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        onPressed: () => _go(page),
+        onPressed: () {
+          _history.clear();
+          _show(page, null);
+        },
         child: Row(
           spacing: 10,
           children: [
@@ -309,7 +335,7 @@ class _PanelState extends ConsumerState<UserPanel> {
   }
 
   Widget _header(bool mobile) {
-    final detail = _id != null || _page == _Page.cards || _page == _Page.invite;
+    final detail = _history.isNotEmpty;
     final controls = windowControlsOverPage(
       isMacOS: system.isMacOS,
       version: ref.watch(versionProvider),
@@ -319,25 +345,16 @@ class _PanelState extends ConsumerState<UserPanel> {
       padding: EdgeInsets.fromLTRB(controls.width + 10, 6, 10, 6),
       child: Row(
         children: [
-          IconButton(
-            tooltip: detail ? l.dashboard : l.sidebar,
-            icon: GlyphIcon(
-              detail
-                  ? AppGlyphs.arrowBack
-                  : _menu && mobile
-                  ? AppGlyphs.close
-                  : AppGlyphs.appsList,
+          if (detail || !mobile)
+            IconButton(
+              tooltip: detail ? l.back : l.sidebar,
+              icon: GlyphIcon(
+                detail ? AppGlyphs.arrowBack : AppGlyphs.appsList,
+              ),
+              onPressed: detail
+                  ? _back
+                  : () => setState(() => _collapsed = !_collapsed),
             ),
-            onPressed: detail
-                ? _back
-                : () => setState(() {
-                    if (mobile) {
-                      _menu = !_menu;
-                    } else {
-                      _collapsed = !_collapsed;
-                    }
-                  }),
-          ),
           if (!mobile)
             SizedBox(
               width: 190,
@@ -353,22 +370,24 @@ class _PanelState extends ConsumerState<UserPanel> {
               style: AppTextStyle.title3.of(context, emphasized: true),
             ),
           ),
-          IconButton(
-            tooltip: l.update,
-            icon: const GlyphIcon(AppGlyphs.refresh),
-            onPressed: widget.busy
-                ? null
-                : () {
-                    if (_page != _Page.assistant) setState(() => _revision++);
-                    unawaited(widget.refresh());
-                  },
-          ),
-          const PanelThemeButton(),
-          IconButton(
-            tooltip: widget.account.email,
-            icon: const GlyphIcon(AppGlyphs.account),
-            onPressed: () => _go(_Page.profile),
-          ),
+          if (_page != _Page.assistant && _page != _Page.settings)
+            IconButton(
+              tooltip: l.update,
+              icon: const GlyphIcon(AppGlyphs.refresh),
+              onPressed: widget.busy
+                  ? null
+                  : () {
+                      setState(() => _revision++);
+                      unawaited(widget.refresh());
+                    },
+            ),
+          if (!mobile) const PanelThemeButton(),
+          if (!mobile)
+            IconButton(
+              tooltip: widget.account.email,
+              icon: const GlyphIcon(AppGlyphs.account),
+              onPressed: () => _go(_Page.profile),
+            ),
         ],
       ),
     );
@@ -376,9 +395,11 @@ class _PanelState extends ConsumerState<UserPanel> {
 
   Widget _body() => switch (_page) {
     _Page.dashboard => _Dashboard(account: widget.account, go: _go),
+    _Page.settings => _Settings(panel: widget, go: _go),
+    _Page.servers => _Servers(api: widget.api, go: _go, revision: _revision),
     _Page.proxies =>
       ref.watch(currentProfileProvider.select((p) => p != null))
-          ? const ProxiesView()
+          ? _PanelProxies(api: widget.api, overview: widget.account.overview)
           : Center(
               child: _Box(
                 l.panelNodes,
@@ -408,16 +429,14 @@ class _PanelState extends ConsumerState<UserPanel> {
         _go(_Page.proxies);
       }
     });
-    final mobile = ViewScope.isMobileOf(context);
-    final visible = mobile && _menu;
+    final mobile = system.isAndroid || ViewScope.isMobileOf(context);
+    final dock = mobile && _tabs.contains(_page);
     final colors = context.colorScheme;
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (popped, _) {
         if (popped) return;
-        if (visible) {
-          setState(() => _menu = false);
-        } else if (_page != _Page.dashboard) {
+        if (_page != _Page.dashboard) {
           _back();
         } else {
           unawaited(ref.read(systemActionProvider.notifier).handleClose());
@@ -425,10 +444,14 @@ class _PanelState extends ConsumerState<UserPanel> {
       },
       child: Surface(
         color: SurfaceLevel.page.colorOf(colors),
-        child: SafeArea(
+        child: _PanelViewport(
+          dock: dock ? _PanelDock(page: _page, go: _go) : null,
+          assistant: !mobile && _page != _Page.assistant
+              ? _AssistantButton(go: _go)
+              : null,
           child: Column(
             children: [
-              _header(mobile),
+              if (!mobile || _page != _Page.proxies) _header(mobile),
               if (widget.busy) const LinearProgressIndicator(),
               if (widget.error case final error?)
                 TextButton(
@@ -468,22 +491,6 @@ class _PanelState extends ConsumerState<UserPanel> {
                         Expanded(child: _body()),
                       ],
                     ),
-                    if (visible) ...[
-                      Positioned.fill(
-                        child: ModalBarrier(
-                          color: colors.modalScrim,
-                          onDismiss: () => setState(() => _menu = false),
-                        ),
-                      ),
-                      SizedBox(
-                        width: 265,
-                        height: double.infinity,
-                        child: ColoredBox(
-                          color: SurfaceLevel.page.colorOf(colors),
-                          child: _sidebar(),
-                        ),
-                      ),
-                    ],
                   ],
                 ),
               ),

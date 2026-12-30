@@ -114,7 +114,17 @@ const defaultNetworkProps = NetworkProps();
 const defaultProxiesStyleProps = ProxiesStyleProps();
 const defaultWindowProps = WindowProps();
 const defaultAccessControlProps = AccessControlProps();
-const defaultThemeProps = ThemeProps(primaryColor: defaultPrimaryColor);
+const defaultThemeProps = ThemeProps(
+  primaryColor: defaultPrimaryColor,
+  liquidGlass: LiquidGlassMode.standard,
+);
+const initialAndroidVpn = VpnProps(
+  smartSelectionPending: true,
+  accessControlProps: AccessControlProps(
+    enable: true,
+    isFilterSystemApp: false,
+  ),
+);
 
 HotKeyAction _defaultHotKeyAction(HotAction action, PhysicalKeyboardKey key) {
   return HotKeyAction(
@@ -429,6 +439,31 @@ abstract class AccessControlProps with _$AccessControlProps {
 }
 
 extension AccessControlPropsExt on AccessControlProps {
+  AccessControlProps intelligentSelection(
+    List<Package> packages,
+    List<String> domestic,
+  ) {
+    final china = domestic.toSet();
+    final visible = packages
+        .whereVisible(
+          isFilterSystemApp: isFilterSystemApp,
+          isFilterNonInternetApp: isFilterNonInternetApp,
+        )
+        .map((item) => item.packageName)
+        .toSet();
+    List<String> replaceVisible(
+      List<String> list,
+      bool Function(String) test,
+    ) => [
+      ...list.where((name) => !visible.contains(name)),
+      ...visible.where(test),
+    ];
+    return copyWith(
+      acceptList: replaceVisible(acceptList, (name) => !china.contains(name)),
+      rejectList: replaceVisible(rejectList, china.contains),
+    );
+  }
+
   bool get hasPackages => acceptList.isNotEmpty || rejectList.isNotEmpty;
 
   List<String> get currentList => switch (mode) {
@@ -480,6 +515,7 @@ abstract class VpnProps with _$VpnProps {
     @Default('') String inet4Address,
     @Default('') String inet6Address,
     @Default(defaultAccessControlProps) AccessControlProps accessControlProps,
+    @Default(false) bool smartSelectionPending,
   }) = _VpnProps;
 
   factory VpnProps.fromJson(Map<String, Object?>? json) =>
@@ -734,6 +770,8 @@ abstract class Config with _$Config {
     if (json == null) {
       return Config(
         themeProps: defaultThemeProps,
+        vpnProps: system.isAndroid ? initialAndroidVpn : defaultVpnProps,
+        proxiesStyleProps: const ProxiesStyleProps(type: ProxiesType.tab),
         hotKeyActions: defaultHotKeyActions,
         appSettingProps: AppSettingProps(
           dashboardWidgets: platformDefaultDashboardWidgets,

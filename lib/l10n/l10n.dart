@@ -108,7 +108,7 @@ abstract class AppLocalizations {
   /// No description provided for @panelBrand.
   ///
   /// In en, this message translates to:
-  /// **'Zhendong Proxy'**
+  /// **'zdClash'**
   String get panelBrand;
 
   /// No description provided for @panelLogin.
@@ -159,6 +159,60 @@ abstract class AppLocalizations {
   /// **'Create account'**
   String get panelRegister;
 
+  /// No description provided for @panelEmailCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Email verification code'**
+  String get panelEmailCode;
+
+  /// No description provided for @panelSendCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Send code'**
+  String get panelSendCode;
+
+  /// No description provided for @panelInviteCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Invitation code'**
+  String get panelInviteCode;
+
+  /// No description provided for @panelRecover.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset password'**
+  String get panelRecover;
+
+  /// No description provided for @panelPasswordLength.
+  ///
+  /// In en, this message translates to:
+  /// **'Use at least 8 characters for your password.'**
+  String get panelPasswordLength;
+
+  /// No description provided for @panelChallenge.
+  ///
+  /// In en, this message translates to:
+  /// **'This site requires a browser challenge. Ask the administrator to enable native verification.'**
+  String get panelChallenge;
+
+  /// No description provided for @panelKeyLogin.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in with a passkey'**
+  String get panelKeyLogin;
+
+  /// No description provided for @panelKeyCreate.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a passkey'**
+  String get panelKeyCreate;
+
+  /// No description provided for @panelKeyError.
+  ///
+  /// In en, this message translates to:
+  /// **'Passkey unavailable. Check device support and the site\'s app association.'**
+  String get panelKeyError;
+
   /// No description provided for @panelSecurity.
   ///
   /// In en, this message translates to:
@@ -201,11 +255,59 @@ abstract class AppLocalizations {
   /// **'Node status'**
   String get panelServers;
 
-  /// No description provided for @panelClients.
+  /// No description provided for @panelAvailability.
   ///
   /// In en, this message translates to:
-  /// **'Download clients'**
-  String get panelClients;
+  /// **'24-hour availability'**
+  String get panelAvailability;
+
+  /// No description provided for @panelOnline.
+  ///
+  /// In en, this message translates to:
+  /// **'Users online'**
+  String get panelOnline;
+
+  /// No description provided for @panelLoss.
+  ///
+  /// In en, this message translates to:
+  /// **'Packet loss'**
+  String get panelLoss;
+
+  /// No description provided for @panelAvgDelay.
+  ///
+  /// In en, this message translates to:
+  /// **'Average latency'**
+  String get panelAvgDelay;
+
+  /// No description provided for @panelHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'History'**
+  String get panelHistory;
+
+  /// No description provided for @panelProbeRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry the latency test in {seconds} seconds.'**
+  String panelProbeRetry(Object seconds);
+
+  /// No description provided for @panelSwitchHost.
+  ///
+  /// In en, this message translates to:
+  /// **'Switching domains disconnects the proxy and signs you out. Sign in again on the new domain.'**
+  String get panelSwitchHost;
+
+  /// No description provided for @panelCurrentPlan.
+  ///
+  /// In en, this message translates to:
+  /// **'Current plan'**
+  String get panelCurrentPlan;
+
+  /// No description provided for @panelSelectPlan.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose your plan'**
+  String get panelSelectPlan;
 
   /// No description provided for @panelStudio.
   ///

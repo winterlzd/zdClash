@@ -103,14 +103,16 @@ void main() {
     );
   });
 
-  test('Android installs and labels the launcher as the app', () {
-    expect(
-      _read('android/common/src/main/res/values/strings.xml'),
-      contains('<string name="app_name">$appName</string>'),
-    );
-    expect(
-      _read('android/app/build.gradle.kts'),
-      contains('applicationId = "$packageName"'),
-    );
-  });
+  test(
+    'Android installs zdClash with a separate ID and keeps the native namespace',
+    () {
+      expect(
+        _read('android/common/src/main/res/values/strings.xml'),
+        contains('<string name="app_name">zdClash</string>'),
+      );
+      final gradle = _read('android/app/build.gradle.kts');
+      expect(gradle, contains('applicationId = "gay.zhendong.zdclash"'));
+      expect(gradle, contains('namespace = "$packageName"'));
+    },
+  );
 }

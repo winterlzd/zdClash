@@ -9,7 +9,7 @@ class AppLocalizationsRu extends AppLocalizations {
   AppLocalizationsRu([String locale = 'ru']) : super(locale);
 
   @override
-  String get panelBrand => 'Прокси Zhendong';
+  String get panelBrand => 'zdClash';
 
   @override
   String get panelLogin => 'Войти';
@@ -37,6 +37,36 @@ class AppLocalizationsRu extends AppLocalizations {
   String get panelRegister => 'Регистрация';
 
   @override
+  String get panelEmailCode => 'Код из письма';
+
+  @override
+  String get panelSendCode => 'Отправить код';
+
+  @override
+  String get panelInviteCode => 'Код приглашения';
+
+  @override
+  String get panelRecover => 'Сбросить пароль';
+
+  @override
+  String get panelPasswordLength =>
+      'Пароль должен содержать не менее 8 символов.';
+
+  @override
+  String get panelChallenge =>
+      'Сайт требует проверки в браузере. Попросите администратора включить проверку в приложении.';
+
+  @override
+  String get panelKeyLogin => 'Войти с ключом доступа';
+
+  @override
+  String get panelKeyCreate => 'Добавить ключ доступа';
+
+  @override
+  String get panelKeyError =>
+      'Проверьте поддержку ключей доступа на устройстве и связь приложения с сайтом.';
+
+  @override
   String get panelSecurity =>
       'Не передавайте данные входа и ссылку на подписку.';
 
@@ -60,7 +90,34 @@ class AppLocalizationsRu extends AppLocalizations {
   String get panelServers => 'Статус узлов';
 
   @override
-  String get panelClients => 'Скачать клиент';
+  String get panelAvailability => 'Доступность за 24 часа';
+
+  @override
+  String get panelOnline => 'Сейчас в сети';
+
+  @override
+  String get panelLoss => 'Потеря пакетов';
+
+  @override
+  String get panelAvgDelay => 'Средняя задержка';
+
+  @override
+  String get panelHistory => 'История';
+
+  @override
+  String panelProbeRetry(Object seconds) {
+    return 'Повторите проверку задержки через $seconds сек.';
+  }
+
+  @override
+  String get panelSwitchHost =>
+      'Смена домена отключит прокси и завершит сеанс. Войдите снова на новом сайте.';
+
+  @override
+  String get panelCurrentPlan => 'Текущий тариф';
+
+  @override
+  String get panelSelectPlan => 'Выберите тариф';
 
   @override
   String get panelStudio => 'Маршрутизация';

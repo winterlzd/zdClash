@@ -1,3 +1,6 @@
+import 'dart:typed_data';
+
+import 'package:dio/dio.dart';
 import 'package:fl_clash/common/xboard.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/providers.dart';
@@ -15,7 +18,47 @@ import 'package:flutter_test/flutter_test.dart';
 import '../helpers/test_app.dart';
 import '../helpers/test_profiles.dart';
 
+class _PanelAdapter extends Fake implements HttpClientAdapter {
+  final requests = <String>[];
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? body,
+    Future<void>? cancelFuture,
+  ) async {
+    requests.add(options.uri.path);
+    final (status, json) = switch (options.uri.path) {
+      '/api/v1/guest/comm/config' => (
+        200,
+        '{"data":{"is_email_verify":1,"is_invite_force":1,"is_captcha":1}}',
+      ),
+      '/api/v1/passport/auth/login'
+          when panelMap(options.data)['password'] == 'invalid' =>
+        (422, '{"errors":{"password":["Invalid credentials"]}}'),
+      '/api/v1/passport/auth/login' => (
+        200,
+        '{"data":{"auth_data":"Bearer sample"}}',
+      ),
+      '/api/v1/user/info' => (200, '{"data":{"email":"demo@example.org"}}'),
+      '/api/v1/user/getSubscribe' => (200, '{"data":{"plan":null}}'),
+      _ => (200, '{"data":[]}'),
+    };
+    return ResponseBody.fromString(
+      json,
+      status,
+      headers: {
+        'content-type': ['application/json'],
+      },
+    );
+  }
+
+  @override
+  void close({bool force = false}) {}
+}
+
 class _PanelApi extends Xboard {
+  final credentials = <String>[];
   final requests = <String>[];
   final order = {'trade_no': 'demo', 'status': 0, 'total_amount': 100};
 
@@ -33,8 +76,10 @@ class _PanelApi extends Xboard {
   }
 
   @override
-  Future<PanelSession> login(String email, String password) async =>
-      session = PanelSession(panelHosts.first, 'session-example');
+  Future<PanelSession> login(String email, String password) async {
+    credentials.addAll([email, password]);
+    return session = PanelSession(panelHosts.first, 'session-example');
+  }
 
   @override
   Future<dynamic> get(String endpoint, [Map<String, String>? query]) async {
@@ -64,6 +109,80 @@ class _PanelApi extends Xboard {
         'summary': {'active_count': 1, 'total_count': 2},
       },
       _ => null,
+    };
+  }
+}
+
+class _ServerApi extends Xboard {
+  final requests = <String>[];
+  bool offline = false;
+
+  @override
+  Future<PanelData> request(
+    String endpoint, {
+    PanelData? body,
+    String? method,
+    Map<String, String>? query,
+  }) async {
+    requests.add(endpoint);
+    if (offline) throw const PanelFailure('Service offline');
+    return switch (endpoint) {
+      'server/fetch' => {
+        'data': [
+          {
+            'id': 1,
+            'name': 'Tokyo A',
+            'type': 'hysteria',
+            'version': 2,
+            'is_online': true,
+          },
+          {
+            'id': 2,
+            'name': 'Bravo',
+            'tags': ['HK'],
+            'is_online': true,
+          },
+          {'id': 3, 'name': 'Tokyo B'},
+        ],
+      },
+      'server/telemetry' => {
+        'meta': {
+          'network_availability': {'pct': 98.25},
+        },
+        'data': {
+          '1': {
+            'cpu': 20,
+            'online': 5,
+            'health_24h': [
+              {'t': 1700000000, 'uptime_pct': 98, 'avg_cpu': 31},
+            ],
+            'history': [
+              {'t': 1700000000, 'cpu': 31},
+              {'t': 1700001800, 'cpu': 20},
+            ],
+            'cn_latency': {
+              'ct': {'ms': 42},
+              'cm': {'loss': 100},
+            },
+            'cn_latency_history': [
+              {'t': 1700000000, 'ct': 48},
+              {'t': 1700001800, 'ct': 42},
+            ],
+          },
+          '2': {
+            'cpu': 9,
+            'online': 11,
+            'cn_latency': {
+              'ct': {'ms': 12},
+            },
+          },
+        },
+      },
+      'server/network-traffic' => {'data': null},
+      'server/latency/refresh' when method == 'POST' => {
+        'data': {'refreshed': false, 'cooldown_sec': 5},
+      },
+      _ => throw StateError(endpoint),
     };
   }
 }
@@ -146,18 +265,49 @@ void main() {
     },
   );
 
+  testWidgets(
+    'mobile login handles JSON rejection and retries into the dashboard',
+    (tester) async {
+      FlutterSecureStorage.setMockInitialValues({});
+      addTearDown(() => FlutterSecureStorage.setMockInitialValues({}));
+      final adapter = _PanelAdapter();
+      final api = Xboard(adapter: adapter);
+      await pump(
+        tester,
+        PanelGate(createClient: () => api),
+        const Size(360, 760),
+      );
+      final fields = find.byType(EditableText);
+      await tester.enterText(fields.first, 'demo@example.org');
+      Future<void> submit(String password) async {
+        await tester.enterText(fields.last, password);
+        final login = find.text('登录');
+        await tester.ensureVisible(login);
+        await tester.tap(login);
+        await tester.pumpAndSettle();
+      }
+
+      await submit('invalid');
+      expect(adapter.requests, ['/api/v1/passport/auth/login']);
+      expect(find.text('Invalid credentials'), findsOneWidget);
+      expect(await const FlutterSecureStorage().readAll(), isEmpty);
+      await submit('example');
+      expect(find.byType(UserPanel), findsOneWidget);
+      expect(find.byType(PanelLogin), findsNothing);
+      expect(adapter.requests, contains('/api/v1/user/getSubscribe'));
+      expect(api.session?.authorization, 'Bearer sample');
+      expect(tester.takeException(), isNull);
+    },
+  );
+
   testWidgets('login requires email and password and hides proxy controls', (
     tester,
   ) async {
-    final credentials = <String>[];
+    final api = _PanelApi();
+    addTearDown(api.close);
     await pump(
       tester,
-      PanelLogin(
-        busy: false,
-        submit: (email, password) async {
-          credentials.addAll([email, password]);
-        },
-      ),
+      PanelLogin(busy: false, api: api, authenticate: (action) => action()),
       const Size(390, 844),
     );
     expect(find.text('欢迎回来'), findsOneWidget);
@@ -166,7 +316,7 @@ void main() {
     await tester.ensureVisible(login);
     await tester.tap(login);
     await tester.pumpAndSettle();
-    expect(credentials, isEmpty);
+    expect(api.credentials, isEmpty);
     final fields = find.byType(EditableText);
     await tester.enterText(fields.first, 'demo@example.org');
     await tester.enterText(fields.last, ' example ');
@@ -174,8 +324,40 @@ void main() {
     await tester.ensureVisible(login);
     await tester.tap(login);
     await tester.pumpAndSettle();
-    expect(credentials, ['demo@example.org', ' example ']);
+    expect(api.credentials, ['demo@example.org', ' example ']);
   });
+
+  testWidgets(
+    'native signup and recovery display the verification requirement',
+    (tester) async {
+      final adapter = _PanelAdapter();
+      final api = Xboard(adapter: adapter);
+      addTearDown(api.close);
+      await pump(
+        tester,
+        PanelLogin(busy: false, api: api, authenticate: (action) => action()),
+        const Size(390, 844),
+      );
+      Future<void> press(String label) async {
+        final target = find.text(label);
+        await tester.ensureVisible(target);
+        await tester.tap(target);
+        await tester.pumpAndSettle();
+      }
+
+      await press('注册账号');
+      expect(find.text('邀请码'), findsOneWidget);
+      expect(find.text('邮箱验证码'), findsOneWidget);
+      expect(find.textContaining('人机验证'), findsOneWidget);
+      await press('返回');
+      await press('忘记密码？');
+      expect(find.text('邀请码'), findsNothing);
+      expect(find.text('新密码'), findsOneWidget);
+      expect(find.text('邮箱验证码'), findsOneWidget);
+      expect(adapter.requests, List.filled(2, '/api/v1/guest/comm/config'));
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   UserPanel panel({Xboard? client, Future<void> Function()? refresh}) {
     final api = client ?? Xboard();
@@ -197,6 +379,87 @@ void main() {
       ),
     );
   }
+
+  testWidgets(
+    'node health filters, sorts and preserves the last reading on refresh failure',
+    (tester) async {
+      final api = _ServerApi();
+      await pump(tester, panel(client: api), const Size(1300, 1360));
+      Future<void> press(String label) async {
+        await tester.tap(find.text(label).first);
+        await tester.pumpAndSettle();
+      }
+
+      await press('节点状态');
+      expect(find.textContaining('98.25%'), findsOneWidget);
+      expect(find.textContaining('在线人数  16'), findsOneWidget);
+      expect(find.textContaining('CT 27 ms'), findsOneWidget);
+      expect(find.textContaining('HYSTERIA2'), findsOneWidget);
+      expect(find.text('CM  超时'), findsOneWidget);
+      await press('历史记录');
+      expect(find.textContaining('42.0–48.0 ms'), findsOneWidget);
+      await press('关闭');
+      await press('排序 · 默认');
+      await press('CT 延迟 ↑');
+      double top(String name) =>
+          tester.getTopLeft(find.textContaining(name)).dy;
+      expect(top('Bravo'), lessThan(top('Tokyo A')));
+      expect(top('Tokyo B'), greaterThan(top('Tokyo A')));
+      await press('地区 · 全部');
+      await press('🇯🇵 JP (2)');
+      expect(find.textContaining('Bravo'), findsNothing);
+      await tester.enterText(find.byType(EditableText), 'hysteria');
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Tokyo B'), findsNothing);
+      expect(api.requests, hasLength(3));
+      await press('延迟测试');
+      expect(find.textContaining('5 秒后重新测速'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 5));
+      expect(find.textContaining('重新测速'), findsNothing);
+      api.offline = true;
+      await tester.pump(const Duration(seconds: 30));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Service offline'), findsOneWidget);
+      expect(find.textContaining('Tokyo A'), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      final calls = api.requests.length;
+      await tester.pump(const Duration(minutes: 1));
+      expect(api.requests, hasLength(calls));
+    },
+  );
+
+  testWidgets(
+    'mobile node status pauses in the background and resumes without losing search',
+    (tester) async {
+      final api = _ServerApi();
+      await pump(tester, panel(client: api), const Size(340, 740));
+      await tester.tap(find.text('节点状态').first);
+      await tester.pumpAndSettle();
+      expect(api.requests, hasLength(3));
+      await tester.enterText(find.byType(EditableText), 'Tokyo A');
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Bravo'), findsNothing);
+      expect(find.textContaining('Tokyo A'), findsWidgets);
+      final transition = tester.binding.handleAppLifecycleStateChanged;
+      transition(AppLifecycleState.inactive);
+      transition(AppLifecycleState.hidden);
+      transition(AppLifecycleState.paused);
+      try {
+        await tester.pump(const Duration(minutes: 1));
+        expect(api.requests, hasLength(3));
+      } finally {
+        transition(AppLifecycleState.hidden);
+        transition(AppLifecycleState.inactive);
+        transition(AppLifecycleState.resumed);
+      }
+      await tester.pumpAndSettle();
+      expect(api.requests, hasLength(6));
+      expect(find.textContaining('Bravo'), findsNothing);
+      expect(find.textContaining('Tokyo B'), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets(
     'QR checkout refreshes the account only after payment and never resubmits',
@@ -246,22 +509,25 @@ void main() {
       for (final item in ['网络', 'DNS', 'MITM', '添加配置', '配置文件']) {
         expect(find.text(item), findsNothing);
       }
-      await tester.tap(find.text('客户端下载').first);
-      await tester.pumpAndSettle();
-      expect(find.text('Windows'), findsOneWidget);
-      expect(find.text('Android'), findsOneWidget);
+      expect(find.text('客户端下载'), findsNothing);
     },
   );
 
-  testWidgets('mobile menu opens and back dismisses it', (tester) async {
+  testWidgets('mobile dock opens settings and returns to dashboard', (
+    tester,
+  ) async {
     await pump(tester, panel(), const Size(375, 760));
     expect(find.text('概览与连接'), findsNothing);
-    await tester.tap(find.byType(IconButton).first);
+    expect(find.byType(NavigationDock), findsOneWidget);
+    expect(find.text('客户端下载'), findsNothing);
+    await tester.tap(find.text('设置').last);
     await tester.pumpAndSettle();
-    expect(find.text('概览与连接'), findsOneWidget);
+    for (final item in ['购买订阅', '我的订单', '分流自定', '个人中心', '使用文档', '主题']) {
+      expect(find.text(item), findsWidgets);
+    }
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    expect(find.text('概览与连接'), findsNothing);
+    expect(find.text('Example'), findsOneWidget);
   });
 
   for (final size in [const Size(390, 844), const Size(1420, 940)]) {
@@ -272,6 +538,10 @@ void main() {
         expect(find.byType(StatusCard), findsOneWidget);
         expect(find.byType(ProxyGroupsCard), findsOneWidget);
         expect(find.byType(NetworkSpeedCard), findsOneWidget);
+        expect(
+          tester.widget<MemoryInfo>(find.byType(MemoryInfo)).summaryOnly,
+          isTrue,
+        );
         final nodes = find.text('切换节点').last;
         await tester.ensureVisible(nodes);
         await tester.tap(nodes);

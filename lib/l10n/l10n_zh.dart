@@ -9,7 +9,7 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
-  String get panelBrand => 'Zhendong 代理';
+  String get panelBrand => 'zdClash';
 
   @override
   String get panelLogin => '登录';
@@ -36,6 +36,33 @@ class AppLocalizationsZh extends AppLocalizations {
   String get panelRegister => '注册账号';
 
   @override
+  String get panelEmailCode => '邮箱验证码';
+
+  @override
+  String get panelSendCode => '获取验证码';
+
+  @override
+  String get panelInviteCode => '邀请码';
+
+  @override
+  String get panelRecover => '重置密码';
+
+  @override
+  String get panelPasswordLength => '密码至少需要 8 个字符';
+
+  @override
+  String get panelChallenge => '站点要求浏览器人机验证。当前客户端无法完成验证，请联系管理员启用原生验证方式。';
+
+  @override
+  String get panelKeyLogin => '使用通行密钥登录';
+
+  @override
+  String get panelKeyCreate => '添加通行密钥';
+
+  @override
+  String get panelKeyError => '无法使用通行密钥，请检查设备支持和站点关联。';
+
+  @override
   String get panelSecurity => '请妥善保管账号凭据与订阅链接，切勿公开分享。';
 
   @override
@@ -57,7 +84,33 @@ class AppLocalizationsZh extends AppLocalizations {
   String get panelServers => '节点状态';
 
   @override
-  String get panelClients => '客户端下载';
+  String get panelAvailability => '24 小时可用率';
+
+  @override
+  String get panelOnline => '在线人数';
+
+  @override
+  String get panelLoss => '丢包率';
+
+  @override
+  String get panelAvgDelay => '平均延迟';
+
+  @override
+  String get panelHistory => '历史记录';
+
+  @override
+  String panelProbeRetry(Object seconds) {
+    return '请在 $seconds 秒后重新测速';
+  }
+
+  @override
+  String get panelSwitchHost => '切换域名将断开代理并退出当前账号。请在新站点重新登录。';
+
+  @override
+  String get panelCurrentPlan => '当前套餐';
+
+  @override
+  String get panelSelectPlan => '选择适合你的套餐';
 
   @override
   String get panelStudio => '分流自定';

@@ -148,12 +148,14 @@ mixin _MemoryPolling<T extends ConsumerStatefulWidget>
 }
 
 class MemoryInfo extends ConsumerStatefulWidget {
+  final bool summaryOnly;
   final MemoryReader? memoryReader;
 
   final bool? coreInProcess;
 
   const MemoryInfo({
     super.key,
+    this.summaryOnly = false,
     @visibleForTesting this.memoryReader,
     @visibleForTesting this.coreInProcess,
   });
@@ -247,7 +249,7 @@ class _MemoryInfoState extends ConsumerState<MemoryInfo>
     final summary = _MemorySummary(trend: showTrend, density: density);
     return DashboardCard(
       semanticLabel: appLocalizations.memoryInfo,
-      onTap: _showDetail,
+      onTap: widget.summaryOnly ? null : _showDetail,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: mobile ? MainAxisSize.min : MainAxisSize.max,
@@ -255,9 +257,9 @@ class _MemoryInfoState extends ConsumerState<MemoryInfo>
           DashboardCardHeader(
             glyph: AppGlyphs.memory,
             title: appLocalizations.memoryInfo,
-            chevron: mobile,
+            chevron: mobile && !widget.summaryOnly,
             trailing: [
-              if (!mobile)
+              if (!mobile && !widget.summaryOnly)
                 Transform.translate(
                   offset: const Offset(8, 0),
                   child: DashboardIconButton(

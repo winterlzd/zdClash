@@ -4,6 +4,10 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:dio/io.dart';
+import 'package:passkeys/authenticator.dart';
+import 'package:passkeys/types.dart' as keys;
+
+part 'xboard_identity.dart';
 
 typedef PanelData = Map<String, dynamic>;
 
@@ -56,7 +60,7 @@ class PanelRequestFailure extends PanelFailure {
   }
 }
 
-const panelHosts = ['net.zhendong.gay', 'net.math-academy.top', 'net.zdk.cool'];
+const panelHosts = ['net.math-academy.top', 'net.zhendong.gay', 'net.zdk.cool'];
 
 Uri panelSubscription(String value) {
   final uri = Uri.tryParse(value);
@@ -114,7 +118,8 @@ class PanelSession {
 }
 
 class Xboard {
-  Xboard({HttpClientAdapter? adapter}) {
+  Xboard({HttpClientAdapter? adapter, PasskeyAuthenticator? authenticator}) {
+    _authenticator = authenticator;
     _http.httpClientAdapter =
         adapter ??
         IOHttpClientAdapter(
@@ -133,8 +138,15 @@ class Xboard {
     ),
   );
   PanelSession? session;
+  PasskeyAuthenticator? _authenticator;
   void Function()? onExpired;
-  String get host => session?.host ?? panelHosts.first;
+  String _preferredHost = panelHosts.first;
+  String get host => session?.host ?? _preferredHost;
+
+  void selectHost(String value) {
+    if (!panelHosts.contains(value)) throw const PanelFailure();
+    _preferredHost = value;
+  }
 
   void close() => _http.close(force: true);
 
@@ -159,8 +171,12 @@ class Xboard {
     final response = await _request(
       '/api/v1/passport/auth/login',
       body: {'email': email.trim(), 'password': password},
-      login: true,
+      guest: true,
     );
+    return _acceptSession(response);
+  }
+
+  PanelSession _acceptSession(Response<Object?> response) {
     final data = panelMap(_decode(response)['data']);
     final host = response.requestOptions.uri.host;
     final token = data['auth_data'];
@@ -202,22 +218,26 @@ class Xboard {
     String path, {
     PanelData? body,
     String? method,
-    bool login = false,
+    bool guest = false,
+    String? pinnedHost,
     Map<String, String>? query,
     Uri? subscription,
     bool stream = false,
   }) async {
     final current = session;
-    if (!login && current == null) throw const PanelExpired();
-    final preferred = subscription?.host ?? host;
+    if (!guest && current == null) throw const PanelExpired();
+    final preferred = pinnedHost ?? subscription?.host ?? host;
+    if (!panelHosts.contains(preferred)) throw const PanelFailure();
     final verb = method ?? (body == null ? 'GET' : 'POST');
     // A timed out checkout, transfer or ticket may already have succeeded.
     final retry =
-        login ||
-        (verb == 'GET' &&
-            (subscription != null || current?.marker == null) &&
-            !path.endsWith('/resetSecurity') &&
-            !path.endsWith('/invite/save'));
+        pinnedHost == null &&
+        (path == '/api/v1/passport/auth/login' ||
+            path == '/api/v1/passport/passkey/login/options' ||
+            (verb == 'GET' &&
+                (subscription != null || current?.marker == null) &&
+                !path.endsWith('/resetSecurity') &&
+                !path.endsWith('/invite/save')));
     PanelRequestFailure? lastFailure;
     for (final server in {preferred, if (retry) ...panelHosts}) {
       if (current != session) throw const PanelExpired();
@@ -235,7 +255,7 @@ class Xboard {
                     'User-Agent': 'Clash.Meta/1.19.0',
                     'Accept': 'application/yaml, text/plain',
                   }
-                : login
+                : guest
                 ? null
                 : {
                     ...current!.headers,
@@ -258,7 +278,7 @@ class Xboard {
           );
           continue;
         }
-        if (!login &&
+        if (!guest &&
             subscription == null &&
             (code == 401 || (code == 403 && path == '/api/v1/user/info'))) {
           session = null;

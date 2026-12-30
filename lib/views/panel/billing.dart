@@ -18,7 +18,7 @@ extension _Billing on _SectionState {
     'reset_price': l.reset,
   };
 
-  List<Widget> plans(List<dynamic> data) => [
+  List<Widget> gifts(dynamic history) => [
     _Box(
       l.panelGift,
       detail: '${l.panelBalance}   ${_money(account.user['balance'])}',
@@ -33,27 +33,7 @@ extension _Billing on _SectionState {
         }),
       ],
     ),
-    for (final plan in panelRows(data.first))
-      _Box(
-        '${plan['name']}',
-        detail: [
-          '${plan['transfer_enable'] ?? 0} GB',
-          if (plan['speed_limit'] != null) '${plan['speed_limit']} Mbps',
-          if (plan['device_limit'] != null)
-            '${l.meshDevices} × ${plan['device_limit']}',
-          _plain(plan['content']),
-        ].join('   '),
-        actions: [
-          for (final period in periods.entries)
-            if (plan[period.key] != null)
-              button(
-                '${period.value}   ${_money(plan[period.key])}',
-                () => purchase(plan, period),
-                primary: true,
-              ),
-        ],
-      ),
-    for (final gift in panelRows(data.last))
+    for (final gift in panelRows(history))
       _Box('${gift['name'] ?? l.panelGift}', detail: _date(gift['created_at'])),
   ];
 

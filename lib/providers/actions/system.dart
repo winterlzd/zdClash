@@ -21,6 +21,49 @@ class SystemAction extends _$SystemAction {
     return await app?.getChinaPackageNames() ?? [];
   }
 
+  Future<void>? _initialSelection;
+
+  Future<void> initializeAccessControl() => _initialSelection ??=
+      _selectInstalledApps().whenComplete(() => _initialSelection = null);
+
+  Future<void> _selectInstalledApps() async {
+    final initial = ref.read(vpnSettingProvider);
+    if (!initial.smartSelectionPending ||
+        !initial.accessControlProps.enable ||
+        initial.accessControlProps.hasPackages) {
+      return;
+    }
+    try {
+      if (!await isInstalledAppsPermissionGranted() &&
+          (!ref.mounted || !await requestInstalledAppsPermission())) {
+        return;
+      }
+      if (!ref.mounted) return;
+      final packages = await getPackages();
+      if (packages.isEmpty || !ref.mounted) return;
+      final domestic = await getChinaPackageNames();
+      if (!ref.mounted) return;
+      final current = ref.read(vpnSettingProvider);
+      if (!current.smartSelectionPending ||
+          current.accessControlProps != initial.accessControlProps) {
+        return;
+      }
+      final selection = current.accessControlProps.intelligentSelection(
+        packages,
+        domestic,
+      );
+      ref.read(vpnSettingProvider.notifier).value = current.copyWith(
+        accessControlProps: selection,
+        smartSelectionPending: false,
+      );
+    } catch (error) {
+      commonPrint.log(
+        'App selection failed: ${error.runtimeType}',
+        logLevel: LogLevel.warning,
+      );
+    }
+  }
+
   Future<bool> isInstalledAppsPermissionGranted() async {
     return await app?.isInstalledAppsPermissionGranted() ?? true;
   }

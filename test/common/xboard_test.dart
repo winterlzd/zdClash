@@ -7,6 +7,8 @@ import 'package:fl_clash/common/xboard.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/actions/panel_profile.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:passkeys/authenticator.dart';
+import 'package:passkeys/types.dart';
 
 class _Server implements HttpClientAdapter {
   _Server(this.answer);
@@ -37,8 +39,178 @@ ResponseBody _json(Object? data, [int status = 200]) => ResponseBody.fromString(
   headers: _jsonHeaders,
 );
 
+class _Keys extends Fake implements PasskeyAuthenticator {
+  final domains = <String>[];
+
+  @override
+  Future<AuthenticateResponseType> authenticate(
+    AuthenticateRequestType request,
+  ) async {
+    domains.add(request.relyingPartyId);
+    return const AuthenticateResponseType(
+      id: 'demo',
+      rawId: 'demo',
+      clientDataJSON: 'data',
+      authenticatorData: 'auth',
+      signature: 'sig',
+      userHandle: '',
+    );
+  }
+
+  @override
+  Future<RegisterResponseType> register(RegisterRequestType request) async {
+    domains.add(request.relyingParty.id);
+    return const RegisterResponseType(
+      id: 'demo',
+      rawId: 'demo',
+      clientDataJSON: 'data',
+      attestationObject: 'attestation',
+      transports: ['internal'],
+    );
+  }
+}
+
 void main() {
   const signedIn = PanelSession('net.zhendong.gay', 'Bearer example');
+
+  test(
+    'manual host selection changes login priority without trusting other domains',
+    () async {
+      final adapter = _Server(
+        (_) => _json({'auth_data': signedIn.authorization}),
+      );
+      final api = Xboard(adapter: adapter);
+      addTearDown(api.close);
+      expect(api.host, 'net.math-academy.top');
+      expect(() => api.selectHost('example.org'), throwsA(isA<PanelFailure>()));
+      api.selectHost('net.zdk.cool');
+      final session = await api.login('user@example.org', 'example');
+      expect(session.host, 'net.zdk.cool');
+      expect(adapter.requests.single.uri.host, session.host);
+    },
+  );
+
+  test(
+    'registration and recovery stay on the host that sent the code',
+    () async {
+      final server = _Server((r) {
+        if (r.uri.host != panelHosts[1]) return _json(null, 503);
+        return switch (r.uri.path) {
+          '/api/v1/guest/comm/config' => _json({
+            'is_captcha': 0,
+            'is_email_verify': 1,
+            'is_invite_force': 1,
+          }),
+          '/api/v1/passport/auth/register' => _json({'auth_data': 'session'}),
+          _ => _json(true),
+        };
+      });
+      final api = Xboard(adapter: server);
+      addTearDown(api.close);
+      final guest = await api.guestSettings();
+      expect(guest.emailRequired && guest.inviteRequired, isTrue);
+      const email = 'user@example.org';
+      await api.sendCode(guest, email);
+      await api.resetPassword(guest, email, 'password', '123456');
+      expect(api.session, isNull);
+      await api.register(guest, email, 'password', '123456', ' invite ');
+      expect(api.session?.host, panelHosts[1]);
+      final writes = server.requests.where((r) => r.method == 'POST');
+      expect(writes.map((r) => r.uri.host), everyElement(panelHosts[1]));
+      expect(writes.map((r) => r.uri.path), [
+        '/api/v1/passport/comm/sendEmailVerify',
+        '/api/v1/passport/auth/forget',
+        '/api/v1/passport/auth/register',
+      ]);
+      expect(writes.last.data['invite_code'], 'invite');
+      expect(writes.last.data['email_code'], '123456');
+    },
+  );
+
+  test(
+    'required human verification blocks unverified code and signup requests',
+    () async {
+      final server = _Server(
+        (r) => _json({'is_captcha': 1, 'captcha_type': 'turnstile'}),
+      );
+      final api = Xboard(adapter: server);
+      addTearDown(api.close);
+      final guest = await api.guestSettings();
+      await expectLater(
+        api.sendCode(guest, 'demo@example.org'),
+        throwsA(isA<PanelVerificationRequired>()),
+      );
+      await expectLater(
+        api.register(guest, 'demo@example.org', 'password', '', ''),
+        throwsA(isA<PanelVerificationRequired>()),
+      );
+      expect(server.requests, hasLength(1));
+    },
+  );
+
+  test(
+    'native passkey login and creation use the challenge host and Xboard payload',
+    () async {
+      final keys = _Keys();
+      final server = _Server((r) {
+        if (r.uri.host == panelHosts.first) return _json(null, 502);
+        final create = r.uri.path.contains('/register/');
+        if (r.uri.path.endsWith('/options')) {
+          return _json({
+            'challenge_id': 'token',
+            'publicKey': {
+              'challenge': 'test',
+              if (create) ...{
+                'rp': {'id': r.uri.host, 'name': 'Panel'},
+                'user': {'id': 'demo', 'name': 'demo', 'displayName': 'demo'},
+              } else
+                'rpId': r.uri.host,
+            },
+          });
+        }
+        return _json(create ? true : {'auth_data': 'session'});
+      });
+      final api = Xboard(adapter: server, authenticator: keys);
+      addTearDown(api.close);
+      await api.passkey(email: ' user@example.org ');
+      expect(server.requests.first.data, {'email': 'user@example.org'});
+      expect(server.requests.last.headers, isNot(contains('authorization')));
+      expect(server.requests.last.data['response'], {
+        'clientDataJSON': 'data',
+        'authenticatorData': 'auth',
+        'signature': 'sig',
+        'userHandle': null,
+      });
+      final session = api.session;
+      expect(session?.host, panelHosts[1]);
+      await api.passkey(name: ' Tablet ');
+      expect(api.session, same(session));
+      expect(keys.domains, [panelHosts[1], panelHosts[1]]);
+      final verify = server.requests.last;
+      expect(verify.uri.path, '/api/v1/user/passkey/register/verify');
+      expect(verify.headers['authorization'], 'session');
+      expect(verify.data['name'], 'Tablet');
+      expect(verify.data['challenge_id'], 'token');
+      expect(verify.data['transports'], ['internal']);
+      expect(verify.data['response'], isNot(contains('transports')));
+    },
+  );
+
+  test('a mismatched passkey domain never opens a credential prompt', () async {
+    final keys = _Keys();
+    final server = _Server(
+      (r) => _json({
+        'challenge_id': 'token',
+        'publicKey': {'rpId': 'example.org', 'challenge': 'test'},
+      }),
+    );
+    final api = Xboard(adapter: server, authenticator: keys);
+    addTearDown(api.close);
+    await expectLater(api.passkey(), throwsA(isA<PanelPasskeyFailure>()));
+    expect(keys.domains, isEmpty);
+    expect(server.requests, hasLength(1));
+    expect(api.session, isNull);
+  });
 
   test(
     'login tries the three panel hosts in order and retains only the session',
@@ -177,7 +349,7 @@ void main() {
       final api = Xboard(adapter: server)..session = signedIn;
       addTearDown(api.close);
       final bytes = await api.download(
-        Uri.parse('https://net.zhendong.gay/sub?token=x'),
+        Uri.parse('https://${panelHosts.first}/sub?token=x'),
       );
       expect(utf8.decode(bytes), 'proxies: []');
       expect(server.requests.last.uri.host, panelHosts[1]);

@@ -136,31 +136,7 @@ extension _Personal on _SectionState {
         actions: [button(l.add, () => addToken(tokens), primary: true)],
       ),
       for (final token in panelRows(tokens['tokens'])) tokenCard(token),
-      _Box(
-        l.panelPasskeys,
-        detail: panelRows(data[1]).isEmpty ? l.noData : null,
-      ),
-      for (final key in panelRows(data[1]))
-        _Box(
-          '${key['name']}',
-          detail: _date(key['created_at']),
-          actions: [
-            button(l.edit, () async {
-              final fields = await form(l.edit, [l.name]);
-              if (fields != null) {
-                await change('passkey/rename', {
-                  'id': key['id'],
-                  'name': fields.first,
-                });
-              }
-            }),
-            button(l.delete, () async {
-              if (await confirm('${l.delete} ${key['name']}')) {
-                await change('passkey/delete', {'id': key['id']});
-              }
-            }),
-          ],
-        ),
+      ..._passkeys(panelRows(data[1])),
       _Box(l.panelSessions),
       for (final s in panelRows(data.first))
         _Box(
@@ -178,6 +154,45 @@ extension _Personal on _SectionState {
         ),
     ];
   }
+
+  List<Widget> _passkeys(List<PanelData> keys) => [
+    _Box(
+      l.panelPasskeys,
+      detail: keys.isEmpty ? l.noData : null,
+      actions: [
+        if (!system.isLinux)
+          button(l.panelKeyCreate, () async {
+            final fields = await form(l.panelKeyCreate, [
+              l.name,
+            ], requiredCount: 0);
+            if (!mounted || fields == null) return;
+            await api.passkey(name: fields.first);
+            reload();
+          }),
+      ],
+    ),
+    for (final key in keys)
+      _Box(
+        '${key['name']}',
+        detail: _date(key['created_at']),
+        actions: [
+          button(l.edit, () async {
+            final fields = await form(l.edit, [l.name]);
+            if (fields != null) {
+              await change('passkey/rename', {
+                'id': key['id'],
+                'name': fields.first,
+              });
+            }
+          }),
+          button(l.delete, () async {
+            if (await confirm('${l.delete} ${key['name']}')) {
+              await change('passkey/delete', {'id': key['id']});
+            }
+          }),
+        ],
+      ),
+  ];
 
   Widget _report(PanelData digest) => Column(
     spacing: 8,

@@ -385,6 +385,7 @@ _VpnProps _$VpnPropsFromJson(Map<String, dynamic> json) => _VpnProps(
       : AccessControlProps.fromJson(
           json['accessControlProps'] as Map<String, dynamic>,
         ),
+  smartSelectionPending: json['smartSelectionPending'] as bool? ?? false,
 );
 
 Map<String, dynamic> _$VpnPropsToJson(_VpnProps instance) => <String, dynamic>{
@@ -396,6 +397,7 @@ Map<String, dynamic> _$VpnPropsToJson(_VpnProps instance) => <String, dynamic>{
   'inet4Address': instance.inet4Address,
   'inet6Address': instance.inet6Address,
   'accessControlProps': instance.accessControlProps,
+  'smartSelectionPending': instance.smartSelectionPending,
 };
 
 _AuthenticationProps _$AuthenticationPropsFromJson(Map<String, dynamic> json) =>

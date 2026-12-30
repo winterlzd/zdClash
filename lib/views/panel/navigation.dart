@@ -1,0 +1,220 @@
+part of 'panel.dart';
+
+const _tabs = [_Page.dashboard, _Page.proxies, _Page.traffic, _Page.settings];
+
+class PanelHostButton extends StatelessWidget {
+  const PanelHostButton({super.key, required this.host, required this.select});
+  final String host;
+  final ValueChanged<String>? select;
+
+  @override
+  Widget build(BuildContext context) => PopupAnchor(
+    targetBuilder: (open) => TextButton.icon(
+      onPressed: select == null ? null : open,
+      icon: const GlyphIcon(AppGlyphs.chevronDown, size: 16),
+      label: Text(host, maxLines: 1, overflow: TextOverflow.ellipsis),
+    ),
+    popupBuilder: (_) => PopupMenu(
+      items: [
+        for (final value in panelHosts)
+          PopupMenuItem(
+            label: value,
+            checked: value == host,
+            onPressed: () {
+              if (context.mounted && value != host) select?.call(value);
+            },
+          ),
+      ],
+    ),
+  );
+}
+
+class _PanelViewport extends StatelessWidget {
+  const _PanelViewport({
+    required this.dock,
+    required this.assistant,
+    required this.child,
+  });
+  final Widget? dock;
+  final Widget? assistant;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final keyboard = MediaQuery.viewInsetsOf(context).bottom;
+    final showDock = dock != null && keyboard == 0;
+    return Padding(
+      padding: EdgeInsets.only(bottom: keyboard),
+      child: MediaQuery.removeViewInsets(
+        context: context,
+        removeBottom: true,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            BottomInsetScope(
+              inset: showDock
+                  ? NavigationDock.insetOf(context)
+                  : assistant != null
+                  ? 68
+                  : 0,
+              child: SafeArea(bottom: !showDock, child: child),
+            ),
+            if (showDock)
+              Positioned(left: 0, right: 0, bottom: 0, child: dock!),
+            if (assistant != null && keyboard == 0)
+              Positioned(right: 20, bottom: 16, child: assistant!),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _AssistantButton extends StatelessWidget {
+  const _AssistantButton({required this.go});
+  final _Go go;
+
+  @override
+  Widget build(BuildContext context) => SizedBox.square(
+    dimension: 52,
+    child: IconButton.filled(
+      tooltip: context.appLocalizations.panelAssistant,
+      icon: const GlyphIcon(AppGlyphs.sparkle, fill: 1),
+      onPressed: () => go(_Page.assistant),
+    ),
+  );
+}
+
+class _PanelDock extends ConsumerWidget {
+  const _PanelDock({required this.page, required this.go});
+  final _Page page;
+  final _Go go;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l = context.appLocalizations;
+    final selected = _tabs.indexOf(page);
+    final floating = ref.watch(
+      appSettingProvider.select((s) => s.floatingNavigationBar),
+    );
+    void select(int index) => go(_tabs[index]);
+    final items = _tabs.map((tab) => tab.item(l)).toList();
+    return SafeArea(
+      top: false,
+      bottom: false,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          Expanded(
+            child: floating
+                ? NavigationDock(
+                    destinations: [
+                      for (final (label, glyph) in items)
+                        NavigationDockDestination(glyph: glyph, label: label),
+                    ],
+                    selectedIndex: selected,
+                    onSelected: select,
+                  )
+                : NavigationBar(
+                    destinations: [
+                      for (final (i, item) in items.indexed)
+                        NavigationDestination(
+                          icon: AnimatedGlyph(
+                            glyph: item.$2,
+                            filled: selected == i,
+                          ),
+                          label: item.$1,
+                        ),
+                    ],
+                    selectedIndex: selected,
+                    onDestinationSelected: select,
+                  ),
+          ),
+          Padding(
+            padding: EdgeInsets.only(
+              right: 14,
+              bottom:
+                  NavigationDock.insetOf(context) -
+                  NavigationDock.heightOf(context) / 2 -
+                  26,
+            ),
+            child: _AssistantButton(go: go),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Settings extends StatelessWidget {
+  const _Settings({required this.panel, required this.go});
+  final UserPanel panel;
+  final _Go go;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.appLocalizations;
+    Widget row(_Page page) {
+      final (name, glyph) = page.item(l);
+      return ListItem(
+        leading: GlyphIcon(glyph),
+        title: Text(name),
+        trailing: const GlyphIcon(AppGlyphs.chevronForward, size: 16),
+        onTap: () => go(page),
+      );
+    }
+
+    Widget group(List<Widget> children) => Card(
+      inert: true,
+      padding: EdgeInsets.zero,
+      child: Column(mainAxisSize: MainAxisSize.min, children: children),
+    );
+    return SingleChildScrollView(
+      padding: EdgeInsets.fromLTRB(16, 8, 16, 20 + context.bottomInset),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 680),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 16,
+            children: [
+              group([
+                ListItem(
+                  leading: const GlyphIcon(AppGlyphs.account),
+                  title: Text(l.panelProfile),
+                  subtitle: Text(panel.account.email),
+                  onTap: () => go(_Page.profile),
+                ),
+                PanelHostButton(
+                  host: panel.api.host,
+                  select: panel.busy ? null : panel.selectHost,
+                ),
+              ]),
+              group([row(_Page.plans), row(_Page.orders), row(_Page.cards)]),
+              group([
+                ListItem.open(
+                  leading: const GlyphIcon(AppGlyphs.paintbrush),
+                  title: Text(l.theme),
+                  widget: const ThemeView(),
+                ),
+                if (system.isAndroid)
+                  ListItem.open(
+                    leading: const GlyphIcon(AppGlyphs.appsList),
+                    title: Text(l.appAccessControl),
+                    widget: const AccessView(),
+                  ),
+                row(_Page.studio),
+                row(_Page.servers),
+              ]),
+              group([row(_Page.docs), row(_Page.tickets), row(_Page.invite)]),
+              TextButton(
+                onPressed: panel.busy ? null : panel.logout,
+                child: Text(l.panelLogout),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

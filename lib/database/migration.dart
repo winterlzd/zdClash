@@ -223,13 +223,14 @@ const _formerDefaultColors = [
 Config _followDefaultColor(Config config) {
   final theme = config.themeProps;
   final colors = theme.primaryColors;
-  final untouched =
-      theme.primaryColor == _formerDefaultColor &&
-      intListEquality.equals(colors, _formerDefaultColors);
+  final presets = intListEquality.equals(colors, _formerDefaultColors);
+  final untouched = theme.primaryColor == _formerDefaultColor && presets;
   return config.copyWith(
     themeProps: theme.copyWith(
       primaryColor: untouched ? defaultPrimaryColor : theme.primaryColor,
-      primaryColors: colors.contains(defaultPrimaryColor)
+      primaryColors: presets
+          ? defaultPrimaryColors
+          : colors.contains(defaultPrimaryColor)
           ? colors
           : [defaultPrimaryColor, ...colors],
     ),

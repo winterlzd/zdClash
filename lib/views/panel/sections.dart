@@ -39,11 +39,6 @@ class _SectionState extends State<_Section> {
         api.get(path).catchError((Object _) => null);
     final id = widget.id ?? '';
     final requests = switch (widget.page) {
-      _Page.servers => [
-        api.get('server/fetch'),
-        optional('server/telemetry'),
-        optional('server/network-traffic'),
-      ],
       _Page.plans => [api.get('plan/fetch'), optional('gift-card/history')],
       _Page.orders => [api.get('order/fetch')],
       _Page.order => [
@@ -181,10 +176,19 @@ class _SectionState extends State<_Section> {
       if (widget.page == _Page.studio) {
         return _Studio(data: panelMap(data.first), panel: widget.panel);
       }
+      if (widget.page == _Page.plans) {
+        return _Plans(
+          plans: panelRows(data.first),
+          current:
+              account.user['plan_id'] ??
+              panelMap(account.subscription['plan'])['id'],
+          periods: periods,
+          busy: _busy,
+          purchase: (plan, period) => run(() => purchase(plan, period)),
+          gifts: gifts(data.last),
+        );
+      }
       final items = switch (widget.page) {
-        _Page.servers => servers(data),
-        _Page.clients => clients(),
-        _Page.plans => plans(data),
         _Page.orders => orders(panelRows(data.first)),
         _Page.order => order(panelMap(data.first), panelRows(data.last)),
         _Page.traffic => traffic(panelRows(data.first)),
@@ -197,14 +201,10 @@ class _SectionState extends State<_Section> {
         _Page.profile => personal(data),
         _ => <Widget>[],
       };
-      final searchable = const {
-        _Page.servers,
-        _Page.docs,
-      }.contains(widget.page);
       return Column(
         children: [
           if (_busy) const LinearProgressIndicator(),
-          if (searchable)
+          if (widget.page == _Page.docs)
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: TextField(
@@ -217,7 +217,12 @@ class _SectionState extends State<_Section> {
             child: items.isEmpty
                 ? Center(child: Text(l.noData))
                 : PrismListView(
-                    padding: const EdgeInsets.all(16),
+                    padding: EdgeInsets.fromLTRB(
+                      16,
+                      16,
+                      16,
+                      16 + context.bottomInset,
+                    ),
                     itemCount: items.length,
                     gap: 12,
                     itemBuilder: (_, index) => items[index],
@@ -226,104 +231,6 @@ class _SectionState extends State<_Section> {
         ],
       );
     },
-  );
-
-  List<Widget> clients() => [
-    for (final (name, suffix, other) in [
-      (
-        'Windows',
-        'windows-amd64-setup.exe',
-        'https://oss.zhendong.gay/v2rayN-windows-64.zip',
-      ),
-      (
-        'macOS',
-        'macos-arm64.dmg',
-        'https://oss.zhendong.ac.cn/v2rayN-macos-64.zip',
-      ),
-      (
-        'Android',
-        'android-arm64.apk',
-        'https://oss.zhendong.gay/v2rayNG_1.10.32_universal.apk',
-      ),
-      ('Linux', 'linux-amd64.AppImage', ''),
-    ])
-      _Box(
-        name,
-        detail: suffix,
-        actions: [
-          button(
-            'FlClash 0.9.4',
-            () => _open('https://oss.zhendong.gay/FlClash-0.9.4-$suffix'),
-            primary: true,
-          ),
-          if (other.isNotEmpty)
-            button(
-              name == 'Android' ? 'v2rayNG' : 'v2rayN',
-              () => _open(other),
-            ),
-        ],
-      ),
-    _Box(
-      'iOS',
-      actions: [
-        button(
-          'Shadowrocket',
-          () => _open('https://apps.apple.com/us/app/shadowrocket/id932747118'),
-        ),
-      ],
-    ),
-    if (account.link case final link?)
-      _Box(
-        l.subscriptionInfo,
-        detail: l.panelSecurity,
-        actions: [
-          button(l.copyLink, () => dialogs.copy(link)),
-          button(
-            l.qrcode,
-            () => dialogs.showQrCode(title: l.subscriptionInfo, data: link),
-          ),
-        ],
-      ),
-  ];
-
-  List<Widget> servers(List<dynamic> data) {
-    final nodes = panelRows(
-      data.first,
-    ).where((n) => '${n['name']}'.toLowerCase().contains(_filter)).toList();
-    final telemetry = panelMap(data[1]);
-    final network = panelMap(data[2]);
-    return [
-      _Box(
-        '${l.panelServers}   ${nodes.where((n) => _on(n['is_online'])).length} / ${nodes.length}',
-        detail: network.isEmpty
-            ? null
-            : '${network['reporting']} / ${network['machines']}   ·   ${_date(network['updated_at'])}',
-        actions: [
-          button(
-            l.panelNodes,
-            () async => widget.go(_Page.proxies),
-            primary: true,
-          ),
-          button(l.delayTest, () => change('server/latency/refresh', {})),
-        ],
-      ),
-      for (final node in nodes)
-        _node(node, panelMap(telemetry['${node['id']}'])),
-    ];
-  }
-
-  Widget _node(PanelData node, PanelData tel) => _Box(
-    '${node['name']}',
-    detail: [
-      if (node['type'] != null) '${node['type']}',
-      '${node['rate'] ?? 1}×',
-      _on(node['is_online']) ? l.connected : l.disabled,
-      if (tel['uptime_24h'] != null) '24h ${tel['uptime_24h']}%',
-      if (tel['online'] != null) '◉ ${tel['online']}',
-      if (tel['cpu'] != null) 'CPU ${tel['cpu']}%',
-      if (tel['mem'] != null) 'RAM ${tel['mem']}%',
-      if (tel['cn_latency'] != null) _latency(tel),
-    ].join('   ·   '),
   );
 
   List<Widget> docs(dynamic data) {

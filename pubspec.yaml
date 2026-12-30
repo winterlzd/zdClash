@@ -60,6 +60,7 @@ dependencies:
     path: plugins/prism_ui
   setup:
     path: plugins/setup
+  passkeys: ^2.24.2
 dev_dependencies:
   flutter_test:
     sdk: flutter

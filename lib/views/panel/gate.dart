@@ -10,7 +10,6 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import 'panel.dart';
 
@@ -25,6 +24,7 @@ class PanelGate extends ConsumerStatefulWidget {
 
 class _PanelGateState extends ConsumerState<PanelGate> {
   static const _key = 'zd.panel.session';
+  static const _hostKey = 'zd.panel.host';
   static const _vault = FlutterSecureStorage(
     mOptions: MacOsOptions(usesDataProtectionKeychain: false),
   );
@@ -58,6 +58,10 @@ class _PanelGateState extends ConsumerState<PanelGate> {
 
   Future<void> _restore() async {
     try {
+      final preferred = await _vault.read(key: _hostKey);
+      if (preferred != null && panelHosts.contains(preferred)) {
+        _api.selectHost(preferred);
+      }
       _api.session = PanelSession.decode(await _vault.read(key: _key));
     } catch (_) {
       _volatile = true;
@@ -76,7 +80,37 @@ class _PanelGateState extends ConsumerState<PanelGate> {
     }
   }
 
-  Future<void> _login(String email, String password) async {
+  Future<void> _selectHost(String host) async {
+    if (_busy || !panelHosts.contains(host) || host == _api.host) return;
+    final session = _api.session;
+    if (session != null) {
+      final l = context.appLocalizations;
+      final confirmed = await dialogs.showMessage(
+        context: context,
+        title: host,
+        message: TextSpan(text: l.panelSwitchHost),
+        confirmText: l.confirm,
+      );
+      if (!mounted || confirmed != true || _busy || session != _api.session) {
+        return;
+      }
+    }
+    _api.selectHost(host);
+    setState(() {
+      _failure = null;
+      _busy = true;
+    });
+    try {
+      await _vault.write(key: _hostKey, value: host);
+    } catch (_) {
+      _volatile = true;
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+    if (mounted && session != null && _api.session == session) await _logout();
+  }
+
+  Future<void> _authenticate(Future<void> Function() action) async {
     if (_busy) return;
     setState(() {
       _busy = true;
@@ -84,7 +118,9 @@ class _PanelGateState extends ConsumerState<PanelGate> {
       _failure = null;
     });
     try {
-      final session = await _api.login(email, password);
+      await action();
+      final session = _api.session;
+      if (session == null) throw const PanelFailure();
       try {
         await _vault.write(key: _key, value: session.encode());
         _volatile = false;
@@ -145,6 +181,10 @@ class _PanelGateState extends ConsumerState<PanelGate> {
         values[2] is List ? values[2] as List : [],
         overview: PanelOverview.load(_api),
       );
+      if (system.isAndroid && _account == null && !skipSetup) {
+        await ref.read(systemActionProvider.notifier).initializeAccessControl();
+        if (!mounted || _api.session != session) return;
+      }
       setState(() => _account = account);
       if (skipSetup) {
         _failure = const PanelFailure();
@@ -183,6 +223,7 @@ class _PanelGateState extends ConsumerState<PanelGate> {
             : null,
         refresh: _sync,
         logout: _logout,
+        selectHost: _selectHost,
       );
     }
     if (_api.session != null) {
@@ -198,6 +239,10 @@ class _PanelGateState extends ConsumerState<PanelGate> {
                 FilledButton(onPressed: _sync, child: Text(l.retry)),
               ],
               TextButton(onPressed: _logout, child: Text(l.panelLogout)),
+              PanelHostButton(
+                host: _api.host,
+                select: _busy ? null : _selectHost,
+              ),
             ],
           ),
         ),
@@ -210,7 +255,9 @@ class _PanelGateState extends ConsumerState<PanelGate> {
       },
       child: PanelLogin(
         busy: _busy,
-        submit: _login,
+        api: _api,
+        authenticate: _authenticate,
+        selectHost: _selectHost,
         error: _expired
             ? l.panelSession
             : _failure == null
@@ -225,12 +272,16 @@ class PanelLogin extends StatefulWidget {
   const PanelLogin({
     super.key,
     required this.busy,
-    required this.submit,
+    required this.api,
+    required this.authenticate,
+    this.selectHost,
     this.error,
   });
   final bool busy;
   final String? error;
-  final Future<void> Function(String, String) submit;
+  final Xboard api;
+  final ValueChanged<String>? selectHost;
+  final Future<void> Function(Future<void> Function()) authenticate;
 
   @override
   State<PanelLogin> createState() => _PanelLoginState();
@@ -239,17 +290,28 @@ class PanelLogin extends StatefulWidget {
 class _PanelLoginState extends State<PanelLogin> {
   final _email = TextEditingController();
   final _password = TextEditingController();
+  final _code = TextEditingController();
+  final _invite = TextEditingController();
+  PanelGuest? _guest;
+  bool? _register;
+  bool _sending = false;
+  int _seconds = 0;
+  Timer? _timer;
   String? _error;
+  bool get _busy => widget.busy || _sending;
 
   @override
   void dispose() {
     _email.dispose();
     _password.dispose();
+    _timer?.cancel();
+    _code.dispose();
+    _invite.dispose();
     super.dispose();
   }
 
   void _submit() {
-    if (widget.busy) return;
+    if (_busy) return;
     final email = _email.text.trim();
     final l = context.appLocalizations;
     final missing = !RegExp(r'^\S+@\S+\.\S+$').hasMatch(email)
@@ -258,21 +320,186 @@ class _PanelLoginState extends State<PanelLogin> {
         ? l.password
         : null;
     setState(() => _error = missing == null ? null : l.emptyTip(missing));
-    if (missing == null) unawaited(widget.submit(email, _password.text));
+    if (missing != null) return;
+    final register = _register;
+    if (register == null) {
+      unawaited(
+        widget.authenticate(() => widget.api.login(email, _password.text)),
+      );
+      return;
+    }
+    final guest = _guest;
+    if (guest == null) return;
+    final code = _code.text.trim();
+    if (_password.text.length < 8) {
+      setState(() => _error = l.panelPasswordLength);
+    } else if ((!register || guest.emailRequired) &&
+        !RegExp(r'^\d{6}$').hasMatch(code)) {
+      setState(() => _error = l.panelEmailCode);
+    } else if (register &&
+        guest.inviteRequired &&
+        _invite.text.trim().isEmpty) {
+      setState(() => _error = l.emptyTip(l.panelInviteCode));
+    } else if (register) {
+      unawaited(
+        widget.authenticate(
+          () => widget.api.register(
+            guest,
+            email,
+            _password.text,
+            code,
+            _invite.text,
+          ),
+        ),
+      );
+    } else {
+      unawaited(
+        _run(() async {
+          await widget.api.resetPassword(guest, email, _password.text, code);
+          if (!mounted) return;
+          _showLogin();
+          dialogs.showBanner(l.done);
+        }),
+      );
+    }
   }
 
-  Future<void> _identity(String page) async {
+  void _showLogin() {
+    _password.clear();
+    _code.clear();
+    _invite.clear();
+    setState(() {
+      _error = null;
+      _guest = null;
+      _register = null;
+    });
+  }
+
+  Future<void> _run(Future<void> Function() action) async {
+    if (_busy) return;
+    setState(() {
+      _sending = true;
+      _error = null;
+    });
     try {
-      if (await launchUrl(
-        Uri.https(panelHosts.first, '/').replace(fragment: '/$page'),
-        mode: LaunchMode.externalApplication,
-      )) {
-        return;
-      }
-    } catch (_) {}
-    if (mounted) {
-      setState(() => _error = context.appLocalizations.networkConnectionError);
+      await action();
+    } catch (error) {
+      if (mounted) _error = panelError(context, error);
+    } finally {
+      if (mounted) setState(() => _sending = false);
     }
+  }
+
+  void _identity(bool register) {
+    _password.clear();
+    _register = register;
+    unawaited(
+      _run(() async {
+        _guest = await widget.api.guestSettings();
+      }),
+    );
+  }
+
+  Future<void> _sendCode() => _run(() async {
+    final email = _email.text.trim();
+    if (!RegExp(r'^\S+@\S+\.\S+$').hasMatch(email)) {
+      throw PanelFailure(context.appLocalizations.panelEmail);
+    }
+    await widget.api.sendCode(_guest!, email);
+    if (!mounted) return;
+    _seconds = 60;
+    _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      setState(() => _seconds--);
+      if (_seconds == 0) timer.cancel();
+    });
+  });
+
+  List<Widget> _actions() {
+    final l = context.appLocalizations;
+    final register = _register;
+    final title = switch (register) {
+      null => l.panelLogin,
+      true => l.panelRegister,
+      false => l.panelRecover,
+    };
+    final guest = _guest;
+    return [
+      if (guest != null && (register == false || guest.emailRequired)) ...[
+        Text(l.panelEmailCode),
+        Row(
+          children: [
+            Expanded(
+              child: TextField(
+                controller: _code,
+                keyboardType: TextInputType.number,
+                enableIMEPersonalizedLearning: false,
+                autocorrect: false,
+              ),
+            ),
+            TextButton(
+              onPressed: _busy || _seconds > 0 || guest.needsChallenge
+                  ? null
+                  : _sendCode,
+              child: Text(_seconds > 0 ? '${_seconds}s' : l.panelSendCode),
+            ),
+          ],
+        ),
+      ],
+      if (register == true) ...[
+        Text(l.panelInviteCode),
+        TextField(
+          controller: _invite,
+          autocorrect: false,
+          enableIMEPersonalizedLearning: false,
+        ),
+      ],
+      if (guest?.needsChallenge == true) Text(l.panelChallenge),
+      if (_error ?? widget.error case final error?)
+        Text(error, style: TextStyle(color: context.colorScheme.error)),
+      if (register != null && guest == null)
+        FilledButton(
+          onPressed: _busy ? null : () => _identity(register),
+          child: Text(_busy ? l.loading : l.retry),
+        )
+      else
+        FilledButton(
+          onPressed: _busy || (register == true && guest!.needsChallenge)
+              ? null
+              : _submit,
+          child: Text(_busy ? l.loading : title),
+        ),
+      if (register == null) ...[
+        if (!system.isLinux)
+          TextButton.icon(
+            icon: const GlyphIcon(AppGlyphs.key),
+            label: Text(l.panelKeyLogin),
+            onPressed: _busy
+                ? null
+                : () {
+                    setState(() => _error = null);
+                    unawaited(
+                      widget.authenticate(
+                        () => widget.api.passkey(email: _email.text),
+                      ),
+                    );
+                  },
+          ),
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          children: [
+            TextButton(
+              onPressed: _busy ? null : () => _identity(true),
+              child: Text(l.panelRegister),
+            ),
+            TextButton(
+              onPressed: _busy ? null : () => _identity(false),
+              child: Text(l.panelForgot),
+            ),
+          ],
+        ),
+      ] else
+        TextButton(onPressed: _busy ? null : _showLogin, child: Text(l.back)),
+    ];
   }
 
   @override
@@ -309,13 +536,17 @@ class _PanelLoginState extends State<PanelLogin> {
                       ],
                     ),
                     Text(
-                      l.panelWelcome,
+                      switch (_register) {
+                        null => l.panelWelcome,
+                        true => l.panelRegister,
+                        false => l.panelRecover,
+                      },
                       style: AppTextStyle.largeTitle.of(
                         context,
                         emphasized: true,
                       ),
                     ),
-                    Text(l.panelHint),
+                    if (_register == null) Text(l.panelHint),
                     Text(l.panelEmail),
                     TextField(
                       controller: _email,
@@ -327,42 +558,24 @@ class _PanelLoginState extends State<PanelLogin> {
                         hintText: 'name@example.com',
                       ),
                     ),
-                    Text(l.password),
+                    Text(_register == false ? l.panelNew : l.password),
                     SecretTextFormField(
                       controller: _password,
                       decoration: InputDecoration(hintText: l.password),
                       onFieldSubmitted: (_) => _submit(),
                     ),
-                    if (_error ?? widget.error case final error?)
-                      Text(error, style: TextStyle(color: colors.error)),
-                    FilledButton(
-                      onPressed: widget.busy ? null : _submit,
-                      child: Text(widget.busy ? l.loading : l.panelLogin),
-                    ),
-                    Wrap(
-                      alignment: WrapAlignment.spaceBetween,
-                      children: [
-                        TextButton(
-                          onPressed: () => _identity('register'),
-                          child: Text(l.panelRegister),
-                        ),
-                        TextButton(
-                          onPressed: () => _identity('forget'),
-                          child: Text(l.panelForgot),
-                        ),
-                      ],
-                    ),
+                    ..._actions(),
                     Text(
                       l.panelSecurity,
                       style: AppTextStyle.footnote
                           .of(context)
                           .copyWith(color: colors.onSurfaceVariant),
                     ),
-                    Text(
-                      panelHosts.first,
-                      textAlign: TextAlign.center,
-                      style: AppTextStyle.caption1.of(context),
-                    ),
+                    if (_register == null)
+                      PanelHostButton(
+                        host: widget.api.host,
+                        select: _busy ? null : widget.selectHost,
+                      ),
                   ],
                 ),
               ),

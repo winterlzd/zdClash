@@ -9,7 +9,7 @@ class AppLocalizationsKo extends AppLocalizations {
   AppLocalizationsKo([String locale = 'ko']) : super(locale);
 
   @override
-  String get panelBrand => 'Zhendong 프록시';
+  String get panelBrand => 'zdClash';
 
   @override
   String get panelLogin => '로그인';
@@ -36,6 +36,33 @@ class AppLocalizationsKo extends AppLocalizations {
   String get panelRegister => '회원가입';
 
   @override
+  String get panelEmailCode => '이메일 인증 코드';
+
+  @override
+  String get panelSendCode => '코드 전송';
+
+  @override
+  String get panelInviteCode => '초대 코드';
+
+  @override
+  String get panelRecover => '비밀번호 재설정';
+
+  @override
+  String get panelPasswordLength => '비밀번호는 8자 이상이어야 합니다.';
+
+  @override
+  String get panelChallenge => '사이트에 브라우저 인증이 필요합니다. 관리자에게 네이티브 인증을 요청하세요.';
+
+  @override
+  String get panelKeyLogin => '패스키로 로그인';
+
+  @override
+  String get panelKeyCreate => '패스키 추가';
+
+  @override
+  String get panelKeyError => '기기 지원 여부와 사이트의 앱 연결 설정을 확인하세요.';
+
+  @override
   String get panelSecurity => '계정 정보와 구독 링크를 공유하지 마세요.';
 
   @override
@@ -57,7 +84,34 @@ class AppLocalizationsKo extends AppLocalizations {
   String get panelServers => '노드 상태';
 
   @override
-  String get panelClients => '클라이언트 다운로드';
+  String get panelAvailability => '24시간 가용성';
+
+  @override
+  String get panelOnline => '온라인 사용자';
+
+  @override
+  String get panelLoss => '패킷 손실률';
+
+  @override
+  String get panelAvgDelay => '평균 지연 시간';
+
+  @override
+  String get panelHistory => '기록';
+
+  @override
+  String panelProbeRetry(Object seconds) {
+    return '$seconds초 후 지연 시간 테스트를 다시 시도하세요.';
+  }
+
+  @override
+  String get panelSwitchHost =>
+      '도메인을 변경하면 프록시 연결이 끊어지고 로그아웃됩니다. 새 사이트에서 다시 로그인하세요.';
+
+  @override
+  String get panelCurrentPlan => '현재 요금제';
+
+  @override
+  String get panelSelectPlan => '요금제 선택';
 
   @override
   String get panelStudio => '라우팅 설정';

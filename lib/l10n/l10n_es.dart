@@ -9,7 +9,7 @@ class AppLocalizationsEs extends AppLocalizations {
   AppLocalizationsEs([String locale = 'es']) : super(locale);
 
   @override
-  String get panelBrand => 'Proxy Zhendong';
+  String get panelBrand => 'zdClash';
 
   @override
   String get panelLogin => 'Iniciar sesión';
@@ -37,6 +37,36 @@ class AppLocalizationsEs extends AppLocalizations {
   String get panelRegister => 'Crear cuenta';
 
   @override
+  String get panelEmailCode => 'Código de verificación del correo';
+
+  @override
+  String get panelSendCode => 'Enviar código';
+
+  @override
+  String get panelInviteCode => 'Código de invitación';
+
+  @override
+  String get panelRecover => 'Restablecer contraseña';
+
+  @override
+  String get panelPasswordLength =>
+      'Usa al menos 8 caracteres en la contraseña.';
+
+  @override
+  String get panelChallenge =>
+      'El sitio exige verificarte en un navegador. Pide al administrador que active la verificación nativa.';
+
+  @override
+  String get panelKeyLogin => 'Acceder con una clave de acceso';
+
+  @override
+  String get panelKeyCreate => 'Añadir clave de acceso';
+
+  @override
+  String get panelKeyError =>
+      'Comprueba la compatibilidad del dispositivo y la asociación de la aplicación con el sitio.';
+
+  @override
   String get panelSecurity =>
       'No compartas tus credenciales ni el enlace de suscripción.';
 
@@ -60,7 +90,34 @@ class AppLocalizationsEs extends AppLocalizations {
   String get panelServers => 'Estado de nodos';
 
   @override
-  String get panelClients => 'Descargar clientes';
+  String get panelAvailability => 'Disponibilidad en 24 h';
+
+  @override
+  String get panelOnline => 'Usuarios en línea';
+
+  @override
+  String get panelLoss => 'Pérdida de paquetes';
+
+  @override
+  String get panelAvgDelay => 'Latencia media';
+
+  @override
+  String get panelHistory => 'Historial';
+
+  @override
+  String panelProbeRetry(Object seconds) {
+    return 'Repite la prueba de latencia en $seconds segundos.';
+  }
+
+  @override
+  String get panelSwitchHost =>
+      'Cambiar el dominio desconecta el proxy y cierra la sesión. Vuelve a iniciar sesión en el nuevo sitio.';
+
+  @override
+  String get panelCurrentPlan => 'Plan actual';
+
+  @override
+  String get panelSelectPlan => 'Elige tu plan';
 
   @override
   String get panelStudio => 'Enrutamiento';

@@ -90,7 +90,6 @@ internal class NotificationModule(
             GlobalState.NOTIFICATION_CHANNEL,
         ).apply {
             setSmallIcon(R.drawable.ic_service)
-            setContentTitle("FlClash")
             setContentIntent(intent.toPendingIntent)
             setPriority(NotificationCompat.PRIORITY_LOW)
             setCategory(NotificationCompat.CATEGORY_SERVICE)
@@ -108,7 +107,7 @@ internal class NotificationModule(
     private fun update(params: ExtendedNotificationParams) {
         service.startForeground(
             with(notificationBuilder) {
-                setContentTitle(params.title)
+                setContentTitle(params.title.ifBlank { service.getString(com.follow.clash.common.R.string.app_name) })
                 setContentText(params.contentText)
                 clearActions()
                 if (params.showStopAction) {

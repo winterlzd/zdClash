@@ -9,7 +9,7 @@ class AppLocalizationsJa extends AppLocalizations {
   AppLocalizationsJa([String locale = 'ja']) : super(locale);
 
   @override
-  String get panelBrand => 'Zhendong プロキシ';
+  String get panelBrand => 'zdClash';
 
   @override
   String get panelLogin => 'ログイン';
@@ -36,6 +36,33 @@ class AppLocalizationsJa extends AppLocalizations {
   String get panelRegister => '新規登録';
 
   @override
+  String get panelEmailCode => 'メール認証コード';
+
+  @override
+  String get panelSendCode => 'コードを送信';
+
+  @override
+  String get panelInviteCode => '招待コード';
+
+  @override
+  String get panelRecover => 'パスワードを再設定';
+
+  @override
+  String get panelPasswordLength => 'パスワードは8文字以上で入力してください。';
+
+  @override
+  String get panelChallenge => 'このサイトではブラウザでの認証が必要です。管理者にネイティブ認証の有効化を依頼してください。';
+
+  @override
+  String get panelKeyLogin => 'パスキーでログイン';
+
+  @override
+  String get panelKeyCreate => 'パスキーを追加';
+
+  @override
+  String get panelKeyError => '端末の対応状況とサイトのアプリ連携設定を確認してください。';
+
+  @override
   String get panelSecurity => '認証情報と購読リンクを共有しないでください。';
 
   @override
@@ -57,7 +84,34 @@ class AppLocalizationsJa extends AppLocalizations {
   String get panelServers => 'ノードの状態';
 
   @override
-  String get panelClients => 'クライアント';
+  String get panelAvailability => '24時間の稼働率';
+
+  @override
+  String get panelOnline => 'オンライン人数';
+
+  @override
+  String get panelLoss => 'パケットロス';
+
+  @override
+  String get panelAvgDelay => '平均遅延';
+
+  @override
+  String get panelHistory => '履歴';
+
+  @override
+  String panelProbeRetry(Object seconds) {
+    return '$seconds秒後に遅延テストを再実行してください。';
+  }
+
+  @override
+  String get panelSwitchHost =>
+      'ドメインを変更するとプロキシが切断され、ログアウトします。新しいサイトで再度ログインしてください。';
+
+  @override
+  String get panelCurrentPlan => '現在のプラン';
+
+  @override
+  String get panelSelectPlan => 'プランを選択';
 
   @override
   String get panelStudio => 'ルーティング設定';

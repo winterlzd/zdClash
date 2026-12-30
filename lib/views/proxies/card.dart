@@ -41,6 +41,21 @@ bool _isAddableToLocal(Proxy proxy, {required bool isCustomProfile}) {
       GroupTypeExtension.getGroupType(proxy.type) == null;
 }
 
+typedef ProxyStatus = ({bool? online, VoidCallback showHistory});
+
+class ProxyStatusScope extends InheritedWidget {
+  const ProxyStatusScope({
+    super.key,
+    required this.lookup,
+    required super.child,
+  });
+  final ProxyStatus? Function(String) lookup;
+
+  @override
+  bool updateShouldNotify(ProxyStatusScope oldWidget) =>
+      lookup != oldWidget.lookup;
+}
+
 class ProxyCard extends ConsumerWidget {
   final String groupName;
   final Proxy proxy;
@@ -129,6 +144,28 @@ class ProxyCard extends ConsumerWidget {
     ];
   }
 
+  Widget _indicator(BuildContext context, bool online) => Semantics(
+    label: online
+        ? context.appLocalizations.serviceAvailable
+        : context.appLocalizations.serviceUnavailable,
+    child: SizedBox(
+      height: measure.textHeight(AppTextStyle.subheadline),
+      child: Center(
+        child: SizedBox.square(
+          dimension: 8,
+          child: DecoratedBox(
+            decoration: ShapeDecoration(
+              shape: AppShape.circle,
+              color: online
+                  ? context.colorScheme.success
+                  : context.colorScheme.error,
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final measure = globalState.measure;
@@ -190,6 +227,50 @@ class ProxyCard extends ConsumerWidget {
             (profile) => profile?.type == ProfileType.custom,
           ),
         );
+        final scope = context
+            .dependOnInheritedWidgetOfExactType<ProxyStatusScope>();
+        final status =
+            GroupTypeExtension.getGroupType(proxy.type) == null &&
+                !reservedCustomProxyNames.contains(proxy.name)
+            ? scope?.lookup(proxy.name)
+            : null;
+        final card = Card(
+          radius: AppCorner.lg,
+          enterActionsOnRight: true,
+          key: key,
+          onPressed: () => _handleSelect(ref),
+          isSelected: inUse,
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 4,
+                children: [
+                  if (status?.online case final bool online)
+                    _indicator(context, online),
+                  Expanded(child: proxyNameText),
+                  if (pinned)
+                    SelectionBadge(glyph: Glyphs.pin, tonal: !inUse)
+                  else if (inUse)
+                    const SelectionBadge(),
+                ],
+              ),
+              const SizedBox(height: 8),
+              details,
+            ],
+          ),
+        );
+        if (scope != null) {
+          if (status == null) return card;
+          return GestureDetector(
+            onLongPress: status.showHistory,
+            onSecondaryTap: status.showHistory,
+            child: card,
+          );
+        }
         return ContextMenuRegion(
           menuItems: _menuItems(
             context,
@@ -198,33 +279,7 @@ class ProxyCard extends ConsumerWidget {
             pinned: pinned,
             addable: _isAddableToLocal(proxy, isCustomProfile: isCustomProfile),
           ),
-          child: Card(
-            radius: AppCorner.lg,
-            enterActionsOnRight: true,
-            key: key,
-            onPressed: () => _handleSelect(ref),
-            isSelected: inUse,
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: 4,
-                  children: [
-                    Expanded(child: proxyNameText),
-                    if (pinned)
-                      SelectionBadge(glyph: Glyphs.pin, tonal: !inUse)
-                    else if (inUse)
-                      const SelectionBadge(),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                details,
-              ],
-            ),
-          ),
+          child: card,
         );
       },
     );

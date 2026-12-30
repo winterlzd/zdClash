@@ -9,7 +9,7 @@ class AppLocalizationsFr extends AppLocalizations {
   AppLocalizationsFr([String locale = 'fr']) : super(locale);
 
   @override
-  String get panelBrand => 'Proxy Zhendong';
+  String get panelBrand => 'zdClash';
 
   @override
   String get panelLogin => 'Connexion';
@@ -37,6 +37,36 @@ class AppLocalizationsFr extends AppLocalizations {
   String get panelRegister => 'Créer un compte';
 
   @override
+  String get panelEmailCode => 'Code de vérification par e-mail';
+
+  @override
+  String get panelSendCode => 'Envoyer le code';
+
+  @override
+  String get panelInviteCode => 'Code d’invitation';
+
+  @override
+  String get panelRecover => 'Réinitialiser le mot de passe';
+
+  @override
+  String get panelPasswordLength =>
+      'Utilisez au moins 8 caractères pour le mot de passe.';
+
+  @override
+  String get panelChallenge =>
+      'Ce site exige une vérification dans un navigateur. Demandez à l’administrateur d’activer la vérification native.';
+
+  @override
+  String get panelKeyLogin => 'Connexion avec une clé d’accès';
+
+  @override
+  String get panelKeyCreate => 'Ajouter une clé d’accès';
+
+  @override
+  String get panelKeyError =>
+      'Vérifiez la compatibilité de l’appareil et l’association de l’application au site.';
+
+  @override
   String get panelSecurity => 'Gardez vos identifiants et votre lien privés.';
 
   @override
@@ -59,7 +89,34 @@ class AppLocalizationsFr extends AppLocalizations {
   String get panelServers => 'État des nœuds';
 
   @override
-  String get panelClients => 'Applications';
+  String get panelAvailability => 'Disponibilité sur 24 h';
+
+  @override
+  String get panelOnline => 'Utilisateurs en ligne';
+
+  @override
+  String get panelLoss => 'Perte de paquets';
+
+  @override
+  String get panelAvgDelay => 'Latence moyenne';
+
+  @override
+  String get panelHistory => 'Historique';
+
+  @override
+  String panelProbeRetry(Object seconds) {
+    return 'Relancez le test de latence dans $seconds secondes.';
+  }
+
+  @override
+  String get panelSwitchHost =>
+      'Changer de domaine coupe le proxy et ferme la session. Reconnectez-vous sur le nouveau site.';
+
+  @override
+  String get panelCurrentPlan => 'Forfait actuel';
+
+  @override
+  String get panelSelectPlan => 'Choisissez votre forfait';
 
   @override
   String get panelStudio => 'Routage personnalisé';

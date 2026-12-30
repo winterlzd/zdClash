@@ -9,7 +9,7 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
-  String get panelBrand => 'Zhendong Proxy';
+  String get panelBrand => 'zdClash';
 
   @override
   String get panelLogin => 'Sign in';
@@ -37,6 +37,36 @@ class AppLocalizationsEn extends AppLocalizations {
   String get panelRegister => 'Create account';
 
   @override
+  String get panelEmailCode => 'Email verification code';
+
+  @override
+  String get panelSendCode => 'Send code';
+
+  @override
+  String get panelInviteCode => 'Invitation code';
+
+  @override
+  String get panelRecover => 'Reset password';
+
+  @override
+  String get panelPasswordLength =>
+      'Use at least 8 characters for your password.';
+
+  @override
+  String get panelChallenge =>
+      'This site requires a browser challenge. Ask the administrator to enable native verification.';
+
+  @override
+  String get panelKeyLogin => 'Sign in with a passkey';
+
+  @override
+  String get panelKeyCreate => 'Add a passkey';
+
+  @override
+  String get panelKeyError =>
+      'Passkey unavailable. Check device support and the site\'s app association.';
+
+  @override
   String get panelSecurity =>
       'Keep your credentials and subscription link private.';
 
@@ -60,7 +90,34 @@ class AppLocalizationsEn extends AppLocalizations {
   String get panelServers => 'Node status';
 
   @override
-  String get panelClients => 'Download clients';
+  String get panelAvailability => '24-hour availability';
+
+  @override
+  String get panelOnline => 'Users online';
+
+  @override
+  String get panelLoss => 'Packet loss';
+
+  @override
+  String get panelAvgDelay => 'Average latency';
+
+  @override
+  String get panelHistory => 'History';
+
+  @override
+  String panelProbeRetry(Object seconds) {
+    return 'Retry the latency test in $seconds seconds.';
+  }
+
+  @override
+  String get panelSwitchHost =>
+      'Switching domains disconnects the proxy and signs you out. Sign in again on the new domain.';
+
+  @override
+  String get panelCurrentPlan => 'Current plan';
+
+  @override
+  String get panelSelectPlan => 'Choose your plan';
 
   @override
   String get panelStudio => 'Custom routing';

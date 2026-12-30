@@ -28,7 +28,7 @@ class _Dashboard extends ConsumerWidget {
                 children: [first, second],
               );
         return SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(16, 10, 16, 24),
+          padding: EdgeInsets.fromLTRB(16, 10, 16, 24 + context.bottomInset),
           child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 1320),
@@ -51,10 +51,6 @@ class _Dashboard extends ConsumerWidget {
                               icon: const GlyphIcon(AppGlyphs.proxies, fill: 1),
                               label: Text(l.panelNodes),
                               onPressed: ready ? () => go(_Page.proxies) : null,
-                            ),
-                            TextButton(
-                              onPressed: () => go(_Page.clients),
-                              child: Text(l.panelClients),
                             ),
                           ],
                         ),
@@ -89,24 +85,11 @@ class _Dashboard extends ConsumerWidget {
                     pair(const OutboundModeCard(), const ProxyGroupsCard()),
                     pair(
                       const RepaintBoundary(child: ServiceStatusCard()),
-                      const RepaintBoundary(child: MemoryInfo()),
+                      const RepaintBoundary(
+                        child: MemoryInfo(summaryOnly: true),
+                      ),
                     ),
                   ],
-                  _Box(
-                    l.panelSupport,
-                    actions: [
-                      for (final p in [
-                        _Page.docs,
-                        _Page.tickets,
-                        _Page.assistant,
-                        _Page.profile,
-                      ])
-                        TextButton(
-                          onPressed: () => go(p),
-                          child: Text(p.item(l).$1),
-                        ),
-                    ],
-                  ),
                 ],
               ),
             ),
