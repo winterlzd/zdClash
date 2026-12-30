@@ -83,11 +83,10 @@ class ProtocolPicker extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final title = Text(
-      protocol,
-      maxLines: 1,
-      style: style,
-      overflow: TextOverflow.ellipsis,
+    final title = FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: Alignment.centerLeft,
+      child: Text(protocol, maxLines: 1, style: style),
     );
     if (options.length < 2) return title;
     return PopupAnchor(

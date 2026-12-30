@@ -583,6 +583,26 @@ jobs:
           if-no-files-found: error
           overwrite: true
 
+  xboard-plugin:
+    name: Xboard server bindings
+    if: github.ref == 'refs/heads/ci/android'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: integrations/xboard/ZdMachineBindings
+      - name: Check the Xboard plugin
+        working-directory: integrations/xboard/ZdMachineBindings
+        run: |
+          php -l Plugin.php
+          jq -e '.code == "zd_machine_bindings" and .type == "feature"' config.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ZdMachineBindings
+          path: integrations/xboard/ZdMachineBindings/
+          if-no-files-found: error
+          overwrite: true
+
   android-preview:
     name: Android APK (${{ matrix.arch }})
     if: github.ref == 'refs/heads/ci/android'

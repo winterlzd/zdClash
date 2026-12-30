@@ -294,39 +294,172 @@ void main() {
     },
   );
 
+  testWidgets('protocol suffixes never imply a machine binding', (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      proxies: true,
+      choices: const [
+        Proxy(name: 'West vless', type: 'Vless'),
+        Proxy(name: 'West hy2', type: 'Hysteria2'),
+        Proxy(name: 'East vless', type: 'Vless'),
+        Proxy(name: 'East hy2', type: 'Hysteria2'),
+        Proxy(name: 'DIRECT', type: 'Direct'),
+      ],
+    );
+    api.bound = false;
+    api.nodes = [
+      {'id': 1, 'name': 'West vless'},
+      {'id': 2, 'name': 'West hy2'},
+      {'id': 3, 'name': 'East vless', 'machine_id': 9, 'machine_name': 'North'},
+      {'id': 4, 'name': 'East hy2', 'machine_id': null},
+    ];
+    await press(tester, '代理');
+    expect(find.byType(ProxyCard), findsNWidgets(5));
+    for (final name in [
+      'West vless',
+      'West hy2',
+      'North',
+      'East hy2',
+      'DIRECT',
+    ]) {
+      expect(find.text(name), findsOneWidget);
+    }
+  });
+
   testWidgets(
-    'legacy protocol suffixes only combine when no binding is supplied',
+    'machine names survive unrelated node labels and a single protocol',
     (tester) async {
       await pump(
         tester,
         proxies: true,
         choices: const [
-          Proxy(name: 'West vless', type: 'Vless'),
-          Proxy(name: 'West hy2', type: 'Hysteria2'),
-          Proxy(name: 'East vless', type: 'Vless'),
-          Proxy(name: 'East hy2', type: 'Hysteria2'),
-          Proxy(name: 'DIRECT', type: 'Direct'),
+          Proxy(name: '日本 电信直连', type: 'Vless'),
+          Proxy(name: '日本 hy2', type: 'Hysteria2'),
+          Proxy(name: '台湾 vless', type: 'Vless'),
+          Proxy(name: '[vless]美国直连 vless', type: 'Vless'),
+          Proxy(name: '美国直连 vless MUX + Brutal', type: 'Vless'),
+          Proxy(name: '美国直连 hy2', type: 'Hysteria2'),
         ],
       );
       api.bound = false;
       api.nodes = [
-        {'id': 1, 'name': 'West vless'},
-        {'id': 2, 'name': 'West hy2'},
+        {
+          'id': 1,
+          'name': '日本 电信直连',
+          'machine_id': 11,
+          'machine_name': '日本-GCP',
+        },
+        {
+          'id': 2,
+          'name': '日本 hy2',
+          'machine_id': '11',
+          'machine_name': '日本-GCP',
+        },
         {
           'id': 3,
-          'name': 'East vless',
-          'machine_id': 9,
-          'machine_name': 'North',
+          'name': '台湾 vless',
+          'machine_id': 12,
+          'machine_name': '台湾-GCP',
         },
-        {'id': 4, 'name': 'East hy2', 'machine_id': null},
+        {
+          'id': 4,
+          'name': '美国直连 vless',
+          'machine_id': 13,
+          'machine_name': '美国直连',
+        },
+        {
+          'id': 5,
+          'name': '美国直连 vless MUX + Brutal',
+          'machine_id': 13,
+          'machine_name': '美国直连',
+        },
+        {'id': 6, 'name': '美国直连 hy2', 'machine_id': 13, 'machine_name': '美国直连'},
       ];
       await press(tester, '代理');
-      expect(find.byType(ProxyCard), findsNWidgets(4));
-      for (final name in ['West', 'North', 'East hy2', 'DIRECT']) {
+      expect(find.byType(ProxyCard), findsNWidgets(3));
+      for (final name in ['日本-GCP', '台湾-GCP', '美国直连']) {
         expect(find.text(name), findsOneWidget);
       }
+      for (final node in api.nodes) {
+        expect(find.text(node['name'] as String), findsNothing);
+      }
+      final japan = find.ancestor(
+        of: find.text('日本-GCP'),
+        matching: find.byType(ProxyCard),
+      );
+      await tester.tap(
+        find.descendant(of: japan, matching: find.text('VLESS')),
+      );
+      await tester.pumpAndSettle();
+      await press(tester, 'Hysteria2');
+      expect(action.calls, [('Main', '日本 hy2')]);
+      expect(find.byType(ProxyCard), findsNWidgets(3));
+      await tester.longPress(find.text('日本-GCP'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('71.0–71.0 %'), findsOneWidget);
     },
   );
+
+  testWidgets('VLESS transports stay selectable within each bound machine', (
+    tester,
+  ) async {
+    const names = ['美国直连', '美国优化联通'];
+    const variants = ['vless', 'vless MUX + Brutal', 'vless B', 'vless C'];
+    await pump(
+      tester,
+      proxies: true,
+      choices: [
+        for (final name in names)
+          for (final suffix in variants)
+            Proxy(name: '$name $suffix', type: 'Vless'),
+      ],
+    );
+    api.bound = false;
+    api.nodes = [
+      for (final (machine, name) in names.indexed)
+        for (final (i, suffix) in variants.indexed)
+          {
+            'id': machine * 4 + i + 1,
+            'name': '$name $suffix',
+            'machine_id': machine + 11,
+            'machine_name': name,
+            if (i == 0) 'protocol_tags': ['Reality'],
+            if (i == 1 && machine == 0) 'protocol_tags': ['Brutal', 'Reality'],
+            if (i >= 2) 'tags': ['ws'],
+          },
+    ];
+    await press(tester, '代理');
+    expect(find.byType(ProxyCard), findsNWidgets(2));
+    Future<void> choose(String machine, String from, String to) async {
+      final card = find.ancestor(
+        of: find.text(machine),
+        matching: find.byType(ProxyCard),
+      );
+      await tester.tap(find.descendant(of: card, matching: find.text(from)));
+      await tester.pumpAndSettle();
+      await press(tester, to);
+      expect(
+        find.descendant(of: card, matching: find.text(to)),
+        findsOneWidget,
+      );
+    }
+
+    for (final name in names) {
+      await choose(name, 'VLESS Reality', 'VLESS Brutal');
+      expect(action.calls.last, ('Main', '$name vless MUX + Brutal'));
+    }
+    await choose(names.first, 'VLESS Brutal', 'VLESS WebSocket');
+    expect(action.calls.last, ('Main', '美国直连 vless B'));
+    await choose(names.first, 'VLESS WebSocket', 'VLESS WebSocket 2');
+    expect(action.calls.last, ('Main', '美国直连 vless C'));
+    await tester.longPress(find.text(names.first));
+    await tester.pumpAndSettle();
+    await press(tester, 'VLESS WebSocket 2');
+    await press(tester, 'VLESS Reality');
+    expect(action.calls.last, ('Main', '美国直连 vless'));
+  });
 
   testWidgets('distinct machine IDs keep identical server titles separate', (
     tester,
