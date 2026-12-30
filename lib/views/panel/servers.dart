@@ -370,7 +370,14 @@ class _ServersState extends State<_Servers>
 }
 
 class _NodeStatus extends StatelessWidget {
-  const _NodeStatus({required this.node, required this.expanded, this.toggle});
+  const _NodeStatus({
+    super.key,
+    required this.node,
+    required this.expanded,
+    this.toggle,
+    this.title,
+  });
+  final String? title;
   final _Server node;
   final bool expanded;
   final VoidCallback? toggle;
@@ -388,9 +395,10 @@ class _NodeStatus extends StatelessWidget {
     final hasDetails =
         slots.isNotEmpty || load.isNotEmpty || latency.isNotEmpty;
     return _Box(
-      flag.isEmpty || node.name.contains(flag)
-          ? node.name
-          : '$flag  ${node.name}',
+      title ??
+          (flag.isEmpty || node.name.contains(flag)
+              ? node.name
+              : '$flag  ${node.name}'),
       detail: [
         if (node.node['is_online'] != null)
           online ? l.serviceAvailable : l.serviceUnavailable,
@@ -505,8 +513,7 @@ class _HealthStripState extends State<_HealthStrip> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Semantics(
-          label: l.panelAvailability,
-          value: detail,
+          label: [l.panelAvailability, ?detail].join('  '),
           onIncrease: () => setState(
             () => _index = math.min(slots.length - 1, (index ?? -1) + 1),
           ),

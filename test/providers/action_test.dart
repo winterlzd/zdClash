@@ -3,7 +3,6 @@ import 'dart:io';
 
 import 'package:fl_clash/bootstrap.dart';
 import 'package:fl_clash/common/app_localizations.dart';
-import 'package:fl_clash/common/constant.dart';
 import 'package:fl_clash/common/path.dart';
 import 'package:fl_clash/common/app_ports.dart';
 import 'package:fl_clash/core/core.dart';
@@ -466,7 +465,7 @@ void main() {
     });
 
     test(
-      'keeps the startup error in app logs before attach completes',
+      'first launch reaches initialization and logs startup errors without consent prompts',
       () async {
         TestWidgetsFlutterBinding.ensureInitialized();
         loadAppLocalizations(const Locale('en'));
@@ -485,12 +484,7 @@ void main() {
         addTearDown(container.dispose);
         container
             .read(appSettingProvider.notifier)
-            .update(
-              (state) => state.copyWith(
-                acceptedDisclaimerVersion: disclaimerVersion,
-                autoCheckUpdate: false,
-              ),
-            );
+            .update((state) => state.copyWith(autoCheckUpdate: false));
         final previous = logPort;
         final attached = globalState.isAttach;
         addTearDown(() {
@@ -509,6 +503,8 @@ void main() {
 
         await bootstrap.attach();
 
+        expect(container.read(initProvider), isTrue);
+        expect(container.read(appSettingProvider).acceptedDisclaimerVersion, 0);
         expect(
           container.read(coreStopReasonProvider),
           '${currentAppLocalizations.coreUnavailableTip} [transport_error]',

@@ -9,6 +9,7 @@ class _Dashboard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final ready = ref.watch(currentProfileProvider.select((p) => p != null));
     final l = context.appLocalizations;
+    final subscription = _Subscription(account: account, go: go);
     return LayoutBuilder(
       builder: (context, box) {
         final wide =
@@ -36,28 +37,20 @@ class _Dashboard extends ConsumerWidget {
                 spacing: 14,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  pair(
-                    _Subscription(account: account, go: go),
-                    Column(
-                      spacing: 12,
-                      children: [
-                        if (ready) const RepaintBoundary(child: StatusCard()),
-                        if (ready)
-                          const ConnectionStatsCard(connectionsOnly: true),
-                        _Box(
-                          l.tailnetThisDevice,
-                          actions: [
-                            FilledButton.icon(
-                              icon: const GlyphIcon(AppGlyphs.proxies, fill: 1),
-                              label: Text(l.panelNodes),
-                              onPressed: ready ? () => go(_Page.proxies) : null,
-                            ),
-                          ],
-                        ),
-                      ],
+                  if (!ready)
+                    subscription
+                  else
+                    pair(
+                      subscription,
+                      const Column(
+                        spacing: 12,
+                        children: [
+                          RepaintBoundary(child: StatusCard()),
+                          ConnectionStatsCard(connectionsOnly: true),
+                        ],
+                      ),
+                      span: box.maxWidth >= 1060 ? 2 : 1,
                     ),
-                    span: box.maxWidth >= 1060 ? 2 : 1,
-                  ),
                   if (account.overview case final overview?)
                     FutureBuilder<PanelOverview>(
                       future: overview,
@@ -143,7 +136,7 @@ class _Subscription extends StatelessWidget {
             ],
           ),
           Text(
-            l.panelBrand,
+            l.panelDashboardName,
             style: AppTextStyle.title1.of(context, emphasized: true),
           ),
           Text(

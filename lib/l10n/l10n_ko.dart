@@ -12,6 +12,26 @@ class AppLocalizationsKo extends AppLocalizations {
   String get panelBrand => 'zdClash';
 
   @override
+  String get panelDashboardName => 'Zhendong 프록시';
+
+  @override
+  String get panelAverage => '일평균 사용량';
+
+  @override
+  String get panelPeak => '일일 최대 사용량';
+
+  @override
+  String get panelBilled => '청구 사용량';
+
+  @override
+  String get panelBaseline => '전일 기준';
+
+  @override
+  String panelRange(int days) {
+    return '$days일';
+  }
+
+  @override
   String get panelLogin => '로그인';
 
   @override

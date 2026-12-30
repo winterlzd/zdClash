@@ -25,8 +25,6 @@ class _SectionState extends State<_Section> {
   bool _busy = false;
   Timer? _paymentCheck;
   String _filter = '';
-  int _days = 90;
-  void selectDays(int days) => setState(() => _days = days);
 
   @override
   void dispose() {
@@ -188,10 +186,12 @@ class _SectionState extends State<_Section> {
           gifts: gifts(data.last),
         );
       }
+      if (widget.page == _Page.traffic) {
+        return _TrafficView(records: panelRows(data.first));
+      }
       final items = switch (widget.page) {
         _Page.orders => orders(panelRows(data.first)),
         _Page.order => order(panelMap(data.first), panelRows(data.last)),
-        _Page.traffic => traffic(panelRows(data.first)),
         _Page.cards => cards(panelMap(data.first)),
         _Page.docs => docs(data.first),
         _Page.article => article(panelMap(data.first)),

@@ -33,6 +33,7 @@ class _ChatState extends State<_Chat> {
   void dispose() {
     if (_messages.lastOrNull?['text'] == '') _messages.removeLast();
     _input.dispose();
+    _focus.dispose();
     super.dispose();
   }
 
@@ -70,77 +71,189 @@ class _ChatState extends State<_Chat> {
     }
   }
 
-  @override
-  Widget build(BuildContext context) {
+  Widget _welcome(String name, bool enabled) {
     final l = context.appLocalizations;
-    final name = '${_config['assistant_name'] ?? l.panelAssistant}';
-    final enabled =
-        _config['enabled'] != false && _config['configured'] != false;
     final prompts = _config['quick_prompts'];
-    return Column(
-      children: [
-        Expanded(
-          child: _messages.isEmpty
-              ? Center(
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.all(16),
-                    child: _Box(
-                      name,
-                      detail: enabled
-                          ? _config['welcome_message']?.toString()
-                          : l.disabled,
-                      actions: [
-                        if (enabled && prompts is List)
-                          for (final text in prompts.whereType<String>())
-                            TextButton(
-                              onPressed: () => _input.text = text,
-                              child: Text(text),
-                            ),
-                      ],
-                    ),
+    final message = enabled
+        ? _config['welcome_message']?.toString()
+        : l.disabled;
+    final colors = context.colorScheme;
+    final content = Padding(
+      padding: const EdgeInsets.all(24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        spacing: 14,
+        children: [
+          GlyphIcon(
+            AppGlyphs.sparkle,
+            fill: 1,
+            size: 48,
+            color: colors.primary,
+          ),
+          Text(
+            name,
+            style: AppTextStyle.title2.of(context, emphasized: true),
+            textAlign: TextAlign.center,
+          ),
+          if (message != null && message.isNotEmpty)
+            Text(message, textAlign: TextAlign.center),
+          if (enabled && prompts is List && prompts.isNotEmpty)
+            Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final text in prompts.whereType<String>())
+                  TextButton(
+                    onPressed: () {
+                      _input.value = TextEditingValue(
+                        text: text,
+                        selection: TextSelection.collapsed(offset: text.length),
+                      );
+                      _focus.requestFocus();
+                    },
+                    child: Text(text),
                   ),
+              ],
+            ),
+        ],
+      ),
+    );
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 88),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 460),
+          child: LiquidGlassScope.of(context)
+              ? LiquidGlass(
+                  style: LiquidGlassStyle.regular(colors),
+                  borderRadius: AppRadius.xxl,
+                  child: content,
                 )
-              : PrismListView(
-                  reverse: true,
-                  padding: const EdgeInsets.all(16),
-                  gap: 10,
-                  itemCount: _messages.length,
-                  itemBuilder: (_, index) {
-                    final message = _messages[_messages.length - 1 - index];
-                    return _Box(
-                      message['role'] == 'model' ? name : l.account,
-                      content: SelectableText(message['text'] as String),
-                    );
-                  },
-                ),
+              : Card(inert: true, padding: EdgeInsets.zero, child: content),
         ),
-        if (_busy) const LinearProgressIndicator(),
-        Padding(
-          padding: const EdgeInsets.all(12),
-          child: Row(
-            children: [
-              IconButton(
-                tooltip: l.delete,
-                icon: const GlyphIcon(AppGlyphs.delete),
-                onPressed: _busy ? null : () => _send(clear: true),
-              ),
-              Expanded(
-                child: TextField(
-                  controller: _input,
-                  enabled: enabled && !_busy,
-                  decoration: InputDecoration(hintText: l.panelMessage),
-                  onSubmitted: (_) => _send(),
-                ),
-              ),
-              IconButton(
-                tooltip: l.send,
-                icon: const GlyphIcon(AppGlyphs.send),
-                onPressed: _busy || !enabled ? null : _send,
-              ),
-            ],
+      ),
+    );
+  }
+
+  final _focus = FocusNode();
+
+  Widget _bubble(BuildContext context, int index) {
+    final message = _messages[_messages.length - 1 - index];
+    final mine = message['role'] == 'user';
+    final text = message['text'] as String;
+    return Align(
+      alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
+      child: FractionallySizedBox(
+        widthFactor: mine ? .83 : .94,
+        child: Align(
+          alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
+          child: Card(
+            inert: true,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            fill: mine ? context.colorScheme.primary : null,
+            child: text.isEmpty
+                ? const LinearProgressIndicator()
+                : SelectableText(
+                    text,
+                    style: AppTextStyle.body
+                        .of(context)
+                        .copyWith(
+                          color: mine
+                              ? context.colorScheme.onPrimary
+                              : context.colorScheme.onSurface,
+                        ),
+                  ),
           ),
         ),
-      ],
+      ),
+    );
+  }
+
+  Widget _composer(bool enabled) {
+    final l = context.appLocalizations;
+    final colors = context.colorScheme;
+    final glass = LiquidGlassScope.of(context);
+    return LiquidGlassGroup(
+      child: TonalButtonTheme(
+        glass: glass,
+        child: Row(
+          spacing: 8,
+          children: [
+            IconButton(
+              tooltip: l.delete,
+              icon: const GlyphIcon(AppGlyphs.delete),
+              onPressed: _busy ? null : () => _send(clear: true),
+            ),
+            Expanded(
+              child: GooSurface(
+                glass: glass ? LiquidGlassStyle.pill(colors) : null,
+                color: SurfaceLevel.floatingOf(colors).colorOf(colors),
+                shadows: glass ? const [] : dockShadows(colors),
+                child: GooPane(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 18),
+                    child: SizedBox(
+                      height: 50,
+                      child: Center(
+                        child: TextField(
+                          controller: _input,
+                          focusNode: _focus,
+                          enabled: enabled && !_busy,
+                          decoration: InputDecoration.collapsed(
+                            hintText: l.panelMessage,
+                            filled: false,
+                          ),
+                          onSubmitted: (_) => _send(),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            IconButton.filled(
+              tooltip: l.send,
+              icon: const GlyphIcon(AppGlyphs.send, fill: 1),
+              onPressed: _busy || !enabled ? null : _send,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final name =
+        '${_config['assistant_name'] ?? context.appLocalizations.panelAssistant}';
+    final enabled =
+        _config['enabled'] != false && _config['configured'] != false;
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 800),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            if (_messages.isEmpty)
+              _welcome(name, enabled)
+            else
+              PrismListView(
+                reverse: true,
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 92),
+                gap: 12,
+                itemCount: _messages.length,
+                itemBuilder: _bubble,
+              ),
+            Positioned(
+              left: 14,
+              right: 14,
+              bottom: 12,
+              child: _composer(enabled),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

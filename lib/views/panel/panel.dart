@@ -2,11 +2,14 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/common/panel_traffic.dart';
 import 'package:fl_clash/common/xboard.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/features/form/form_page.dart';
 import 'package:fl_clash/features/form/form_row.dart';
 import 'package:fl_clash/l10n/l10n.dart';
+import 'package:fl_clash/models/custom_proxy_names.dart';
+import 'package:fl_clash/models/models.dart' show Group, Proxy;
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/ui/ui.dart';
@@ -25,6 +28,7 @@ part 'overview.dart';
 part 'servers.dart';
 part 'sections.dart';
 part 'billing.dart';
+part 'traffic.dart';
 part 'plans.dart';
 part 'profile.dart';
 part 'studio.dart';
@@ -451,7 +455,13 @@ class _PanelState extends ConsumerState<UserPanel> {
               : null,
           child: Column(
             children: [
-              if (!mobile || _page != _Page.proxies) _header(mobile),
+              if (_page == _Page.assistant)
+                TonalButtonTheme(
+                  glass: LiquidGlassScope.of(context),
+                  child: _header(mobile),
+                )
+              else if (!mobile || _page != _Page.proxies)
+                _header(mobile),
               if (widget.busy) const LinearProgressIndicator(),
               if (widget.error case final error?)
                 TextButton(

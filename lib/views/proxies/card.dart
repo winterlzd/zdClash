@@ -41,19 +41,91 @@ bool _isAddableToLocal(Proxy proxy, {required bool isCustomProfile}) {
       GroupTypeExtension.getGroupType(proxy.type) == null;
 }
 
-typedef ProxyStatus = ({bool? online, VoidCallback showHistory});
+typedef ProxyStatus = ({
+  String title,
+  bool? online,
+  VoidCallback showHistory,
+  String protocol,
+  List<String> options,
+  ValueChanged<String> select,
+});
 
 class ProxyStatusScope extends InheritedWidget {
   const ProxyStatusScope({
     super.key,
-    required this.lookup,
+    required this.groups,
+    required this.statuses,
     required super.child,
   });
-  final ProxyStatus? Function(String) lookup;
+  final List<Group> groups;
+  final Map<(String, String), ProxyStatus> statuses;
+
+  static ProxyStatusScope? of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<ProxyStatusScope>();
 
   @override
   bool updateShouldNotify(ProxyStatusScope oldWidget) =>
-      lookup != oldWidget.lookup;
+      groups != oldWidget.groups || statuses != oldWidget.statuses;
+}
+
+class ProtocolPicker extends StatelessWidget {
+  const ProtocolPicker({
+    super.key,
+    required this.protocol,
+    required this.options,
+    required this.select,
+    required this.style,
+  });
+  final String protocol;
+  final List<String> options;
+  final ValueChanged<String> select;
+  final TextStyle style;
+
+  @override
+  Widget build(BuildContext context) {
+    final title = Text(
+      protocol,
+      maxLines: 1,
+      style: style,
+      overflow: TextOverflow.ellipsis,
+    );
+    if (options.length < 2) return title;
+    return PopupAnchor(
+      bare: true,
+      targetBuilder: (open) => Semantics(
+        button: true,
+        label: context.appLocalizations.protocol,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: open,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: 3,
+            children: [
+              Flexible(child: title),
+              GlyphIcon(
+                AppGlyphs.chevronDown,
+                size: 13,
+                color: context.colorScheme.primary,
+              ),
+            ],
+          ),
+        ),
+      ),
+      popupBuilder: (_) => PopupMenu(
+        items: [
+          for (final option in options)
+            PopupMenuItem(
+              label: option,
+              checked: option == protocol,
+              onPressed: () {
+                if (context.mounted && option != protocol) select(option);
+              },
+            ),
+        ],
+      ),
+    );
+  }
 }
 
 class ProxyCard extends ConsumerWidget {
@@ -74,28 +146,17 @@ class ProxyCard extends ConsumerWidget {
 
   Measure get measure => globalState.measure;
 
-  Widget _buildProxyNameText(BuildContext context) {
-    if (type == ProxyCardType.compact) {
-      return SizedBox(
-        height: measure.textHeight(AppTextStyle.subheadline) * 1,
-        child: EmojiText(
-          proxy.name,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: AppTextStyle.subheadline.of(context),
-        ),
-      );
-    } else {
-      return SizedBox(
-        height: measure.textHeight(AppTextStyle.subheadline) * 2,
-        child: EmojiText(
-          proxy.name,
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          style: AppTextStyle.subheadline.of(context),
-        ),
-      );
-    }
+  Widget _buildProxyNameText(BuildContext context, String name) {
+    final lines = type == ProxyCardType.compact ? 1 : 2;
+    return SizedBox(
+      height: measure.textHeight(AppTextStyle.subheadline) * lines,
+      child: EmojiText(
+        name,
+        maxLines: lines,
+        overflow: TextOverflow.ellipsis,
+        style: AppTextStyle.subheadline.of(context),
+      ),
+    );
   }
 
   void _handleSelect(WidgetRef ref) {
@@ -166,29 +227,34 @@ class ProxyCard extends ConsumerWidget {
     ),
   );
 
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final measure = globalState.measure;
+  Widget _details(BuildContext context, ProxyStatus? status) {
     final isLoose = type == ProxyCardType.loose;
     final delayText = _DelayText(
       proxy: proxy,
       testUrl: testUrl,
       alignment: isLoose ? Alignment.centerLeft : Alignment.centerRight,
     );
-    final proxyNameText = _buildProxyNameText(context);
     final typeStyle = AppTextStyle.footnote
         .of(context)
         .copyWith(
           overflow: TextOverflow.ellipsis,
           color: context.colorScheme.onSurface.opacity80,
         );
-    final details = isLoose
+    final picker = status == null
+        ? null
+        : ProtocolPicker(
+            protocol: status.protocol,
+            options: status.options,
+            select: status.select,
+            style: typeStyle,
+          );
+    return isLoose
         ? Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               SizedBox(
                 height: measure.textHeight(AppTextStyle.footnote),
-                child: _ProxyDesc(proxy: proxy, style: typeStyle),
+                child: picker ?? _ProxyDesc(proxy: proxy, style: typeStyle),
               ),
               const SizedBox(height: 6),
               delayText,
@@ -202,14 +268,27 @@ class ProxyCard extends ConsumerWidget {
               children: [
                 Flexible(
                   flex: 1,
-                  child: TooltipText(
-                    text: Text(proxy.type, maxLines: 1, style: typeStyle),
-                  ),
+                  child:
+                      picker ??
+                      TooltipText(
+                        text: Text(proxy.type, maxLines: 1, style: typeStyle),
+                      ),
                 ),
                 delayText,
               ],
             ),
           );
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scope = ProxyStatusScope.of(context);
+    final status = scope?.statuses[(groupName, proxy.name)];
+    final proxyNameText = _buildProxyNameText(
+      context,
+      status?.title ?? proxy.name,
+    );
+    final details = _details(context, status);
     return Consumer(
       builder: (context, ref, _) {
         final inUse = ref.watch(
@@ -227,13 +306,6 @@ class ProxyCard extends ConsumerWidget {
             (profile) => profile?.type == ProfileType.custom,
           ),
         );
-        final scope = context
-            .dependOnInheritedWidgetOfExactType<ProxyStatusScope>();
-        final status =
-            GroupTypeExtension.getGroupType(proxy.type) == null &&
-                !reservedCustomProxyNames.contains(proxy.name)
-            ? scope?.lookup(proxy.name)
-            : null;
         final card = Card(
           radius: AppCorner.lg,
           enterActionsOnRight: true,

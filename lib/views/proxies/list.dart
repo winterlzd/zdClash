@@ -24,9 +24,11 @@ class ProxiesListView extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final appLocalizations = context.appLocalizations;
-    final groups = ref.watch(
-      proxiesListStateProvider.select((state) => state.groups),
-    );
+    final groups =
+        ProxyStatusScope.of(context)?.groups ??
+        ref.watch<List<Group>>(
+          proxiesListStateProvider.select((state) => state.groups),
+        );
     final isSearching = ref.watch(
       queryProvider(
         QueryTag.proxies,
@@ -718,14 +720,11 @@ class _SelectedProxyName extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final proxyName = ref
-        .watch(selectedProxyNameProvider(groupName))
-        .takeFirstValid([]);
-    if (proxyName.isEmpty) {
-      return const SizedBox.shrink();
-    }
+    final name = ref.watch(selectedProxyNameProvider(groupName))?.trim();
+    if (name == null || name.isEmpty) return const SizedBox.shrink();
+    final status = ProxyStatusScope.of(context)?.statuses[(groupName, name)];
     return EmojiText(
-      proxyName,
+      status?.title ?? name,
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
       style: AppTextStyle.caption1.of(context, emphasized: true).toLight,

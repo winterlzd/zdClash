@@ -12,6 +12,26 @@ class AppLocalizationsJa extends AppLocalizations {
   String get panelBrand => 'zdClash';
 
   @override
+  String get panelDashboardName => 'Zhendong プロキシ';
+
+  @override
+  String get panelAverage => '1 日の平均';
+
+  @override
+  String get panelPeak => '1 日の最大';
+
+  @override
+  String get panelBilled => '課金対象の通信量';
+
+  @override
+  String get panelBaseline => '前日の基準値';
+
+  @override
+  String panelRange(int days) {
+    return '$days 日';
+  }
+
+  @override
   String get panelLogin => 'ログイン';
 
   @override

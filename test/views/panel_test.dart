@@ -503,7 +503,7 @@ void main() {
       await pump(tester, panel(), const Size(1280, 940));
       expect(find.text('Example'), findsOneWidget);
       expect(find.textContaining('¥12.00'), findsOneWidget);
-      for (final item in ['概览与连接', '订阅与账单', '支持与账户', '切换节点', '我的订单']) {
+      for (final item in ['概览与连接', '订阅与账单', '支持与账户', '代理', '我的订单']) {
         expect(find.text(item), findsWidgets);
       }
       for (final item in ['网络', 'DNS', 'MITM', '添加配置', '配置文件']) {
@@ -542,7 +542,10 @@ void main() {
           tester.widget<MemoryInfo>(find.byType(MemoryInfo)).summaryOnly,
           isTrue,
         );
-        final nodes = find.text('切换节点').last;
+        expect(find.text('Zhendong 代理'), findsOneWidget);
+        expect(find.text('本机'), findsNothing);
+        expect(find.text('切换节点'), findsNothing);
+        final nodes = find.text('代理').last;
         await tester.ensureVisible(nodes);
         await tester.tap(nodes);
         await tester.pumpAndSettle();

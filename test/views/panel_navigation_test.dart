@@ -16,6 +16,18 @@ import '../helpers/test_app.dart';
 import '../helpers/test_profiles.dart';
 
 class _Api extends Xboard {
+  List<PanelData> nodes = [
+    {'name': 'Tokyo', 'id': 1, 'is_online': true},
+    {'name': 'JP link', 'id': 2, 'is_online': false},
+  ];
+  bool bound = true;
+  List<PanelData> records = [];
+  @override
+  Stream<String> chat(List<PanelData> messages) async* {
+    yield 'Quick ';
+    yield 'reply';
+  }
+
   @override
   Future<PanelData> request(
     String endpoint, {
@@ -24,6 +36,9 @@ class _Api extends Xboard {
     Map<String, String>? query,
   }) async {
     final value = switch (endpoint) {
+      'ai/config' => {
+        'quick_prompts': ['Check connection'],
+      },
       'plan/fetch' => [
         {
           'name': 'Standard',
@@ -39,14 +54,20 @@ class _Api extends Xboard {
           'transfer_enable': 150,
         },
       ],
-      'server/fetch' => [
-        {'name': 'Tokyo', 'id': 1, 'is_online': true},
-      ],
+      'stat/traffic-history' => records,
+      'server/fetch' => nodes,
       'server/telemetry' => {
         '1': {
+          if (bound) ...{'machine_id': 4, 'machine_name': 'Tokyo edge'},
           'history': [
             {'t': 1700000000, 'cpu': 13},
             {'t': 1700001000, 'cpu': 25},
+          ],
+        },
+        '2': {
+          if (bound) ...{'machine_id': '4', 'machine_name': 'Tokyo edge'},
+          'history': [
+            {'t': 1700001000, 'cpu': 71},
           ],
         },
       },
@@ -58,6 +79,17 @@ class _Api extends Xboard {
   }
 }
 
+class _Switch extends ProxiesAction {
+  final calls = <(String, String)>[];
+  @override
+  void changeProxyDebounce(String groupName, String proxyName) {
+    calls.add((groupName, proxyName));
+    ref
+        .read(profilesActionProvider.notifier)
+        .updateCurrentSelectedMap(groupName, proxyName);
+  }
+}
+
 class _Setup extends SetupAction {
   @override
   Future<bool> setRunning(bool running, {bool initialize = false}) async =>
@@ -66,13 +98,16 @@ class _Setup extends SetupAction {
 
 void main() {
   late _Api api;
+  late _Switch action;
 
   Future<void> pump(
     WidgetTester tester, {
     bool proxies = false,
     bool gate = false,
+    List<Proxy>? choices,
   }) async {
     api = _Api();
+    action = _Switch();
     addTearDown(api.close);
     const size = Size(360, 760);
     tester.view.physicalSize = size;
@@ -80,13 +115,18 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     final profile = Profile.normal().copyWith(currentGroupName: 'Main');
-    const groups = [
+    final groups = [
       Group(
         name: 'Main',
         type: GroupType.Selector,
         hidden: false,
         now: 'Tokyo',
-        all: [Proxy(name: 'Tokyo', type: 'Vless')],
+        all:
+            choices ??
+            const [
+              Proxy(name: 'Tokyo', type: 'Vless'),
+              Proxy(name: 'JP link', type: 'Hysteria2'),
+            ],
       ),
     ];
     final container = ProviderContainer(
@@ -97,12 +137,13 @@ void main() {
         initProvider.overrideWithBuild((_, _) => true),
         setupActionProvider.overrideWith(_Setup.new),
         if (proxies) ...[
+          proxiesActionProvider.overrideWith(() => action),
           proxiesStyleSettingProvider.overrideWithBuild(
             (_, _) => Config.realFromJson(null).proxiesStyleProps,
           ),
           currentProfileIdProvider.overrideWithBuild((_, _) => profile.id),
           currentGroupsStateProvider.overrideWithValue(
-            const GroupsState(value: groups),
+            GroupsState(value: groups),
           ),
           groupsProvider.overrideWithValue(groups),
         ],
@@ -152,6 +193,8 @@ void main() {
       await press(tester, '设置');
       await tester.tap(find.byTooltip('AI 助手'));
       await tester.pumpAndSettle();
+      expect(find.byType(LiquidGlass), findsWidgets);
+      expect(find.byType(GooPane), findsWidgets);
       final input = find.byType(EditableText);
       await tester.showKeyboard(input);
       tester.view.viewInsets = const FakeViewPadding(bottom: 318);
@@ -164,6 +207,27 @@ void main() {
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       expect(find.text('分流自定'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'assistant prompts fill the composer and the reply streams into one bubble',
+    (tester) async {
+      await pump(tester);
+      await tester.tap(find.byTooltip('AI 助手'));
+      await tester.pumpAndSettle();
+      await press(tester, 'Check connection');
+      expect(
+        tester.widget<EditableText>(find.byType(EditableText)).controller.text,
+        'Check connection',
+      );
+      await tester.tap(find.byTooltip('发送'));
+      await tester.pumpAndSettle();
+      expect(find.text('Quick reply'), findsOneWidget);
+      expect(find.text('Check connection'), findsOneWidget);
+      await tester.tap(find.byTooltip('删除'));
+      await tester.pumpAndSettle();
+      expect(find.text('Quick reply'), findsNothing);
     },
   );
 
@@ -189,11 +253,137 @@ void main() {
     await press(tester, '代理');
     final card = find.byType(ProxyCard).first;
     expect(find.byType(ProxyCard), findsOneWidget);
+    expect(find.text('Tokyo edge'), findsOneWidget);
+    expect(find.text('JP link'), findsNothing);
     expect(find.bySemanticsLabel(RegExp('可用')), findsWidgets);
     await tester.longPress(card);
     await tester.pumpAndSettle();
     expect(find.textContaining('13.0–25.0 %'), findsOneWidget);
     expect(find.text('添加到本地代理'), findsNothing);
+    await press(tester, 'VLESS');
+    await press(tester, 'Hysteria2');
+    expect(action.calls, [('Main', 'JP link')]);
+    expect(find.textContaining('71.0–71.0 %'), findsOneWidget);
+    expect(find.textContaining('13.0–25.0 %'), findsNothing);
+  });
+
+  testWidgets(
+    'card selects the underlying protocol and keeps one machine per group',
+    (tester) async {
+      await pump(tester, proxies: true);
+      await press(tester, '代理');
+      await press(tester, 'VLESS');
+      expect(find.text('JP link'), findsNothing);
+      await press(tester, 'Hysteria2');
+      expect(action.calls, [('Main', 'JP link')]);
+      expect(find.byType(ProxyCard), findsOneWidget);
+      expect(
+        tester.widget<ProxyCard>(find.byType(ProxyCard)).proxy.name,
+        'JP link',
+      );
+      expect(find.text('Hysteria2'), findsOneWidget);
+      await tester.tap(find.text('Tokyo edge'));
+      await tester.pumpAndSettle();
+      expect(action.calls.last, ('Main', 'JP link'));
+      globalState.container
+              .read(queryProvider(QueryTag.proxies).notifier)
+              .value =
+          'edge';
+      await tester.pumpAndSettle();
+      expect(find.byType(ProxyCard), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'legacy protocol suffixes only combine when no binding is supplied',
+    (tester) async {
+      await pump(
+        tester,
+        proxies: true,
+        choices: const [
+          Proxy(name: 'West vless', type: 'Vless'),
+          Proxy(name: 'West hy2', type: 'Hysteria2'),
+          Proxy(name: 'East vless', type: 'Vless'),
+          Proxy(name: 'East hy2', type: 'Hysteria2'),
+          Proxy(name: 'DIRECT', type: 'Direct'),
+        ],
+      );
+      api.bound = false;
+      api.nodes = [
+        {'id': 1, 'name': 'West vless'},
+        {'id': 2, 'name': 'West hy2'},
+        {
+          'id': 3,
+          'name': 'East vless',
+          'machine_id': 9,
+          'machine_name': 'North',
+        },
+        {'id': 4, 'name': 'East hy2', 'machine_id': null},
+      ];
+      await press(tester, '代理');
+      expect(find.byType(ProxyCard), findsNWidgets(4));
+      for (final name in ['West', 'North', 'East hy2', 'DIRECT']) {
+        expect(find.text(name), findsOneWidget);
+      }
+    },
+  );
+
+  testWidgets('distinct machine IDs keep identical server titles separate', (
+    tester,
+  ) async {
+    await pump(tester, proxies: true);
+    api.bound = false;
+    api.nodes = [
+      {'id': 1, 'name': 'Tokyo', 'machine_id': 1, 'machine_name': 'Edge'},
+      {'id': 2, 'name': 'JP link', 'machine_id': 2, 'machine_name': 'Edge'},
+    ];
+    await press(tester, '代理');
+    expect(find.text('Edge'), findsNWidgets(2));
+    expect(find.byType(ProxyCard), findsNWidgets(2));
+  });
+
+  testWidgets('traffic candles respond to scrubbing and changing range', (
+    tester,
+  ) async {
+    await pump(tester);
+    final now = DateTime.now();
+    api.records = [
+      for (final days in [19, 2, 1])
+        {
+          'record_at':
+              DateTime(
+                now.year,
+                now.month,
+                now.day - days,
+              ).millisecondsSinceEpoch ~/
+              1000,
+          'u': days * 1048576,
+          'd': 1048576,
+          'server_rate': 2,
+        },
+    ];
+    await press(tester, '流量明细');
+    expect(find.text('25 MB'), findsOneWidget);
+    expect(find.text('50 MB'), findsOneWidget);
+    expect(find.text('MA5 8.3 MB'), findsOneWidget);
+    final plot = find.byWidgetPredicate(
+      (w) => w is CustomPaint && w.size.height == 190,
+    );
+    await tester.dragFrom(tester.getCenter(plot), const Offset(-130, 0));
+    await tester.pumpAndSettle();
+    expect(find.text('MA5 20 MB'), findsOneWidget);
+    await press(tester, '14 天');
+    expect(find.text('5 MB'), findsOneWidget);
+    expect(find.text('10 MB'), findsOneWidget);
+    expect(find.text('MA5 8.3 MB'), findsOneWidget);
+  });
+
+  testWidgets('empty traffic history keeps the range selector', (tester) async {
+    await pump(tester);
+    await press(tester, '流量明细');
+    await press(tester, '30 天');
+    expect(find.textContaining('MA5'), findsNothing);
+    expect(find.text('0 B'), findsWidgets);
   });
 
   testWidgets('the chosen login domain survives rebuilding the gate', (

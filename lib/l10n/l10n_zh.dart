@@ -12,6 +12,26 @@ class AppLocalizationsZh extends AppLocalizations {
   String get panelBrand => 'zdClash';
 
   @override
+  String get panelDashboardName => 'Zhendong 代理';
+
+  @override
+  String get panelAverage => '日均消耗';
+
+  @override
+  String get panelPeak => '单日峰值';
+
+  @override
+  String get panelBilled => '计费流量';
+
+  @override
+  String get panelBaseline => '前日基准';
+
+  @override
+  String panelRange(int days) {
+    return '$days 天';
+  }
+
+  @override
   String get panelLogin => '登录';
 
   @override

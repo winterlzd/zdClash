@@ -1,0 +1,17 @@
+diff --git a/plugins/NodeTelemetry/routes/api.php b/plugins/NodeTelemetry/routes/api.php
+--- a/plugins/NodeTelemetry/routes/api.php
++++ b/plugins/NodeTelemetry/routes/api.php
+@@ -138,2 +138,5 @@
+-    $models = Server::whereIn('id', $ids)->get()->keyBy('id');
++    $models = Server::whereIn('id', $ids)
++        ->with('machine:id,name')
++        ->get()
++        ->keyBy('id');
+     $healthWall = TelemetryPlugin::getHealthWallForServers($ids);
+@@ -176,4 +179,6 @@
+         $result[$id] = [
+             'id' => $id,
++            'machine_id' => $model->machine?->id,
++            'machine_name' => $model->machine?->name,
+             'online' => (int) ($model->online ?? 0),
+             'is_online' => (bool) ($row['is_online'] ?? false),

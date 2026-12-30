@@ -30,20 +30,23 @@ class ProxiesTabViewState extends ConsumerState<ProxiesTabView>
   final Map<String, ScrollController> _scrollControllers = {};
   int _columns = 1;
 
-  @override
-  void initState() {
-    super.initState();
-    ref.listenManual(proxiesTabControllerStateProvider, (prev, next) {
-      if (prev == next) {
-        return;
-      }
-      if (!stringListEquality.equals(prev?.groupNames, next.groupNames)) {
-        final groupNames = next.groupNames;
-        final currentGroupName = next.currentGroupName;
-        final index = groupNames.indexWhere((item) => item == currentGroupName);
-        _updateTabController(groupNames.length, index);
-      }
-    }, fireImmediately: true);
+  List<Group> _groups = const [];
+
+  void _setGroups(List<Group> groups) {
+    if (identical(groups, _groups)) return;
+    final previous = _groups;
+    _groups = groups;
+    if (groups.length == previous.length &&
+        groups.indexed.every(
+          (item) => item.$2.name == previous[item.$1].name,
+        )) {
+      return;
+    }
+    final active = ref.read(proxiesTabStateProvider).currentGroupName;
+    _updateTabController(
+      groups.length,
+      groups.indexWhere((g) => g.name == active),
+    );
   }
 
   @override
@@ -112,7 +115,7 @@ class ProxiesTabViewState extends ConsumerState<ProxiesTabView>
   }
 
   Group? _getGroup(int? index) {
-    final groups = ref.read(proxiesTabStateProvider).groups;
+    final groups = _groups;
     if (index == null || index < 0 || index >= groups.length) {
       return null;
     }
@@ -162,9 +165,12 @@ class ProxiesTabViewState extends ConsumerState<ProxiesTabView>
   Widget build(BuildContext context) {
     final appLocalizations = context.appLocalizations;
     ref.watch(themeSettingProvider.select((state) => state.textScale));
-    final groups = ref.watch(
-      proxiesTabStateProvider.select((state) => state.groups),
-    );
+    final groups =
+        ProxyStatusScope.of(context)?.groups ??
+        ref.watch<List<Group>>(
+          proxiesTabStateProvider.select((state) => state.groups),
+        );
+    _setGroups(groups);
     final cardType = ref.watch(
       proxiesTabStateProvider.select((state) => state.proxyCardType),
     );

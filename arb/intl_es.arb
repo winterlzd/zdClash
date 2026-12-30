@@ -1,5 +1,11 @@
 {
   "panelBrand": "zdClash",
+  "panelDashboardName": "Proxy Zhendong",
+  "panelAverage": "Media diaria",
+  "panelPeak": "Máximo diario",
+  "panelBilled": "Uso facturado",
+  "panelBaseline": "Referencia anterior",
+  "panelRange": "{days} días",
   "panelLogin": "Iniciar sesión",
   "panelSecure": "Acceso seguro",
   "panelWelcome": "Te damos la bienvenida",

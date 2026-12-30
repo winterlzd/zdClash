@@ -1,5 +1,11 @@
 {
   "panelBrand": "zdClash",
+  "panelDashboardName": "Zhendong 代理",
+  "panelAverage": "日均消耗",
+  "panelPeak": "单日峰值",
+  "panelBilled": "计费流量",
+  "panelBaseline": "前日基准",
+  "panelRange": "{days} 天",
   "panelLogin": "登录",
   "panelSecure": "安全登录",
   "panelWelcome": "欢迎回来",

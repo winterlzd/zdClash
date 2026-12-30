@@ -111,6 +111,42 @@ abstract class AppLocalizations {
   /// **'zdClash'**
   String get panelBrand;
 
+  /// No description provided for @panelDashboardName.
+  ///
+  /// In en, this message translates to:
+  /// **'Zhendong Proxy'**
+  String get panelDashboardName;
+
+  /// No description provided for @panelAverage.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily average'**
+  String get panelAverage;
+
+  /// No description provided for @panelPeak.
+  ///
+  /// In en, this message translates to:
+  /// **'Peak day'**
+  String get panelPeak;
+
+  /// No description provided for @panelBilled.
+  ///
+  /// In en, this message translates to:
+  /// **'Billed usage'**
+  String get panelBilled;
+
+  /// No description provided for @panelBaseline.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous baseline'**
+  String get panelBaseline;
+
+  /// No description provided for @panelRange.
+  ///
+  /// In en, this message translates to:
+  /// **'{days} days'**
+  String panelRange(int days);
+
   /// No description provided for @panelLogin.
   ///
   /// In en, this message translates to:

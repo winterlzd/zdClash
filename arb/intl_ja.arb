@@ -1,5 +1,11 @@
 {
   "panelBrand": "zdClash",
+  "panelDashboardName": "Zhendong プロキシ",
+  "panelAverage": "1 日の平均",
+  "panelPeak": "1 日の最大",
+  "panelBilled": "課金対象の通信量",
+  "panelBaseline": "前日の基準値",
+  "panelRange": "{days} 日",
   "panelLogin": "ログイン",
   "panelSecure": "安全なログイン",
   "panelWelcome": "おかえりなさい",

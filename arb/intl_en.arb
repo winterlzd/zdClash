@@ -1,5 +1,12 @@
 {
   "panelBrand": "zdClash",
+  "panelDashboardName": "Zhendong Proxy",
+  "panelAverage": "Daily average",
+  "panelPeak": "Peak day",
+  "panelBilled": "Billed usage",
+  "panelBaseline": "Previous baseline",
+  "panelRange": "{days} days",
+  "@panelRange": {"placeholders": {"days": {"type": "int"}}},
   "panelLogin": "Sign in",
   "panelSecure": "Secure sign-in",
   "panelWelcome": "Welcome back",

@@ -1,5 +1,11 @@
 {
   "panelBrand": "zdClash",
+  "panelDashboardName": "Zhendong 프록시",
+  "panelAverage": "일평균 사용량",
+  "panelPeak": "일일 최대 사용량",
+  "panelBilled": "청구 사용량",
+  "panelBaseline": "전일 기준",
+  "panelRange": "{days}일",
   "panelLogin": "로그인",
   "panelSecure": "보안 로그인",
   "panelWelcome": "다시 오신 것을 환영합니다",

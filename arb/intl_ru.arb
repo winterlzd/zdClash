@@ -1,5 +1,11 @@
 {
   "panelBrand": "zdClash",
+  "panelDashboardName": "Прокси Zhendong",
+  "panelAverage": "В среднем за день",
+  "panelPeak": "Пик за день",
+  "panelBilled": "Учтённый трафик",
+  "panelBaseline": "За прошлый день",
+  "panelRange": "{days} дней",
   "panelLogin": "Войти",
   "panelSecure": "Безопасный вход",
   "panelWelcome": "С возвращением",

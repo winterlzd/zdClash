@@ -244,46 +244,4 @@ extension _Billing on _SectionState {
         detail: _date(card['used_at']),
       ),
   ];
-
-  List<Widget> traffic(List<PanelData> data) {
-    final map = <String, (num, num, num)>{};
-    final cutoff =
-        DateTime.now().subtract(Duration(days: _days)).millisecondsSinceEpoch ~/
-        1000;
-    for (final item in data) {
-      if (panelNumber(item['record_at']) < cutoff) continue;
-      final day = _date(item['record_at']);
-      final (up, down, bill) = map[day] ?? (0, 0, 0);
-      final u = panelNumber(item['u']);
-      final d = panelNumber(item['d']);
-      map[day] = (
-        up + u,
-        down + d,
-        bill + (u + d) * panelNumber(item['server_rate'] ?? 1),
-      );
-    }
-    final days = map.keys.toList()..sort((a, b) => b.compareTo(a));
-    final max = map.values.fold<num>(1, (v, row) => math.max(v, row.$3));
-    final total = map.values.fold<num>(0, (v, row) => v + row.$3);
-    return [
-      _Box(
-        '${l.panelTraffic}   ${_bytes(total)}',
-        detail: days.isEmpty ? l.noData : null,
-        actions: [
-          for (final days in [7, 30, 90])
-            button(
-              '${l.usageDay} × $days',
-              () async => selectDays(days),
-              primary: _days == days,
-            ),
-        ],
-      ),
-      for (final day in days)
-        _Box(
-          '$day    ${_bytes(map[day]!.$3)}',
-          detail: '↑ ${_bytes(map[day]!.$1)}     ↓ ${_bytes(map[day]!.$2)}',
-          content: LinearProgressIndicator(value: map[day]!.$3 / max),
-        ),
-    ];
-  }
 }
