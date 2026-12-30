@@ -454,6 +454,16 @@ jobs:
             flutter-channel: master
 
     steps: &package-steps
+      - name: Free space for the three Android ABIs
+        if: matrix.platform == 'android' && runner.environment == 'github-hosted'
+        run: |
+          df -h "$GITHUB_WORKSPACE"
+          # Setup NDK installs the pinned version and links it into the SDK below.
+          sudo rm -rf -- /usr/local/lib/android/sdk/ndk/* \
+            /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /opt/ghc \
+            /opt/hostedtoolcache/CodeQL
+          df -h "$GITHUB_WORKSPACE"
+
       - name: Setup rust
         if: startsWith(matrix.os, 'windows-11-arm')
         shell: pwsh
