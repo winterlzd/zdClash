@@ -61,6 +61,8 @@
   "panelWallpaper": "壁纸",
   "panelInvite": "我的邀请",
   "panelTransfer": "转入余额",
+  "panelInvalidResponse": "服务器返回的数据格式异常，请稍后重试。",
+  "panelMissingSession": "服务器未返回有效的登录会话，请重新登录。",
   "rule": "规则",
   "rules": "规则",
   "global": "全局",

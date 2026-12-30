@@ -195,6 +195,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get panelTransfer => '转入余额';
 
   @override
+  String get panelInvalidResponse => '服务器返回的数据格式异常，请稍后重试。';
+
+  @override
+  String get panelMissingSession => '服务器未返回有效的登录会话，请重新登录。';
+
+  @override
   String get rule => '规则';
 
   @override

@@ -29,6 +29,33 @@ class PanelExpired extends PanelFailure {
   const PanelExpired();
 }
 
+enum PanelIssue { timeout, lookup, tls, connection, http, response, session }
+
+class PanelRequestFailure extends PanelFailure {
+  const PanelRequestFailure(this.host, this.issue, {this.status});
+  final String host;
+  final PanelIssue issue;
+  final int? status;
+
+  factory PanelRequestFailure.transport(String host, DioException error) {
+    final issue = switch (error.type) {
+      DioExceptionType.connectionTimeout ||
+      DioExceptionType.sendTimeout ||
+      DioExceptionType.receiveTimeout ||
+      DioExceptionType.transformTimeout => PanelIssue.timeout,
+      DioExceptionType.badCertificate => PanelIssue.tls,
+      _ => switch (error.error) {
+        TlsException() => PanelIssue.tls,
+        SocketException(:final message)
+            when message.startsWith('Failed host lookup') =>
+          PanelIssue.lookup,
+        _ => PanelIssue.connection,
+      },
+    };
+    return PanelRequestFailure(host, issue);
+  }
+}
+
 const panelHosts = ['net.zhendong.gay', 'net.math-academy.top', 'net.zdk.cool'];
 
 Uri panelSubscription(String value) {
@@ -168,7 +195,7 @@ class Xboard {
         );
       }
     }
-    throw const PanelFailure();
+    throw PanelRequestFailure(host, PanelIssue.session);
   }
 
   Future<Response<Object?>> _request(
@@ -191,12 +218,14 @@ class Xboard {
             (subscription != null || current?.marker == null) &&
             !path.endsWith('/resetSecurity') &&
             !path.endsWith('/invite/save'));
+    PanelRequestFailure? lastFailure;
     for (final server in {preferred, if (retry) ...panelHosts}) {
       if (current != session) throw const PanelExpired();
       final uri =
           subscription?.replace(host: server) ?? Uri.https(server, path, query);
       try {
-        final response = await _http.requestUri<Object?>(
+        // Dio overrides ResponseType.plain with JSON for a non-dynamic Object? result.
+        final response = await _http.requestUri<dynamic>(
           uri,
           data: body,
           options: Options(
@@ -221,7 +250,14 @@ class Xboard {
         );
         if (current != session) throw const PanelExpired();
         final code = response.statusCode!;
-        if (code >= 500 || (code >= 300 && code < 400)) continue;
+        if (code >= 500 || (code >= 300 && code < 400)) {
+          lastFailure = PanelRequestFailure(
+            server,
+            PanelIssue.http,
+            status: code,
+          );
+          continue;
+        }
         if (!login &&
             subscription == null &&
             (code == 401 || (code == 403 && path == '/api/v1/user/info'))) {
@@ -231,36 +267,48 @@ class Xboard {
         }
         if (code >= 400) {
           if (subscription == null && !stream) _decode(response);
-          throw const PanelFailure();
+          throw PanelRequestFailure(server, PanelIssue.http, status: code);
         }
         if (!stream &&
             subscription == null &&
             !response.data.toString().trimLeft().startsWith('{')) {
+          lastFailure = PanelRequestFailure(server, PanelIssue.response);
           continue;
         }
         return response;
-      } on DioException {
-        if (!retry) throw const PanelFailure();
+      } on DioException catch (error) {
+        lastFailure = PanelRequestFailure.transport(server, error);
+        if (!retry || error.type == DioExceptionType.cancel) throw lastFailure;
       }
     }
-    throw const PanelFailure();
+    throw lastFailure ?? const PanelFailure();
   }
 
   PanelData _decode(Response<Object?> response) {
+    final host = response.requestOptions.uri.host;
+    final status = response.statusCode!;
+    final failure = status >= 400
+        ? PanelRequestFailure(host, PanelIssue.http, status: status)
+        : PanelRequestFailure(host, PanelIssue.response);
     try {
-      final result = panelMap(jsonDecode(response.data! as String));
+      final raw = response.data;
+      final result = raw is String ? jsonDecode(raw) : raw;
+      if (result is! PanelData) throw failure;
       if (result['status'] == 'fail' ||
-          response.statusCode! >= 400 ||
+          status >= 400 ||
           (!result.containsKey('data') &&
               result['status'] != 'success' &&
               result['type'] != -1)) {
         final errors = panelMap(result['errors']).values.firstOrNull;
         final message = errors is List ? errors.firstOrNull : result['message'];
-        throw PanelFailure(message is String ? message : null);
+        if (message is String && message.trim().isNotEmpty) {
+          throw PanelFailure(message);
+        }
+        throw failure;
       }
       return result;
     } on FormatException {
-      throw const PanelFailure();
+      throw failure;
     }
   }
 

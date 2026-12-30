@@ -61,6 +61,8 @@
   "panelWallpaper": "Wallpaper",
   "panelInvite": "Invitations",
   "panelTransfer": "Transfer to balance",
+  "panelInvalidResponse": "The server returned an unexpected response. Try again later.",
+  "panelMissingSession": "The server did not return a valid session. Sign in again.",
   "rule": "Rule",
   "rules": "Rules",
   "global": "Global",

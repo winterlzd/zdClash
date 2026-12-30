@@ -198,6 +198,14 @@ class AppLocalizationsEs extends AppLocalizations {
   String get panelTransfer => 'Transferir al saldo';
 
   @override
+  String get panelInvalidResponse =>
+      'El servidor devolvió una respuesta inesperada. Inténtalo más tarde.';
+
+  @override
+  String get panelMissingSession =>
+      'El servidor no devolvió una sesión válida. Vuelve a iniciar sesión.';
+
+  @override
   String get rule => 'Regla';
 
   @override

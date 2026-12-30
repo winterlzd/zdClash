@@ -477,6 +477,18 @@ abstract class AppLocalizations {
   /// **'Transfer to balance'**
   String get panelTransfer;
 
+  /// No description provided for @panelInvalidResponse.
+  ///
+  /// In en, this message translates to:
+  /// **'The server returned an unexpected response. Try again later.'**
+  String get panelInvalidResponse;
+
+  /// No description provided for @panelMissingSession.
+  ///
+  /// In en, this message translates to:
+  /// **'The server did not return a valid session. Sign in again.'**
+  String get panelMissingSession;
+
   /// No description provided for @rule.
   ///
   /// In en, this message translates to:

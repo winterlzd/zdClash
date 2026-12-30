@@ -199,6 +199,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get panelTransfer => 'Transfer to balance';
 
   @override
+  String get panelInvalidResponse =>
+      'The server returned an unexpected response. Try again later.';
+
+  @override
+  String get panelMissingSession =>
+      'The server did not return a valid session. Sign in again.';
+
+  @override
   String get rule => 'Rule';
 
   @override

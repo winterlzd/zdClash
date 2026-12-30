@@ -61,6 +61,8 @@
   "panelWallpaper": "Fond d’écran",
   "panelInvite": "Invitations",
   "panelTransfer": "Virer au solde",
+  "panelInvalidResponse": "Réponse inattendue du serveur. Réessayez plus tard.",
+  "panelMissingSession": "Le serveur n’a pas renvoyé de session valide. Reconnectez-vous.",
   "rule": "Règle",
   "rules": "Règles",
   "global": "Global",

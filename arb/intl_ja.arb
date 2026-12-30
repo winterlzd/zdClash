@@ -61,6 +61,8 @@
   "panelWallpaper": "壁紙",
   "panelInvite": "招待",
   "panelTransfer": "残高に移す",
+  "panelInvalidResponse": "サーバーから予期しない応答がありました。しばらくしてからもう一度お試しください。",
+  "panelMissingSession": "サーバーから有効なセッションを取得できませんでした。再度ログインしてください。",
   "rule": "ルール",
   "rules": "ルール",
   "global": "グローバル",

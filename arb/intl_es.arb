@@ -61,6 +61,8 @@
   "panelWallpaper": "Fondo",
   "panelInvite": "Invitaciones",
   "panelTransfer": "Transferir al saldo",
+  "panelInvalidResponse": "El servidor devolvió una respuesta inesperada. Inténtalo más tarde.",
+  "panelMissingSession": "El servidor no devolvió una sesión válida. Vuelve a iniciar sesión.",
   "rule": "Regla",
   "rules": "Reglas",
   "global": "Global",

@@ -198,6 +198,14 @@ class AppLocalizationsRu extends AppLocalizations {
   String get panelTransfer => 'Перевести на баланс';
 
   @override
+  String get panelInvalidResponse =>
+      'Сервер вернул неожиданный ответ. Повторите попытку позже.';
+
+  @override
+  String get panelMissingSession =>
+      'Сервер не вернул действительный сеанс. Войдите ещё раз.';
+
+  @override
   String get rule => 'Правило';
 
   @override

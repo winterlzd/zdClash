@@ -195,6 +195,12 @@ class AppLocalizationsJa extends AppLocalizations {
   String get panelTransfer => '残高に移す';
 
   @override
+  String get panelInvalidResponse => 'サーバーから予期しない応答がありました。しばらくしてからもう一度お試しください。';
+
+  @override
+  String get panelMissingSession => 'サーバーから有効なセッションを取得できませんでした。再度ログインしてください。';
+
+  @override
   String get rule => 'ルール';
 
   @override

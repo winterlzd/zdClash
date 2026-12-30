@@ -78,9 +78,28 @@ class PanelAccount {
 }
 
 String panelError(BuildContext context, Object? error) => switch (error) {
+  PanelRequestFailure() =>
+    '${error.host} · ${_requestError(context.appLocalizations, error)}',
   PanelFailure(:final message?) => message,
   _ => context.appLocalizations.networkConnectionError,
 };
+
+String _requestError(AppLocalizations l, PanelRequestFailure error) =>
+    switch (error.issue) {
+      PanelIssue.timeout => l.networkTimeoutError,
+      PanelIssue.lookup => l.networkHostLookupError,
+      PanelIssue.tls => l.networkTlsError,
+      PanelIssue.connection => l.networkConnectionError,
+      PanelIssue.response => l.panelInvalidResponse,
+      PanelIssue.session => l.panelMissingSession,
+      PanelIssue.http => switch (error.status) {
+        401 || 403 => l.networkAccessDeniedError(error.status!),
+        429 => l.networkRateLimitedError,
+        final int code when code >= 500 => l.networkServerError(code),
+        final int code => l.networkBadResponseError(code),
+        null => l.panelInvalidResponse,
+      },
+    };
 
 String _bytes(Object? value) {
   final size = panelNumber(value).traffic;

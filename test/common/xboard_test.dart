@@ -27,8 +27,15 @@ class _Server implements HttpClientAdapter {
   void close({bool force = false}) {}
 }
 
-ResponseBody _json(Object? data, [int status = 200]) =>
-    ResponseBody.fromString(jsonEncode({'data': data}), status);
+const _jsonHeaders = {
+  'content-type': ['application/json; charset=utf-8'],
+};
+
+ResponseBody _json(Object? data, [int status = 200]) => ResponseBody.fromString(
+  jsonEncode({'data': data}),
+  status,
+  headers: _jsonHeaders,
+);
 
 void main() {
   const signedIn = PanelSession('net.zhendong.gay', 'Bearer example');
@@ -73,6 +80,7 @@ void main() {
             '{"data":{"browser_session":true}}',
             200,
             headers: {
+              ..._jsonHeaders,
               'set-cookie': [
                 '__Host-xb-ui=example; Secure; Path=/',
                 '__Host-xb-auth=sample; Secure; Path=/; HttpOnly',
@@ -112,8 +120,11 @@ void main() {
 
   test('login rejections stop failover and expose the panel message', () async {
     final server = _Server(
-      (_) =>
-          ResponseBody.fromString('{"status":"fail","message":"Denied"}', 422),
+      (_) => ResponseBody.fromString(
+        '{"status":"fail","message":"Denied"}',
+        422,
+        headers: _jsonHeaders,
+      ),
     );
     final api = Xboard(adapter: server);
     addTearDown(api.close);
@@ -228,6 +239,74 @@ void main() {
         await expectLater(api.get('info'), throwsA(isA<PanelExpired>()));
         expect(expired, 1);
         expect(server.requests, hasLength(1));
+      },
+    );
+  }
+
+  test(
+    'a JSON login can load user info and subscription before downloading YAML',
+    () async {
+      final server = _Server(
+        (r) => switch (r.uri.path) {
+          '/api/v1/passport/auth/login' => _json({
+            'auth_data': signedIn.authorization,
+          }),
+          '/api/v1/user/info' => _json({'email': 'demo@example.org'}),
+          '/api/v1/user/getSubscribe' => _json({
+            'subscribe_url': 'https://${signedIn.host}/sub',
+          }),
+          '/sub' => ResponseBody.fromString('proxies: []', 200),
+          _ => throw StateError(r.uri.path),
+        },
+      );
+      final api = Xboard(adapter: server);
+      addTearDown(api.close);
+      await api.login('demo@example.org', 'example');
+      expect(await api.get('info'), {'email': 'demo@example.org'});
+      final sub = panelMap(await api.get('getSubscribe'));
+      final yaml = await api.download(
+        panelSubscription(sub['subscribe_url'] as String),
+      );
+      expect(utf8.decode(yaml), 'proxies: []');
+      expect(server.requests, hasLength(4));
+      expect(server.requests.last.headers, isNot(contains('authorization')));
+    },
+  );
+
+  for (final (status, body, issue) in [
+    (200, '{"data":{}}', PanelIssue.session),
+    (200, '{broken', PanelIssue.response),
+    (403, '<html>Denied</html>', PanelIssue.http),
+    (503, 'Unavailable', PanelIssue.http),
+  ]) {
+    test(
+      'login reports $issue for HTTP $status without exposing the body',
+      () async {
+        final server = _Server(
+          (_) => ResponseBody.fromString(body, status, headers: _jsonHeaders),
+        );
+        final api = Xboard(adapter: server);
+        addTearDown(api.close);
+        await expectLater(
+          api.login('user@example.org', 'example'),
+          throwsA(
+            isA<PanelRequestFailure>()
+                .having((e) => e.issue, 'issue', issue)
+                .having(
+                  (e) => e.status,
+                  'status',
+                  status >= 400 ? status : null,
+                )
+                .having(
+                  (e) => e.host,
+                  'host',
+                  status == 503 ? panelHosts.last : panelHosts.first,
+                )
+                .having((e) => e.message, 'message', isNull),
+          ),
+        );
+        expect(server.requests, hasLength(status == 503 ? 3 : 1));
+        expect(api.session, isNull);
       },
     );
   }

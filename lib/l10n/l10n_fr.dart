@@ -198,6 +198,14 @@ class AppLocalizationsFr extends AppLocalizations {
   String get panelTransfer => 'Virer au solde';
 
   @override
+  String get panelInvalidResponse =>
+      'Réponse inattendue du serveur. Réessayez plus tard.';
+
+  @override
+  String get panelMissingSession =>
+      'Le serveur n’a pas renvoyé de session valide. Reconnectez-vous.';
+
+  @override
   String get rule => 'Règle';
 
   @override

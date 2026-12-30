@@ -137,7 +137,7 @@ class _PanelGateState extends ConsumerState<PanelGate> {
       final user = panelMap(values.first);
       final email = user['email'];
       if (email is! String || email.isEmpty || values[1] is! PanelData) {
-        throw const PanelFailure();
+        throw PanelRequestFailure(session.host, PanelIssue.response);
       }
       final account = PanelAccount(
         user,
@@ -193,8 +193,10 @@ class _PanelGateState extends ConsumerState<PanelGate> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(l.networkConnectionError),
-              FilledButton(onPressed: _sync, child: Text(l.retry)),
+              if (_failure != null) ...[
+                Text(panelError(context, _failure)),
+                FilledButton(onPressed: _sync, child: Text(l.retry)),
+              ],
               TextButton(onPressed: _logout, child: Text(l.panelLogout)),
             ],
           ),

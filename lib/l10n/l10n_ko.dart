@@ -195,6 +195,12 @@ class AppLocalizationsKo extends AppLocalizations {
   String get panelTransfer => '잔액으로 이체';
 
   @override
+  String get panelInvalidResponse => '서버 응답 형식이 올바르지 않습니다. 나중에 다시 시도하세요.';
+
+  @override
+  String get panelMissingSession => '서버에서 유효한 세션을 받지 못했습니다. 다시 로그인하세요.';
+
+  @override
   String get rule => '규칙';
 
   @override
