@@ -61,7 +61,7 @@ flutter pub get
 dart tool/package.dart
 ```
 
-The preparation script applies the tracked Tsubasa patch to the pinned Concord submodule. Run it after a fresh checkout or submodule update, before building or testing. It can be run repeatedly. CI runs it automatically. For Android, install the Android SDK and NDK and use `dart tool/package.dart android --arch arm64`. Packages go to `dist/`.
+The preparation script applies the QuickJS security update and Tsubasa support to the pinned Concord submodule. Run it after a fresh checkout or submodule update, before building or testing. It can be run repeatedly. CI runs it automatically. For Android, install the Android SDK and NDK and use `dart tool/package.dart android --arch arm64`. Packages go to `dist/`.
 
 ### Check Tsubasa interoperability
 

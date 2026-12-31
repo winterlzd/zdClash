@@ -59,7 +59,7 @@ flutter pub get
 dart tool/package.dart
 ```
 
-准备脚本会将本仓库维护的 Tsubasa 补丁应用到指定版本的 Concord 子模块。首次检出或更新子模块后，请在构建、测试前执行。脚本可以重复运行，CI 会自动执行。构建 Android 版本还需安装 Android SDK 和 NDK，打包命令为 `dart tool/package.dart android --arch arm64`。产物位于 `dist/`。
+准备脚本会将 QuickJS 安全更新和 Tsubasa 补丁应用到指定版本的 Concord 子模块。首次检出或更新子模块后，请在构建、测试前执行。脚本可以重复运行，CI 会自动执行。构建 Android 版本还需安装 Android SDK 和 NDK，打包命令为 `dart tool/package.dart android --arch arm64`。产物位于 `dist/`。
 
 ### 验证 Tsubasa 互通
 
