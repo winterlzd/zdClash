@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.9.11 (2026-12-30)
+
+**Features**
+
+- **dashboard** Drag, hide and restore cards directly on the dashboard, including across columns on wide screens. (c3d839e)
+
+**Bug Fixes**
+
+- **panel** Group proxies by the server assigned in Xboard and include Tsubasa in supported subscriptions. (073e215)
+
 ## v0.9.10 (2026-12-30)
 
 **Bug Fixes**

@@ -2,6 +2,34 @@
   "schemaVersion": 2,
   "versions": [
     {
+      "version": "0.9.11",
+      "tag": "v0.9.11",
+      "date": "2026-12-30",
+      "prerelease": false,
+      "groups": [
+        {
+          "type": "feat",
+          "entries": [
+            {
+              "id": "c3d839e",
+              "scope": "dashboard",
+              "text": "Drag, hide and restore cards directly on the dashboard, including across columns on wide screens."
+            }
+          ]
+        },
+        {
+          "type": "fix",
+          "entries": [
+            {
+              "id": "073e215",
+              "scope": "panel",
+              "text": "Group proxies by the server assigned in Xboard and include Tsubasa in supported subscriptions."
+            }
+          ]
+        }
+      ]
+    },
+    {
       "version": "0.9.10",
       "tag": "v0.9.10",
       "date": "2026-12-30",
