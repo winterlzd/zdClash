@@ -17,6 +17,7 @@ String _protocol(String type) => switch (type.toLowerCase()) {
   'ssr' || 'shadowsocksr' => 'ShadowsocksR',
   'trojan' => 'Trojan',
   'tuic' => 'TUIC',
+  'tsubasa' => 'Tsubasa',
   'wireguard' || 'wg' => 'WireGuard',
   _ => type,
 };
@@ -58,7 +59,7 @@ class _Machine {
 
   static final _legacyRoute = RegExp(
     r'^(美国直连|美国优化联通|日本|台湾)(?:-gcp)?(?:[\s|·_/-]+'
-    r'(?:vless|hy2|hysteria2|trojan|vmess|ss|tuic)(?:[\s+·_/-]+(?:mux|brutal|tcp|reality|ws|websocket|grpc|xhttp|h2|httpupgrade))*)?$',
+    r'(?:vless|hy2|hysteria2|trojan|vmess|ss|tuic|tsubasa)(?:[\s+·_/-]+(?:mux|brutal|tcp|reality|ws|websocket|grpc|xhttp|h2|httpupgrade))*)?$',
   );
 
   static String? _legacyTitle(String name) {

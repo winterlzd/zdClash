@@ -20,7 +20,7 @@ void main() {
   List foreign(ProfilePreview preview) =>
       (dns(preview)['nameserver-policy'] as Map).values.single as List;
 
-  test('only domestic queries have a lazy public IPv4 fallback', () {
+  test('bootstrap and domestic fallback use encrypted IP endpoints', () {
     final settings = dns(source);
     expect(settings['enable'], true);
     expect(settings['enhanced-mode'], 'fake-ip');
@@ -30,7 +30,10 @@ void main() {
     ]);
     expect(settings['proxy-server-nameserver'], settings['nameserver']);
     expect(settings['fallback-lazy-query'], true);
-    expect(settings['fallback'], ['223.5.5.5', '119.29.29.29']);
+    expect(settings['fallback'], [
+      'https://223.5.5.5/dns-query',
+      'https://223.6.6.6/dns-query',
+    ]);
     expect(settings['default-nameserver'], settings['fallback']);
     expect(settings['direct-nameserver'], isNull);
     final provider = panelNetworkPatch(source).first;

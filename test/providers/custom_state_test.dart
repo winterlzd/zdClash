@@ -1120,13 +1120,8 @@ void main() {
     };
     const tls = ['tls_fields', 'ech_opts'];
     const covers = ['tls_opts', 'reality_opts', 'shadow_tls_layer', 'jls_opts'];
-    const v2ray = [
-      ...tls,
-      ...covers,
-      'network_transport',
-      'ws_opts',
-      'xhttp_opts',
-    ];
+    const layers = ['network_transport', 'ws_opts', 'xhttp_opts'];
+    const v2ray = [...tls, ...covers, ...layers];
     const parsers = {
       'ss': ['parse_ss'],
       'ssr': ['parse_ssr'],
@@ -1142,6 +1137,7 @@ void main() {
       'hysteria2': ['parse_hysteria2', ...tls],
       'tuic': ['parse_tuic', ...tls],
       'wireguard': ['parse_wireguard'],
+      'tsubasa': ['parse_tsubasa'],
       'shadowquic': ['parse_shadowquic'],
       'gost-relay': ['gost_relay_opts'],
       'ssh': ['parse_ssh'],

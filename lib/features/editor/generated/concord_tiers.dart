@@ -274,6 +274,7 @@ const concordKeyTiers = <String, Map<String, ConcordTier>>{
     'anytls': ConcordTier.t0,
     'socks5': ConcordTier.t0,
     'http': ConcordTier.t0,
+    'tsubasa': ConcordTier.t1,
     'wireguard': ConcordTier.t1,
     'masque': ConcordTier.t1,
     'openvpn': ConcordTier.t1,

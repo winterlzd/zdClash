@@ -155,6 +155,7 @@ const defaultTestUrl = 'https://www.gstatic.com/generate_204';
 const shareLinkSchemes = {
   'hysteria',
   'hysteria2',
+  'tsubasa',
   'hy2',
   'hysteria2+realm',
   'hy2+realm',

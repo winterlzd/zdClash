@@ -2,7 +2,10 @@ import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/core/core.dart';
 import 'package:fl_clash/models/custom_proxy_names.dart';
 
-const _bootstrap = ['223.5.5.5', '119.29.29.29'];
+const _bootstrap = [
+  'https://223.5.5.5/dns-query',
+  'https://223.6.6.6/dns-query',
+];
 const _domestic = [
   'https://dns.alidns.com/dns-query',
   'https://doh.pub/dns-query',

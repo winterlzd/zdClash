@@ -238,6 +238,7 @@ const customProxyTypes = [
   'hysteria',
   'hysteria2',
   'wireguard',
+  'tsubasa',
   'tuic',
   'shadowquic',
   'gost-relay',
@@ -510,6 +511,7 @@ extension CustomProxyExt on CustomProxy {
     'hysteria' => const {'server', 'up', 'down'},
     'hysteria2' => const {'server'},
     'wireguard' => const {'private-key'},
+    'tsubasa' => const {'server', 'port', 'password', 'ip'},
     'ssh' => const {'server', 'port', 'username'},
     'mieru' => const {'server', 'transport', 'username', 'password'},
     'sudoku' => const {'server', 'port', 'key'},
@@ -539,6 +541,7 @@ extension CustomProxyExt on CustomProxy {
         ),
         'vmess' => const (fields: [.cipher, .alterId, .uuid], account: [.uuid]),
         'vless' => const (fields: [.uuid], account: [.uuid]),
+        'tsubasa' => const (fields: [.password, .ip], account: [.password]),
         'tuic' => const (
           fields: [.uuid, .password],
           account: [.uuid, .password, .token],
@@ -645,7 +648,7 @@ extension CustomProxyExt on CustomProxy {
     ProxyField.sshPrivateKey ||
     ProxyField.privateKeyPassphrase => type == 'ssh',
     ProxyField.preSharedKey => type == 'wireguard',
-    ProxyField.obfs => type == 'hysteria2',
+    ProxyField.obfs => type == 'hysteria2' || type == 'tsubasa',
     ProxyField.up ||
     ProxyField.down => type == 'hysteria2' || type == 'shadowquic',
     ProxyField.obfsPassword =>
@@ -920,7 +923,11 @@ extension CustomProxyExt on CustomProxy {
   };
 
   bool? _offersConnectionKey(ProxyField field) => switch (field) {
-    ProxyField.ip || ProxyField.ipv6 => type == 'wireguard' || type == 'masque',
+    ProxyField.ip || ProxyField.ipv6 =>
+      type == 'wireguard' ||
+          type == 'masque' ||
+          type == 'tsubasa' && field == ProxyField.ip,
+    ProxyField.dns when type == 'tsubasa' => true,
     ProxyField.dns ||
     ProxyField.remoteDnsResolve ||
     ProxyField.mtu ||
@@ -1035,6 +1042,7 @@ extension CustomProxyExt on CustomProxy {
       _ => const [],
     },
     ProxyField.obfs => switch (type) {
+      'tsubasa' => const ['none', 'tls', 'random'],
       'ssr' => const [
         'plain',
         'http_simple',

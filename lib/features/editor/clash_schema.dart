@@ -403,6 +403,7 @@ const _proxyTypes = [
   'hysteria',
   'tuic',
   'wireguard',
+  'tsubasa',
   'socks5',
   'http',
   'snell',
@@ -912,6 +913,15 @@ const _proxyVariants = <String, Map<String, YamlSchema>>{
     'udp-over-stream': _bool,
     'udp-over-stream-version': YamlSchema.scalar(['1', '2']),
     ..._sniTls,
+  },
+  'tsubasa': {
+    ..._server,
+    ..._dial,
+    'dns': _strList,
+    'password': _str,
+    'ip': _str,
+    'udp': _bool,
+    'obfs': YamlSchema.scalar(['none', 'tls', 'random']),
   },
   'wireguard': {
     ..._server,

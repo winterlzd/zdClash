@@ -43,6 +43,11 @@ jobs:
           fetch-depth: 0
           submodules: true
 
+      - &prepare-concord
+        name: Apply zdClash protocol support
+        shell: bash
+        run: bash tool/prepare_concord.sh
+
       - name: Test git hooks
         run: bash tool/hooks/test.sh
 
@@ -136,6 +141,8 @@ jobs:
         with:
           submodules: recursive
 
+      - *prepare-concord
+
       - &fetch-ca
         name: Fetch CA certificates
         shell: bash
@@ -211,6 +218,8 @@ jobs:
         uses: actions/checkout@v4
         with:
           submodules: recursive
+
+      - *prepare-concord
 
       - *fetch-ca
 
@@ -310,6 +319,8 @@ jobs:
         uses: actions/checkout@v4
         with:
           submodules: true
+
+      - *prepare-concord
 
       - name: Setup Rust cache
         uses: Swatinem/rust-cache@v2
@@ -484,6 +495,8 @@ jobs:
         with:
           submodules: recursive
 
+      - *prepare-concord
+
       - name: Apply the tag's version
         shell: bash
         env:
@@ -602,6 +615,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           submodules: true
+      - *prepare-concord
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
