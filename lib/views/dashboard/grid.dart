@@ -121,26 +121,45 @@ List<List<DashboardWidget>> dashboardFlowRows(
   return rows;
 }
 
-/// Where the saved cards go, measured from the start edge: one column of
-/// them, or the rows of [dashboardFlowRows], each as tall as its tallest card.
-({Map<DashboardWidget, Rect> rects, double height}) dashboardFlowLayout(
-  Iterable<DashboardWidget> widgets, {
+typedef DashboardGrid<T> = ({
+  List<List<T>> Function(Iterable<T>) rows,
+  bool Function(T) fillsRow,
+  double Function(T) heightOf,
+  ShapeBorder? Function(T) shape,
+});
+
+({Map<T, Rect> rects, double height}) dashboardFlowLayout<T extends Enum>(
+  Iterable<T> widgets, {
   required double width,
   required double gap,
-  required bool twoColumns,
-  required double Function(DashboardWidget widget) heightOf,
+  required DashboardGrid<T>? grid,
+  required T? divider,
+  required double Function(T widget) heightOf,
 }) {
-  final rects = <DashboardWidget, Rect>{};
+  final rects = <T, Rect>{};
   final half = (width - gap) / 2;
-  final rows = twoColumns
-      ? dashboardFlowRows(widgets)
-      : [
-          for (final widget in widgets) [widget],
-        ];
   var top = 0.0;
-  for (final row in rows) {
-    final height = row.map(heightOf).reduce(math.max);
-    if (!twoColumns || row.first.fillsRow) {
+  if (grid == null) {
+    final column = divider == null ? width : half;
+    var start = 0.0;
+    var end = 0.0;
+    for (final card in widgets) {
+      if (card == divider) {
+        rects[card] = Rect.zero;
+        start = column + gap;
+        top = 0;
+        continue;
+      }
+      final rect = Rect.fromLTWH(start, top, column, heightOf(card));
+      rects[card] = rect;
+      top = rect.bottom + gap;
+      end = math.max(end, rect.bottom);
+    }
+    return (rects: rects, height: end);
+  }
+  for (final row in grid.rows(widgets)) {
+    final height = row.map(grid.heightOf).reduce(math.max);
+    if (grid.fillsRow(row.first)) {
       rects[row.single] = Rect.fromLTWH(0, top, width, height);
     } else {
       rects[row.first] = Rect.fromLTWH(0, top, half, height);

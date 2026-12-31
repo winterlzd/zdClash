@@ -10,7 +10,7 @@ It uses Flutter for the interface and [Concord](https://github.com/concord-net/c
 
 Sign in with an account from a compatible Xboard service to sync your subscription. Select a proxy group and node before connecting. Available plans, device limits, traffic records and account actions depend on your provider.
 
-- **Dashboard** — Open the layout control in the toolbar. Drag a module by its handle or use its switch to hide it. In wide windows, drag a module across the right column heading to move it between columns. Compact and wide layouts have separate saved settings. Reset restores the current layout. Connection status and subscription details stay available.
+- **Dashboard** — Select Edit and drag cards in place or between columns in wide windows. Tap the minus button to hide a card and add it back under Available to add. Select Done to finish. Compact and wide layouts save separately. Reset restores the current layout. Connection status and subscription details stay available.
 - **Personal center** — View your plan, balance and expiry together. Expand passkeys, sessions, subscription tokens or reports to manage them. Keep subscription links private.
 - **Switch service endpoint** — Select the current domain at sign-in, in Settings or in the personal center. Confirming a change while signed in disconnects the proxy and signs you out.
 - **Android app routing** — On first launch, allow access to the installed app list to enable smart selection. The client identifies domestic apps locally and excludes them from the proxy. You can decline and configure routing later in App access control. The switch is saved immediately. Save changes to the app list before leaving the editor.

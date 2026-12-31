@@ -6,6 +6,8 @@ import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/ui/ui.dart';
+import 'package:fl_clash/views/dashboard/edit.dart';
+import 'package:fl_clash/views/dashboard/widgets/widgets.dart';
 import 'package:fl_clash/views/panel/gate.dart';
 import 'package:fl_clash/views/panel/panel.dart';
 import 'package:fl_clash/views/proxies/card.dart';
@@ -105,33 +107,97 @@ void main() {
   final panel = _PanelHarness();
   panel.navigationCases();
   panel.proxyCases();
+  testWidgets(
+    'reduced motion keeps the dashboard in place and resize ends editing',
+    (tester) async {
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+      await panel.pump(tester, proxies: true);
+      await tester.pumpAndSettle();
+      final status = find.byType(StatusCard);
+      final before = tester.getRect(status);
+      await tester.tap(find.byTooltip('编辑'));
+      await tester.pumpAndSettle();
+      expect(tester.getRect(status), before);
+      expect(find.byType(DashboardEditSway), findsNothing);
+      await tester.tap(find.byTooltip('完成'));
+      await tester.pump();
+      await tester.tap(find.byTooltip('编辑'));
+      await tester.pump();
+      tester.view.physicalSize = const Size(1450, 980);
+      globalState.container.read(viewSizeProvider.notifier).value = const Size(
+        1450,
+        980,
+      );
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('编辑'), findsOneWidget);
+      expect(find.byTooltip('完成'), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
   for (final wide in [false, true]) {
     testWidgets('dashboard order and visibility at wide=$wide', (tester) async {
-      await panel.pump(tester);
+      await panel.pump(tester, proxies: true);
       final container = globalState.container;
       container.listen(appSettingProvider, (_, _) {});
+      Future<void> settleEdit() async {
+        for (var i = 0; i < 12; i++) {
+          await tester.pump(const Duration(milliseconds: 80));
+        }
+      }
+
       if (wide) {
         tester.view.physicalSize = const Size(1420, 980);
         container.read(viewSizeProvider.notifier).value = const Size(1420, 980);
-        await tester.pumpAndSettle();
+        await settleEdit();
       }
-      await tester.tap(find.byTooltip('自定义仪表盘'));
-      await tester.pumpAndSettle();
-      expect(find.text('左栏'), wide ? findsOneWidget : findsNothing);
-      final handle = find.byType(SortHandle).first;
+
+      final status = find.byType(StatusCard);
+      final subscription = find.ancestor(
+        of: find.text('Standard'),
+        matching: find.byType(DashboardEditSway),
+      );
+      final connections = find.byType(ConnectionStatsCard);
+      await tester.tap(find.byTooltip('编辑'));
+      await settleEdit();
+      expect(find.byType(SortHandle), findsNothing);
+      expect(subscription, findsOneWidget);
+      expect(find.byTooltip('移除 订阅信息'), findsNothing);
+      final start = tester.getCenter(status);
+      final destination = wide
+          ? tester.getRect(connections).topCenter +
+                Offset(0, tester.getSize(status).height / 2)
+          : start + Offset(0, tester.getSize(subscription).height + 14);
       final drag = await tester.startGesture(
-        tester.getCenter(handle),
+        start,
         kind: wide ? PointerDeviceKind.mouse : PointerDeviceKind.touch,
       );
       await tester.pump(const Duration(milliseconds: 600));
-      await drag.moveBy(const Offset(0, 26));
+      await drag.moveTo(Offset.lerp(start, destination, 0.25)!);
       await tester.pump();
-      await drag.moveBy(const Offset(0, 76));
+      await drag.moveTo(destination);
       await tester.pump(const Duration(milliseconds: 400));
       await drag.up();
-      await tester.pumpAndSettle();
-      await tester.tap(find.byType(Switch).first);
-      await tester.pumpAndSettle();
+      await settleEdit();
+      if (wide) {
+        expect(
+          tester.getCenter(status).dx,
+          greaterThan(tester.getCenter(subscription).dx),
+        );
+      } else {
+        expect(
+          tester.getCenter(status).dy,
+          greaterThan(tester.getCenter(subscription).dy),
+        );
+      }
+      final remove = find.byTooltip('移除 实时连接');
+      await tester.ensureVisible(remove);
+      await tester.tap(remove);
+      await settleEdit();
+      expect(connections, findsNothing);
       final s = container.read(appSettingProvider);
       expect(
         (wide ? s.panelDesktopOrder : s.panelMobileOrder).first,
@@ -140,7 +206,29 @@ void main() {
       expect(wide ? s.panelMobileOrder : s.panelDesktopOrder, isEmpty);
       expect(s.panelHidden, hasLength(1));
       expect(AppSettingProps.fromJson(jsonDecode(jsonEncode(s))), s);
-      await panel.press(tester, '重置');
+      if (wide) {
+        expect(
+          s.panelDesktopOrder.indexOf('status'),
+          greaterThan(s.panelDesktopOrder.indexOf('divider')),
+        );
+      }
+      await tester.tap(find.byTooltip('完成'));
+      await settleEdit();
+      expect(find.byType(DashboardEditSway), findsNothing);
+      expect(connections, findsNothing);
+      await tester.tap(find.byTooltip('编辑'));
+      await settleEdit();
+      final add = find.byType(DashboardAddRow);
+      await tester.ensureVisible(add);
+      await tester.tap(add);
+      await settleEdit();
+      expect(connections, findsOneWidget);
+      expect(container.read(appSettingProvider).panelHidden, isEmpty);
+      await tester.tap(find.text('重置'));
+      await settleEdit();
+      await tester.binding.handlePopRoute();
+      await settleEdit();
+      expect(find.byTooltip('编辑'), findsOneWidget);
       expect(container.read(appSettingProvider).panelHidden, isEmpty);
       expect(container.read(appSettingProvider).panelDesktopOrder, isEmpty);
       expect(container.read(appSettingProvider).panelMobileOrder, isEmpty);

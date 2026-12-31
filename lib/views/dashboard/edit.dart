@@ -163,11 +163,32 @@ class DashboardEditRow extends StatelessWidget {
   final VoidCallback onAdd;
 
   @override
+  Widget build(BuildContext context) => DashboardAddRow(
+    label: item.label(context),
+    glyph: item.glyph,
+    description: item.description(context),
+    onAdd: onAdd,
+  );
+}
+
+class DashboardAddRow extends StatelessWidget {
+  const DashboardAddRow({
+    super.key,
+    required this.label,
+    required this.glyph,
+    this.description,
+    required this.onAdd,
+  });
+
+  final String label;
+  final Glyph glyph;
+  final String? description;
+  final VoidCallback onAdd;
+
+  @override
   Widget build(BuildContext context) {
     final colorScheme = context.colorScheme;
     final colors = DashboardColors.of(context);
-    final label = item.label(context);
-    final description = item.description(context);
     return Semantics(
       button: true,
       label: '${context.appLocalizations.add} $label',
@@ -176,7 +197,7 @@ class DashboardEditRow extends StatelessWidget {
       child: PressSurface(
         fill: colors.card,
         shape: AppShape.all(DashboardCorner.mobileBlock),
-        minimum: const BoxConstraints(minHeight: height),
+        minimum: const BoxConstraints(minHeight: DashboardEditRow.height),
         padding: const EdgeInsets.symmetric(horizontal: 12),
         onPressed: onAdd,
         child: Row(
@@ -191,7 +212,7 @@ class DashboardEditRow extends StatelessWidget {
               ),
               child: Center(
                 child: GlyphIcon(
-                  item.glyph,
+                  glyph,
                   size: 20,
                   color: colorScheme.onSurfaceVariant,
                 ),
@@ -211,7 +232,7 @@ class DashboardEditRow extends StatelessWidget {
                       emphasized: true,
                     ),
                   ),
-                  if (description != null)
+                  if (description case final description?)
                     Text(
                       description,
                       maxLines: 1,

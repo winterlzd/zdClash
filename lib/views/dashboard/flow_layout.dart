@@ -1,16 +1,13 @@
 import 'dart:ui' show lerpDouble;
 
-import 'package:fl_clash/enum/enum.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
-import 'edit.dart';
 import 'grid.dart';
-import 'layout.dart';
 
-class _ParentData extends ContainerBoxParentData<RenderBox> {
-  DashboardWidget? card;
+class _ParentData<T extends Enum> extends ContainerBoxParentData<RenderBox> {
+  T? card;
   Rect? from;
   Rect? to;
 
@@ -18,18 +15,19 @@ class _ParentData extends ContainerBoxParentData<RenderBox> {
   Rect? shown;
 }
 
-class DashboardFlowChild extends ParentDataWidget<_ParentData> {
+class DashboardFlowChild<T extends Enum>
+    extends ParentDataWidget<_ParentData<T>> {
   const DashboardFlowChild({
     super.key,
     required this.card,
     required super.child,
   });
 
-  final DashboardWidget card;
+  final T card;
 
   @override
   void applyParentData(RenderObject renderObject) {
-    final data = renderObject.parentData! as _ParentData;
+    final data = renderObject.parentData! as _ParentData<T>;
     if (data.card != card) {
       data.card = card;
       renderObject.parent?.markNeedsLayout();
@@ -40,17 +38,12 @@ class DashboardFlowChild extends ParentDataWidget<_ParentData> {
   Type get debugTypicalAncestorWidgetClass => DashboardFlowLayout;
 }
 
-double dashboardFlowBoxHeight(
-  DashboardWidget card,
-  DashboardRowHeights heights,
-) => card.gridRowHeight(heights) + DashboardEditBadge.overhang;
-
-class DashboardFlowLayout extends MultiChildRenderObjectWidget {
+class DashboardFlowLayout<T extends Enum> extends MultiChildRenderObjectWidget {
   const DashboardFlowLayout({
     super.key,
-    required this.twoColumns,
+    required this.divider,
     required this.gap,
-    required this.rowHeights,
+    required this.grid,
     required this.moves,
     required this.move,
     required this.held,
@@ -60,21 +53,20 @@ class DashboardFlowLayout extends MultiChildRenderObjectWidget {
     required super.children,
   });
 
-  final bool twoColumns;
+  final T? divider;
   final double gap;
 
-  /// The heights of the grid's rows, or null for cards as tall as they are.
-  final DashboardRowHeights? rowHeights;
+  final DashboardGrid<T>? grid;
   final int moves;
   final Animation<double> move;
-  final DashboardWidget? held;
+  final T? held;
   final Rect heldFrom;
   final ValueListenable<Offset> heldOffset;
-  final DashboardWidget? raised;
+  final T? raised;
 
   @override
-  RenderDashboardFlow createRenderObject(BuildContext context) {
-    final flow = RenderDashboardFlow(move: move, heldOffset: heldOffset);
+  RenderDashboardFlow<T> createRenderObject(BuildContext context) {
+    final flow = RenderDashboardFlow<T>(move: move, heldOffset: heldOffset);
     updateRenderObject(context, flow);
     return flow;
   }
@@ -82,12 +74,12 @@ class DashboardFlowLayout extends MultiChildRenderObjectWidget {
   @override
   void updateRenderObject(
     BuildContext context,
-    RenderDashboardFlow renderObject,
+    RenderDashboardFlow<T> renderObject,
   ) {
     renderObject
-      ..twoColumns = twoColumns
+      ..divider = divider
       ..gap = gap
-      ..rowHeights = rowHeights
+      ..grid = grid
       ..moves = moves
       ..held = held
       ..heldFrom = heldFrom
@@ -100,10 +92,10 @@ class DashboardFlowLayout extends MultiChildRenderObjectWidget {
 /// Lays the cards out by [dashboardFlowLayout] and, when the order changes,
 /// draws each on its way from where it stood: the cards are placed as they
 /// are painted, so only one that changes size is laid out again as it goes.
-class RenderDashboardFlow extends RenderBox
+class RenderDashboardFlow<T extends Enum> extends RenderBox
     with
-        ContainerRenderObjectMixin<RenderBox, _ParentData>,
-        RenderBoxContainerDefaultsMixin<RenderBox, _ParentData> {
+        ContainerRenderObjectMixin<RenderBox, _ParentData<T>>,
+        RenderBoxContainerDefaultsMixin<RenderBox, _ParentData<T>> {
   RenderDashboardFlow({
     required Animation<double> move,
     required ValueListenable<Offset> heldOffset,
@@ -113,13 +105,13 @@ class RenderDashboardFlow extends RenderBox
   final Animation<double> _move;
   final ValueListenable<Offset> _heldOffset;
 
-  var twoColumns = false;
+  T? divider;
   var gap = 0.0;
-  DashboardRowHeights? rowHeights;
+  DashboardGrid<T>? grid;
   var moves = 0;
-  DashboardWidget? held;
+  T? held;
   var heldFrom = Rect.zero;
-  DashboardWidget? raised;
+  T? raised;
   var textDirection = TextDirection.ltr;
 
   int? _laidMoves;
@@ -131,8 +123,8 @@ class RenderDashboardFlow extends RenderBox
 
   @override
   void setupParentData(RenderBox child) {
-    if (child.parentData is! _ParentData) {
-      child.parentData = _ParentData();
+    if (child.parentData is! _ParentData<T>) {
+      child.parentData = _ParentData<T>();
     }
   }
 
@@ -150,9 +142,10 @@ class RenderDashboardFlow extends RenderBox
     super.detach();
   }
 
-  _ParentData _dataOf(RenderBox child) => child.parentData! as _ParentData;
+  _ParentData<T> _dataOf(RenderBox child) =>
+      child.parentData! as _ParentData<T>;
 
-  RenderBox? _childOf(DashboardWidget card) {
+  RenderBox? _childOf(T card) {
     for (var child = firstChild; child != null; child = childAfter(child)) {
       if (_dataOf(child).card == card) {
         return child;
@@ -176,31 +169,32 @@ class RenderDashboardFlow extends RenderBox
         )
       : rect;
 
-  Rect? targetOf(DashboardWidget card) {
+  Rect? targetOf(T card) {
     final child = _childOf(card);
     return child == null ? null : _dataOf(child).to;
   }
 
-  Rect? shownOf(DashboardWidget card) {
+  Rect? shownOf(T card) {
     final child = _childOf(card);
     return child == null ? null : _dataOf(child).shown;
   }
 
-  double heightOf(DashboardWidget card) => _childOf(card)?.size.height ?? 0;
+  double heightOf(T card) => _childOf(card)?.size.height ?? 0;
 
   @override
   void performLayout() {
     final width = constraints.maxWidth;
-    final rowHeights = this.rowHeights;
+    final grid = this.grid;
+    final columnWidth = divider == null ? width : (width - gap) / 2;
     final moving = _laidMoves != null && _laidMoves != moves;
     _laidMoves = moves;
     final t = _move.value;
-    final children = <DashboardWidget, RenderBox>{};
+    final children = <T, RenderBox>{};
     for (var child = firstChild; child != null; child = childAfter(child)) {
       children[_dataOf(child).card!] = child;
-      if (rowHeights == null) {
+      if (grid == null) {
         child.layout(
-          BoxConstraints.tightFor(width: width),
+          BoxConstraints.tightFor(width: columnWidth),
           parentUsesSize: true,
         );
       }
@@ -209,10 +203,9 @@ class RenderDashboardFlow extends RenderBox
       children.keys,
       width: width,
       gap: gap,
-      twoColumns: twoColumns,
-      heightOf: (card) => rowHeights == null
-          ? children[card]!.size.height
-          : dashboardFlowBoxHeight(card, rowHeights),
+      grid: grid,
+      divider: divider,
+      heightOf: (card) => children[card]!.size.height,
     );
     for (final MapEntry(key: card, value: child) in children.entries) {
       final data = _dataOf(child);
@@ -226,7 +219,7 @@ class RenderDashboardFlow extends RenderBox
       if (card != held) {
         data.shown = Rect.lerp(data.from, target, t);
       }
-      if (rowHeights != null) {
+      if (grid != null) {
         child.layout(
           BoxConstraints.tight(card == held ? heldFrom.size : data.shown!.size),
           parentUsesSize: true,

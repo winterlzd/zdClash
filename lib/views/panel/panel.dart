@@ -18,6 +18,9 @@ import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/ui/ui.dart';
 import 'package:fl_clash/views/access.dart';
 import 'package:fl_clash/views/config/general.dart' show startupItems;
+import 'package:fl_clash/views/dashboard/edit.dart';
+import 'package:fl_clash/views/dashboard/flow.dart';
+import 'package:fl_clash/views/dashboard/status_settings.dart';
 import 'package:fl_clash/views/dashboard/widgets/widgets.dart';
 import 'package:fl_clash/views/proxies/card.dart';
 import 'package:fl_clash/views/proxies/proxies.dart';
@@ -45,7 +48,6 @@ part 'proxy_status.dart';
 
 enum _Page {
   dashboard,
-  layout,
   servers,
   proxies,
   settings,
@@ -66,7 +68,6 @@ enum _Page {
 
   (String, Glyph) item(AppLocalizations l) => switch (this) {
     dashboard => (l.dashboard, AppGlyphs.dashboard),
-    layout => (l.panelLayout, AppGlyphs.sliders),
     servers => (l.panelServers, AppGlyphs.radar),
     proxies => (l.proxies, AppGlyphs.proxies),
     settings => (l.settings, AppGlyphs.settings),
@@ -242,6 +243,8 @@ class UserPanel extends ConsumerStatefulWidget {
 class _PanelState extends ConsumerState<UserPanel> {
   final _messages = <PanelData>[];
   _Page _page = _Page.dashboard;
+  bool? _editingWide;
+  void _finishEdit() => setState(() => _editingWide = null);
   String? _id;
   final _history = <(_Page, String?)>[];
   int _revision = 0;
@@ -260,6 +263,7 @@ class _PanelState extends ConsumerState<UserPanel> {
   void _show(_Page page, String? id) {
     FocusManager.instance.primaryFocus?.unfocus();
     setState(() {
+      _editingWide = null;
       _page = page;
       _id = id;
     });
@@ -315,7 +319,7 @@ class _PanelState extends ConsumerState<UserPanel> {
     );
   }
 
-  Widget _header(bool mobile) {
+  Widget _header(bool mobile, bool wide) {
     final detail = _history.isNotEmpty || mobile && !_tabs.contains(_page);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
@@ -328,11 +332,10 @@ class _PanelState extends ConsumerState<UserPanel> {
                   icon: const GlyphIcon(AppGlyphs.arrowBack),
                   onPressed: _back,
                 )
-              : _page == _Page.dashboard
-              ? IconButton(
-                  tooltip: l.panelLayout,
-                  icon: const GlyphIcon(AppGlyphs.sliders),
-                  onPressed: () => _go(_Page.layout),
+              : _editingWide != null
+              ? TextButton(
+                  onPressed: () => _Layout.reset(ref, wide),
+                  child: Text(l.reset),
                 )
               : null,
           middle: Text(
@@ -341,40 +344,53 @@ class _PanelState extends ConsumerState<UserPanel> {
             overflow: TextOverflow.ellipsis,
             style: AppTextStyle.title3.of(context, emphasized: true),
           ),
-          trailing: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (_page != _Page.layout &&
-                  _page != _Page.assistant &&
-                  _page != _Page.settings &&
-                  _page != _Page.about)
-                IconButton(
-                  tooltip: l.update,
-                  icon: const GlyphIcon(AppGlyphs.refresh),
-                  onPressed: widget.busy
-                      ? null
-                      : () {
-                          setState(() => _revision++);
-                          unawaited(widget.refresh());
-                        },
+          trailing: _editingWide != null
+              ? IconButton.filled(
+                  tooltip: l.done,
+                  icon: const GlyphIcon(AppGlyphs.check, fill: 1),
+                  onPressed: _finishEdit,
+                )
+              : Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (_page == _Page.dashboard)
+                      IconButton(
+                        tooltip: l.edit,
+                        icon: const GlyphIcon(AppGlyphs.edit),
+                        onPressed: () => setState(() => _editingWide = wide),
+                      ),
+                    if (_page != _Page.assistant &&
+                        _page != _Page.settings &&
+                        _page != _Page.about)
+                      IconButton(
+                        tooltip: l.update,
+                        icon: const GlyphIcon(AppGlyphs.refresh),
+                        onPressed: widget.busy
+                            ? null
+                            : () {
+                                setState(() => _revision++);
+                                unawaited(widget.refresh());
+                              },
+                      ),
+                    if (!mobile) const PanelThemeButton(),
+                    if (!mobile && widget.account.localProfile == null)
+                      IconButton(
+                        tooltip: widget.account.email,
+                        icon: const GlyphIcon(AppGlyphs.account),
+                        onPressed: () => _go(_Page.profile),
+                      ),
+                  ],
                 ),
-              if (!mobile) const PanelThemeButton(),
-              if (!mobile && widget.account.localProfile == null)
-                IconButton(
-                  tooltip: widget.account.email,
-                  icon: const GlyphIcon(AppGlyphs.account),
-                  onPressed: () => _go(_Page.profile),
-                ),
-            ],
-          ),
         ),
       ),
     );
   }
 
-  Widget _body() => switch (_page) {
-    _Page.layout => const _LayoutEditor(),
+  Widget _body(bool wide) => switch (_page) {
     _Page.dashboard => _Dashboard(
+      wide: wide,
+      editing: _editingWide != null,
+      onDone: _finishEdit,
       account: widget.account,
       go: _go,
       select: widget.busy ? null : widget.selectSubscription,
@@ -421,7 +437,9 @@ class _PanelState extends ConsumerState<UserPanel> {
       canPop: false,
       onPopInvokedWithResult: (popped, _) {
         if (popped) return;
-        if (_page != _Page.dashboard) {
+        if (_editingWide != null) {
+          _finishEdit();
+        } else if (_page != _Page.dashboard) {
           _back();
         } else {
           unawaited(ref.read(systemActionProvider.notifier).handleClose());
@@ -436,56 +454,62 @@ class _PanelState extends ConsumerState<UserPanel> {
               color: SurfaceLevel.page.colorOf(colors),
               child: _PanelViewport(
                 dock: dock ? _PanelDock(page: _page, go: _go) : null,
-                child: Column(
-                  children: [
-                    if (_page == _Page.assistant)
-                      TonalButtonTheme(
-                        glass: LiquidGlassScope.of(context),
-                        child: _header(mobile),
-                      )
-                    else if (!mobile || _page != _Page.proxies)
-                      _header(mobile),
-                    if (widget.busy) const LinearProgressIndicator(),
-                    if (widget.error case final error?)
-                      TextButton(
-                        onPressed: widget.busy ? null : widget.refresh,
-                        child: Text(
-                          '$error  ${l.retry}',
-                          style: TextStyle(color: colors.error),
-                        ),
-                      ),
-                    Expanded(
-                      child: Stack(
-                        children: [
-                          if (widget.account.overview case final overview?)
-                            Positioned.fill(
-                              child: IgnorePointer(
-                                child: FutureBuilder<PanelOverview>(
-                                  future: overview,
-                                  builder: (context, snapshot) {
-                                    final url = snapshot.data?.wallpaper;
-                                    if (url == null) {
-                                      return const SizedBox.shrink();
-                                    }
-                                    return Image.network(
-                                      url.toString(),
-                                      fit: BoxFit.cover,
-                                      cacheWidth: mobile ? 800 : 1600,
-                                      opacity: const AlwaysStoppedAnimation(
-                                        0.16,
-                                      ),
-                                      errorBuilder: (_, _, _) =>
-                                          const SizedBox.shrink(),
-                                    );
-                                  },
-                                ),
-                              ),
+                child: LayoutBuilder(
+                  builder: (context, box) {
+                    final wide = _wide(context, box);
+                    if (_editingWide != wide) _editingWide = null;
+                    return Column(
+                      children: [
+                        if (_page == _Page.assistant)
+                          TonalButtonTheme(
+                            glass: LiquidGlassScope.of(context),
+                            child: _header(mobile, wide),
+                          )
+                        else if (!mobile || _page != _Page.proxies)
+                          _header(mobile, wide),
+                        if (widget.busy) const LinearProgressIndicator(),
+                        if (widget.error case final error?)
+                          TextButton(
+                            onPressed: widget.busy ? null : widget.refresh,
+                            child: Text(
+                              '$error  ${l.retry}',
+                              style: TextStyle(color: colors.error),
                             ),
-                          Positioned.fill(child: _body()),
-                        ],
-                      ),
-                    ),
-                  ],
+                          ),
+                        Expanded(
+                          child: Stack(
+                            children: [
+                              if (widget.account.overview case final overview?)
+                                Positioned.fill(
+                                  child: IgnorePointer(
+                                    child: FutureBuilder<PanelOverview>(
+                                      future: overview,
+                                      builder: (context, snapshot) {
+                                        final url = snapshot.data?.wallpaper;
+                                        if (url == null) {
+                                          return const SizedBox.shrink();
+                                        }
+                                        return Image.network(
+                                          url.toString(),
+                                          fit: BoxFit.cover,
+                                          cacheWidth: mobile ? 800 : 1600,
+                                          opacity: const AlwaysStoppedAnimation(
+                                            0.16,
+                                          ),
+                                          errorBuilder: (_, _, _) =>
+                                              const SizedBox.shrink(),
+                                        );
+                                      },
+                                    ),
+                                  ),
+                                ),
+                              Positioned.fill(child: _body(wide)),
+                            ],
+                          ),
+                        ),
+                      ],
+                    );
+                  },
                 ),
               ),
             ),

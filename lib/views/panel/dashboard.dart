@@ -2,10 +2,16 @@ part of 'panel.dart';
 
 class _Dashboard extends ConsumerWidget {
   const _Dashboard({
+    required this.wide,
+    required this.editing,
+    required this.onDone,
     required this.account,
     required this.go,
     required this.select,
   });
+  final bool wide;
+  final bool editing;
+  final VoidCallback onDone;
   final ValueChanged<int?>? select;
   final PanelAccount account;
   final _Go go;
@@ -13,91 +19,107 @@ class _Dashboard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final ready = ref.watch(currentProfileProvider.select((p) => p != null));
-    return LayoutBuilder(
-      builder: (context, box) {
-        final layout = _Layout(ref, _wide(context, box));
-        return FutureBuilder<PanelOverview>(
-          future: account.overview,
-          builder: (context, snapshot) {
-            final l = context.appLocalizations;
-            final overview = account.overview == null ? null : snapshot.data;
-            final cards = <_Module, Widget>{
-              _Module.subscription: _Subscription(account: account, go: go),
-              if (account.subscriptions case final subscriptions?)
-                _Module.picker: _SubscriptionPicker(
-                  subscriptions: subscriptions,
-                  select: select,
-                  manage: () => go(_Page.profile),
-                ),
-              if (ready) ...{
-                _Module.status: const StatusCard(),
-                _Module.connections: const ConnectionStatsCard(
-                  connectionsOnly: true,
-                ),
-                _Module.speed: const NetworkSpeedCard(),
-                _Module.usage: const UsageTodayCard(),
-                _Module.mode: const OutboundModeCard(),
-                _Module.groups: const ProxyGroupsCard(),
-                _Module.services: const ServiceStatusCard(),
-                _Module.memory: const MemoryInfo(summaryOnly: true),
-              },
-              if (overview != null) ...{
-                _Module.nodes: overview._health(l, go),
-                _Module.trend: overview._trend(context, go),
-                _Module.tokens: overview._summary(l, go, account.stats),
-              },
-            };
-            final columns = <List<Widget>>[[]];
-            for (final module in layout.order) {
-              if (module == _Module.divider) {
-                columns.add([]);
-              } else if (layout.shown(module) && cards[module] != null) {
-                columns.last.add(
-                  RepaintBoundary(key: ValueKey(module), child: cards[module]),
-                );
-              }
-            }
-            columns.removeWhere((c) => c.isEmpty);
-            return SingleChildScrollView(
-              padding: EdgeInsets.fromLTRB(
-                16,
-                10,
-                16,
-                24 + context.bottomInset,
-              ),
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(
-                    maxWidth: columns.length > 1 ? 1200 : 640,
-                  ),
-                  child: Column(
-                    spacing: 12,
-                    children: [
-                      if (snapshot.connectionState == ConnectionState.waiting &&
-                          overview == null)
-                        const LinearProgressIndicator(),
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        spacing: 16,
-                        children: [
-                          for (final cards in columns)
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                spacing: 14,
-                                children: cards,
-                              ),
-                            ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            );
+    final layout = _Layout(ref, wide);
+    return FutureBuilder<PanelOverview>(
+      future: account.overview,
+      builder: (context, snapshot) {
+        final l = context.appLocalizations;
+        final overview = account.overview == null ? null : snapshot.data;
+        final cards = <_Module, Widget>{
+          _Module.subscription: _Subscription(account: account, go: go),
+          if (account.subscriptions case final subscriptions?)
+            _Module.picker: _SubscriptionPicker(
+              subscriptions: subscriptions,
+              select: select,
+              manage: () => go(_Page.profile),
+            ),
+          if (ready) ...{
+            _Module.status: const StatusCard(),
+            _Module.connections: const ConnectionStatsCard(
+              connectionsOnly: true,
+            ),
+            _Module.speed: const NetworkSpeedCard(),
+            _Module.usage: const UsageTodayCard(),
+            _Module.mode: const OutboundModeCard(),
+            _Module.groups: const ProxyGroupsCard(),
+            _Module.services: const ServiceStatusCard(),
+            _Module.memory: const MemoryInfo(summaryOnly: true),
           },
+          if (overview != null) ...{
+            _Module.nodes: overview._health(l, go),
+            _Module.trend: overview._trend(context, go),
+            _Module.tokens: overview._summary(l, go, account.stats),
+          },
+        };
+        return _cards(
+          context,
+          ref,
+          layout,
+          cards,
+          snapshot.connectionState == ConnectionState.waiting &&
+              overview == null,
         );
       },
+    );
+  }
+
+  Widget _cards(
+    BuildContext context,
+    WidgetRef ref,
+    _Layout layout,
+    Map<_Module, Widget> cards,
+    bool loading,
+  ) {
+    final visible = [
+      for (final item in layout.order)
+        if (item == _Module.divider ||
+            (cards.containsKey(item) && layout.shown(item)))
+          item,
+    ];
+    final split = visible.indexOf(_Module.divider);
+    final columns =
+        wide && (editing || (split > 0 && split < visible.length - 1));
+    if (!columns) visible.remove(_Module.divider);
+    final l = context.appLocalizations;
+    final padding = EdgeInsets.fromLTRB(16, 10, 16, 24 + context.bottomInset);
+    return SingleChildScrollView(
+      padding:
+          padding - DashboardEditBadge.room.resolve(Directionality.of(context)),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxWidth: (columns ? 1200 : 640) + DashboardEditBadge.overhang,
+          ),
+          child: Column(
+            spacing: 12,
+            children: [
+              if (loading) const LinearProgressIndicator(),
+              DashboardCardFlow<_Module>(
+                key: ValueKey(wide),
+                widgets: visible,
+                available: cards.keys,
+                divider: columns ? _Module.divider : null,
+                gap: 14,
+                editing: editing,
+                revealPadding: padding,
+                cardBuilder: (item, {required editing}) =>
+                    RepaintBoundary(child: cards[item]),
+                removable: (item) => !item.required,
+                label: (item) => item.label(l),
+                addRow: (item, add) => DashboardAddRow(
+                  label: item.label(l),
+                  glyph: item.glyph,
+                  onAdd: add,
+                ),
+                settings: (item) =>
+                    item == _Module.status ? const StatusSettingsBadge() : null,
+                onDone: onDone,
+                onChanged: (shown) => layout.save(ref, cards.keys, shown),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
