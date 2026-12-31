@@ -2,6 +2,49 @@
   "schemaVersion": 2,
   "versions": [
     {
+      "version": "0.9.9",
+      "tag": "v0.9.9",
+      "date": "2026-12-30",
+      "prerelease": false,
+      "groups": [
+        {
+          "type": "feat",
+          "entries": [
+            {
+              "id": "65cb447",
+              "scope": "panel,android",
+              "text": "Customize desktop and mobile dashboards separately, switch service endpoints from the personal center and keep Android app routing settings across restarts. Smart selection asks for permission on first launch."
+            },
+            {
+              "id": "63df52e",
+              "scope": "core",
+              "text": "Import Tsubasa v2 nodes, resolve TCP and UDP destinations through the tunnel and use encrypted bootstrap and fallback DNS in panel profiles."
+            }
+          ]
+        },
+        {
+          "type": "fix",
+          "entries": [
+            {
+              "id": "304c55e",
+              "scope": "android",
+              "text": "Keep ChatGPT out of the Android proxy bypass list during smart selection. Run smart selection again and save to update an existing list."
+            },
+            {
+              "id": "536e141",
+              "scope": "panel",
+              "text": "Open cached subscriptions before network refresh and expose startup controls"
+            },
+            {
+              "id": "1d92556",
+              "scope": "panel",
+              "text": "Restore the desktop sidebar and align the subscription with connection status"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "version": "0.9.8",
       "tag": "v0.9.8",
       "date": "2026-12-30",

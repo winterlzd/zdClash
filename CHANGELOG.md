@@ -1,5 +1,18 @@
 # Changelog
 
+## v0.9.9 (2026-12-30)
+
+**Features**
+
+- **panel,android** Customize desktop and mobile dashboards separately, switch service endpoints from the personal center and keep Android app routing settings across restarts. Smart selection asks for permission on first launch. (65cb447)
+- **core** Import Tsubasa v2 nodes, resolve TCP and UDP destinations through the tunnel and use encrypted bootstrap and fallback DNS in panel profiles. (63df52e)
+
+**Bug Fixes**
+
+- **android** Keep ChatGPT out of the Android proxy bypass list during smart selection. Run smart selection again and save to update an existing list. (304c55e)
+- **panel** Open cached subscriptions before network refresh and expose startup controls (536e141)
+- **panel** Restore the desktop sidebar and align the subscription with connection status (1d92556)
+
 ## v0.9.8 (2026-12-30)
 
 **Features**
