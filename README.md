@@ -1,145 +1,77 @@
-<div align="center">
+# zdClash
 
-<img src="assets/images/icon.png" alt="FlClash" width="88">
+[简体中文](README_zh_CN.md) · [Releases](https://github.com/winterlzd/zdClash/releases) · [Issues](https://github.com/winterlzd/zdClash/issues) · [GPL-3.0](LICENSE)
 
-# FlClash
+zdClash is a proxy client for Android, Windows, macOS and Linux. It is an independent fork of
+[FlClash](https://github.com/concord-net/FlClash), based on [v0.9.7, commit 3bd22c49](https://github.com/concord-net/FlClash/commit/3bd22c49).
+It uses Flutter for the interface and [Concord](https://github.com/concord-net/concord) for Clash profiles, routing and connections.
 
-A multi-platform proxy client based on the Concord core. Simple to use, open source and ad-free.
+## Using the client
 
-**English** · [简体中文](README_zh_CN.md)
+Sign in with an account from a compatible Xboard service to sync your subscription. Select a proxy group and node before connecting. Available plans, device limits, traffic records and account actions depend on your provider.
 
-[![Release](https://img.shields.io/github/v/release/concord-net/FlClash?style=flat-square&label=release)](https://github.com/concord-net/FlClash/releases/latest)
-[![Downloads](https://img.shields.io/github/downloads/concord-net/FlClash/total?style=flat-square&logo=github)](https://github.com/concord-net/FlClash/releases)
-[![License](https://img.shields.io/github/license/concord-net/FlClash?style=flat-square)](LICENSE)
-[![Telegram](https://img.shields.io/badge/Telegram-channel-26A5E4?style=flat-square&logo=telegram&logoColor=white)](https://t.me/FlClash)
+- **Dashboard** — Open the layout control in the toolbar. Drag a module by its handle or use its switch to hide it. In wide windows, drag a module across the right column heading to move it between columns. Compact and wide layouts have separate saved settings. Reset restores the current layout. Connection status and subscription details stay available.
+- **Personal center** — View your plan, balance and expiry together. Expand passkeys, sessions, subscription tokens or reports to manage them. Keep subscription links private.
+- **Switch service endpoint** — Select the current domain at sign-in, in Settings or in the personal center. Confirming a change while signed in disconnects the proxy and signs you out.
+- **Android app routing** — On first launch, allow access to the installed app list to enable smart selection. The client identifies domestic apps locally and excludes them from the proxy. You can decline and configure routing later in App access control. The switch is saved immediately. Save changes to the app list before leaving the editor.
 
-[Website](https://concord-net.github.io/FlClash) · [Download](#download) · [Changelog](CHANGELOG.md) · [Build from source](#build-from-source)
+If a previous selection excluded ChatGPT, remove it from the bypass list or run smart selection again and save. Upgrading preserves manual lists.
 
-</div>
+## Tsubasa
 
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="snapshots/preview-dark.png">
-    <img alt="FlClash dashboard on a MacBook and a phone" src="snapshots/preview.png" width="92%">
-  </picture>
-</p>
+The shared core implements [Tsubasa v2](https://github.com/AFK-in-RL/tsubasa/blob/main/PROTOCOL.md) packet mode independently. Use a server configured to forward IPv4 packets, such as `tsubasa-tun` with a gateway. A relay forwarding to an unrelated UDP service cannot provide Internet access by itself.
 
-## Features
+Example node for a Clash profile
 
-- **One app for Android, Windows, macOS and Linux**, with x64 and ARM64 builds on the desktop.
-- **Concord core** with rule routing, proxy groups, latency tests, system proxy and TUN mode.
-- **Profiles** from a subscription link or a file, with a built-in editor, override scripts, and custom rules,
-  proxies and proxy groups.
-- **Live views** of connections, requests, DNS queries and logs.
-- **Material You design with Apple-style interaction**: dynamic color, light and dark themes, continuous corners,
-  sheets that snap between heights, and layouts that adapt from phones to desktops, built on the
-  [prism_ui](https://github.com/chen08209/prism_ui) component library.
-- **Backup and restore** through WebDAV or a local file.
-- **Platform touches**: a Quick Settings tile, per-app proxy and Android TV support on Android; a tray menu and
-  global hotkeys on the desktop.
-- **Open source and ad-free**, licensed under GPL-3.0.
-
-## Download
-
-Get the latest build from [GitHub Releases](https://github.com/concord-net/FlClash/releases/latest), or open the
-[website](https://concord-net.github.io/FlClash#download), which picks the right file for your device.
-
-| Platform | Packages | Notes |
-| --- | --- | --- |
-| Android | APK for `arm64` (arm64-v8a), `armv7` (armeabi-v7a) and `amd64` (x86_64) | Most phones use `arm64`. Also on the F-Droid repository below. |
-| Windows 10 and later | Installer (`.exe`) or portable `.zip`, for x64 and ARM64 | Pick ARM64 on Snapdragon and other ARM laptops. |
-| macOS 12 and later | DMG for Apple Silicon and Intel | Also on Homebrew. |
-| Linux | `.deb`, `.rpm` and AppImage, for x64 and ARM64 | See the tray note below. |
-
-<p>
-  <a href="https://chen08209.github.io/FlClash-fdroid-repo/repo?fingerprint=789D6D32668712EF7672F9E58DEEB15FBD6DCEEC5AE7A4371EA72F2AAE8A12FD"><img alt="Get it on F-Droid" src="snapshots/get-it-on-fdroid.svg" height="56"></a>
-  <a href="https://github.com/concord-net/FlClash/releases/latest"><img alt="Get it on GitHub" src="snapshots/get-it-on-github.svg" height="56"></a>
-</p>
-
-**Homebrew**
-
-```bash
-brew tap chen08209/tap
-brew install --cask flclash
+```yaml
+proxies:
+  - name: Home
+    type: tsubasa
+    server: server.example
+    port: 15300
+    password: 'replace-me'
+    ip: 10.9.0.2/24
+    dns: [1.1.1.1]
+    obfs: tls
+    udp: true
 ```
 
-**macOS first launch**
-
-The app is not notarized, so macOS refuses to open it the first time. After dragging it to Applications, run
-`xattr -dr com.apple.quarantine /Applications/FlClash*.app`, or choose Open Anyway under System Settings > Privacy &
-Security. Later updates install from inside the app.
-
-**Linux tray icon**
-
-The tray icon is a StatusNotifierItem. KDE Plasma, XFCE and most panels show it as is; GNOME needs the
-AppIndicator and KStatusNotifierItem Support extension.
-
-**Unattended desktop**
-
-FlClash starts the core only after the disclaimer is accepted. Where nobody can click it, such as a container, set
-`FLCLASH_ACCEPT_DISCLAIMER=1` in the app's environment to accept it on first launch.
-
-## Usage
-
-**Import a profile from a link.** Opening a link in this form imports the subscription into FlClash. The `clashmeta://`
-and `flclash://` schemes work the same way.
+Equivalent subscription entry
 
 ```text
-clash://install-config?url=<URL-encoded subscription link>
+tsubasa://replace-me@server.example:15300?obfs=tls&ip=10.9.0.2/24&dns=1.1.1.1#Home
 ```
 
-**Automate on Android.** Tasker, MacroDroid and similar apps can start, stop or toggle the proxy by starting an
-activity with one of these actions:
+Use your server's password and percent-encode special characters in links. `ip` is the assigned client address. For multi-client servers a subnet such as `10.9.0.0/24` selects a random host, reserving the first host for the gateway. Assign unique addresses to avoid collisions.
 
-```text
-com.follow.clash.action.START
-com.follow.clash.action.STOP
-com.follow.clash.action.TOGGLE
-```
+TCP and UDP travel inside an IPv4 tunnel over a single UDP path. `obfs` accepts `tls` (default), `random` or `none`. `tls` changes the packet prefix. It does not establish a TLS session or hide the server address. IPv6 payloads, streams, multipath, error recovery using FEC, relay chains, fake TCP and QUIC look are unsupported.
 
-From a computer, the same works over adb:
-
-```bash
-adb shell am start -a com.follow.clash.action.TOGGLE
-```
+Tsubasa resolves destination names through the tunnel. `dns` takes one to four IPv4 addresses reachable from the gateway, separated by commas in a link. The default is `1.1.1.1`. Failed lookups do not fall back to the device resolver. DNS on port 53 beyond the gateway is visible to the gateway and resolver. Use a trusted resolver inside the tunnel when available. A server hostname needs a separate lookup before connection. Set `server` to an IP address to avoid it. Panel profiles use DoH for bootstrap and domestic fallback. Traffic outside the proxy, including excluded apps, follows its own DNS settings. Share links contain the password.
 
 ## Build from source
 
-You need [Flutter](https://docs.flutter.dev/get-started/install) 3.50 (release builds use 3.50.3),
-[Go](https://go.dev/dl/) 1.27 and [Rust](https://rustup.rs/) installed through rustup. Each platform builds on its own
-host, except Android, which builds anywhere.
+Use Flutter 3.50.3, the [pinned Rust toolchain](concord/rust-toolchain.toml), the exact Go toolchain from [tsnet's go.mod](concord/crates/tsnet/go/go.mod) and a C compiler for the target. See [platform dependencies](.agents/project.md#build-dependencies). On Windows, use Git Bash for the preparation step.
 
 ```bash
-git clone --recursive https://github.com/concord-net/FlClash.git
-cd FlClash
+git clone https://github.com/winterlzd/zdClash.git
+cd zdClash
+git -c url.https://github.com/.insteadOf=git@github.com: submodule update --init --recursive
+bash tool/prepare_concord.sh
 flutter pub get
-dart run tool/package.dart android   # or windows, macos, linux
+dart tool/package.dart
 ```
 
-Packages land in `dist/`. The Go core and the Rust libraries are compiled as part of the Flutter build.
+The preparation script applies the tracked Tsubasa patch to the pinned Concord submodule. Run it after a fresh checkout or submodule update, before building or testing. It can be run repeatedly. CI runs it automatically. For Android, install the Android SDK and NDK and use `dart tool/package.dart android --arch arm64`. Packages go to `dist/`.
 
-| Platform | Also needed |
-| --- | --- |
-| Android | Android SDK with the NDK. Add `--arch arm64` to build a single ABI. |
-| Windows | GCC (MinGW-w64) for the core and [Inno Setup](https://jrsoftware.org/isinfo.php) 6 for the installer. |
-| macOS | Xcode and Node.js. The script installs `appdmg` through npm. |
-| Linux | Debian or Ubuntu. The script installs the build packages with apt and downloads `appimagetool`. |
+### Check Tsubasa interoperability
 
-Run `dart run tool/package.dart --help` for the remaining options, such as `--targets` to build only some package formats or `--dry-run` to list the files a run would write.
+With an upstream `tsubasa-server` executable on your `PATH`, run the following in Bash. The test starts the server on loopback with firewall changes disabled and sends UDP and TCP traffic to an in-memory echo server. The peer used during development was [9d26211](https://github.com/AFK-in-RL/tsubasa/commit/9d26211).
 
-## Support
+```bash
+cd concord
+TSUBASA_SERVER="$(command -v tsubasa-server)" cargo test --locked -p concord-config -p concord-proxy --lib tsubasa -- --include-ignored
+```
 
-Starring the repository is the easiest way to support the project. Questions and announcements go to the
-[Telegram channel](https://t.me/FlClash); bugs and feature requests go to
-[GitHub Issues](https://github.com/concord-net/FlClash/issues).
+## License and credits
 
-<a href="https://star-history.com/#concord-net/FlClash&Date">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=concord-net/FlClash&type=Date&theme=dark">
-    <img alt="Star history" src="https://api.star-history.com/svg?repos=concord-net/FlClash&type=Date" width="640">
-  </picture>
-</a>
-
-## License
-
-FlClash is released under the [GPL-3.0 license](LICENSE).
+zdClash is distributed under the [GNU General Public License v3.0](LICENSE). Credit goes to the FlClash contributors, the Concord team and [prism_ui](https://github.com/chen08209/prism_ui). Third-party components retain their own licenses. The Tsubasa implementation follows the public wire specification and does not bundle the upstream Go implementation.
