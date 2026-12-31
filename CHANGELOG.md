@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.9.10 (2026-12-30)
+
+**Bug Fixes**
+
+- **core** Fix use-after-free vulnerabilities in the JavaScript engine used by profile and HTTP scripts (RUSTSEC-2026-0709). (6f50632)
+
 ## v0.9.9 (2026-12-30)
 
 **Features**

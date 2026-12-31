@@ -2,6 +2,24 @@
   "schemaVersion": 2,
   "versions": [
     {
+      "version": "0.9.10",
+      "tag": "v0.9.10",
+      "date": "2026-12-30",
+      "prerelease": false,
+      "groups": [
+        {
+          "type": "fix",
+          "entries": [
+            {
+              "id": "6f50632",
+              "scope": "core",
+              "text": "Fix use-after-free vulnerabilities in the JavaScript engine used by profile and HTTP scripts (RUSTSEC-2026-0709)."
+            }
+          ]
+        }
+      ]
+    },
+    {
       "version": "0.9.9",
       "tag": "v0.9.9",
       "date": "2026-12-30",
