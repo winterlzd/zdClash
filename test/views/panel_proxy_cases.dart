@@ -189,50 +189,88 @@ extension on _PanelHarness {
         await tester.binding.handlePopRoute();
         await tester.pump(const Duration(seconds: 31));
         await tester.pumpAndSettle();
-        expect(find.byType(ProxyCard), findsNWidgets(3));
-        for (final name in ['日本-GCP', '台湾-GCP', '美国直连']) {
-          expect(find.text(name), findsOneWidget);
-        }
+        expect(find.byType(ProxyCard), findsNWidgets(6));
+        expect(find.text('日本-GCP'), findsNothing);
+        expect(find.text('日本 电信直连'), findsOneWidget);
       },
     );
 
-    testWidgets('subscription alone keeps both US routes and Brutal choices', (
+    testWidgets('subscription names alone never create machine bindings', (
       tester,
     ) async {
-      const routes = ['美国直连', '美国优化联通'];
       await pump(
         tester,
         proxies: true,
-        choices: [
-          for (final route in routes) ...[
-            Proxy(name: '🇺🇸 $route vless', type: 'Vless'),
-            Proxy(
-              name: '[vless]🇺🇸 $route vless MUX + Brutal TCP',
-              type: 'Vless',
-            ),
-            Proxy(name: '$route hy2', type: 'Hysteria2'),
-          ],
+        choices: const [
+          Proxy(name: '🇺🇸 美国直连 vless', type: 'Vless'),
+          Proxy(name: '[vless]🇺🇸 美国直连 vless MUX + Brutal TCP', type: 'Vless'),
+          Proxy(name: '美国直连 hy2', type: 'Hysteria2'),
         ],
       );
       api.nodes = [];
       await press(tester, '代理');
-      expect(find.byType(ProxyCard), findsNWidgets(2));
-      for (final route in routes) {
-        final card = find.ancestor(
-          of: find.text(route),
-          matching: find.byType(ProxyCard),
-        );
-        await tester.tap(
-          find.descendant(of: card, matching: find.text('VLESS')),
-        );
-        await tester.pumpAndSettle();
-        await press(tester, 'VLESS Brutal');
-        expect(action.calls.last, (
-          'Main',
-          '[vless]🇺🇸 $route vless MUX + Brutal TCP',
-        ));
-      }
+      expect(find.byType(ProxyCard), findsNWidgets(3));
+      expect(find.text('美国直连'), findsNothing);
     });
+
+    testWidgets(
+      'Xboard bindings track Tsubasa, new nodes and machine renames',
+      (tester) async {
+        await pump(
+          tester,
+          proxies: true,
+          choices: const [
+            Proxy(name: '美国 2', type: 'Vless'),
+            Proxy(name: '美国 2 Hysteria2', type: 'Hysteria2'),
+            Proxy(name: '美国 2 Tsubasa', type: 'Tsubasa'),
+            Proxy(name: 'New line', type: 'Trojan'),
+          ],
+        );
+        api.bound = false;
+        api.nodes = [
+          for (final (id, name, type) in [
+            (2, '美国 2', 'vless'),
+            (46, '美国 2 Hysteria2', 'hysteria'),
+            (47, '美国 2 Tsubasa', 'tsubasa'),
+          ])
+            {
+              'id': id,
+              'name': name,
+              'type': type,
+              'machine_id': 4,
+              'machine_name': '美国服务器',
+              'protocol_tags': [if (id == 2) 'Reality'],
+            },
+        ];
+        await press(tester, '代理');
+        expect(find.byType(ProxyCard), findsNWidgets(2));
+        expect(find.text('美国服务器'), findsOneWidget);
+        expect(find.text('美国 2'), findsNothing);
+        await press(tester, 'VLESS Reality');
+        await press(tester, 'Tsubasa');
+        expect(action.calls.last, ('Main', '美国 2 Tsubasa'));
+        api.nodes.add({
+          'id': 88,
+          'name': 'New line',
+          'type': 'trojan',
+          'machine_id': 4,
+        });
+        for (final node in api.nodes) {
+          node['machine_name'] = 'Edge A';
+        }
+        await tester.pump(const Duration(seconds: 31));
+        await tester.pumpAndSettle();
+        expect(find.byType(ProxyCard), findsOneWidget);
+        expect(find.text('Edge A'), findsOneWidget);
+        expect(
+          tester.widget<ProtocolPicker>(find.byType(ProtocolPicker)).options,
+          ['VLESS Reality', 'Hysteria2', 'Tsubasa', 'Trojan'],
+        );
+        await press(tester, 'Tsubasa');
+        await press(tester, 'Trojan');
+        expect(action.calls.last, ('Main', 'New line'));
+      },
+    );
 
     testWidgets('VLESS transports stay selectable within each bound machine', (
       tester,
@@ -258,8 +296,7 @@ extension on _PanelHarness {
               'machine_id': machine + 11,
               'machine_name': name,
               if (i == 0) 'protocol_tags': ['Reality'],
-              if (i == 1 && machine == 0)
-                'protocol_tags': ['Brutal', 'Reality'],
+              if (i == 1) 'protocol_tags': ['Brutal', 'Reality'],
               if (i >= 2) 'tags': ['ws'],
             },
       ];
@@ -306,6 +343,46 @@ extension on _PanelHarness {
       await press(tester, '代理');
       expect(find.text('Edge'), findsNWidgets(2));
       expect(find.byType(ProxyCard), findsNWidgets(2));
+    });
+
+    testWidgets('ambiguous and incomplete bindings cannot absorb a proxy', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        proxies: true,
+        choices: const [
+          Proxy(name: 'Line', type: 'Vless'),
+          Proxy(name: 'line', type: 'Hysteria2'),
+          Proxy(name: 'Stale', type: 'Trojan'),
+          Proxy(name: 'Duplicate', type: 'Vless'),
+          Proxy(name: 'Unnamed', type: 'Tsubasa'),
+        ],
+      );
+      api.bound = false;
+      api.nodes = [
+        for (final (id, name, type) in [
+          (1, 'Line', 'vless'),
+          (2, 'line', 'hysteria'),
+          (3, 'Stale', 'tsubasa'),
+          (4, 'Duplicate', 'vless'),
+          (5, 'Duplicate', 'vless'),
+          (6, 'Unnamed', 'tsubasa'),
+        ])
+          {
+            'id': id,
+            'name': name,
+            'type': type,
+            if (id == 2) 'version': 2,
+            'machine_id': 9,
+            if (id != 6) 'machine_name': 'Edge',
+          },
+      ];
+      await press(tester, '代理');
+      expect(find.byType(ProxyCard), findsNWidgets(4));
+      for (final title in ['Edge', 'Stale', 'Duplicate', 'Unnamed']) {
+        expect(find.text(title), findsOneWidget);
+      }
     });
   }
 }

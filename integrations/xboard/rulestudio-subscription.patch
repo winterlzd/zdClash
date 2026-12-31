@@ -1,0 +1,13 @@
+--- a/plugins/RuleStudio/routes/api.php
++++ b/plugins/RuleStudio/routes/api.php
+@@ -202,7 +202,9 @@
+     $allowedRegions = $resolved['allowed_regions'];
+
+     $subUser = SubTokenService::buildVirtualUser($parent, $tok);
+-    $servers = ServerService::getAvailableServers($parent);
++    $peerUser = clone $subUser;
++    $peerUser->id = (int) $tok->virtual_uid;
++    $servers = ServerService::getAvailableServers($peerUser);
+
+     if (!empty($allowedRegions)) {
+         $servers = array_values(array_filter(

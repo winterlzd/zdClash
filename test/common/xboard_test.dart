@@ -362,6 +362,7 @@ void main() {
         expect(request.uri.queryParameters, {
           'token': 'x',
           'flag': 'clashmeta',
+          'zdclash': '1',
         });
       }
       for (final url in [

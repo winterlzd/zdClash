@@ -359,7 +359,11 @@ class Xboard {
     final response = await _request(
       '',
       subscription: uri.replace(
-        queryParameters: {...uri.queryParameters, 'flag': 'clashmeta'},
+        queryParameters: {
+          ...uri.queryParameters,
+          'flag': 'clashmeta',
+          'zdclash': '1',
+        },
       ),
     );
     final bytes = response.data;

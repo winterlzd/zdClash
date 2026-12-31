@@ -1,0 +1,37 @@
+--- a/app/Protocols/ClashMeta.php
++++ b/app/Protocols/ClashMeta.php
+@@ -141,6 +141,14 @@
+         ],
+     ];
+
++    protected function filterByAllowedProtocols(): void
++    {
++        if (request()->query('zdclash') === '1') {
++            $this->allowedProtocols[] = Server::TYPE_TSUBASA;
++        }
++        parent::filterByAllowedProtocols();
++    }
++
+     public function handle()
+     {
+         $servers = $this->servers;
+@@ -154,6 +162,19 @@
+         $proxies = [];
+
+         foreach ($servers as $item) {
++            if ($item['type'] === Server::TYPE_TSUBASA) {
++                $proxy[] = [
++                    'name' => $item['name'],
++                    'type' => 'tsubasa',
++                    'server' => $item['host'],
++                    'port' => (int) $item['port'],
++                    'password' => $item['password'],
++                    'ip' => $item['tun_ip'],
++                    'obfs' => 'tls',
++                    'udp' => true,
++                ];
++                $proxies[] = $item['name'];
++            }
+             if ($item['type'] === Server::TYPE_SHADOWSOCKS) {
+                 array_push($proxy, self::buildShadowsocks($item['password'], $item));
+                 array_push($proxies, $item['name']);

@@ -1,16 +1,15 @@
 part of 'panel.dart';
 
-final _flagPrefix = RegExp(r'^[\u{1F1E6}-\u{1F1FF}]{2}\s*', unicode: true);
 final _subscriptionPrefix = RegExp(
-  r'^\[([a-z0-9]+)\]\s*',
+  r'^\[(hy|hy2|vless|ss|vmess|trojan|tuic|socks|anytls)\]',
   caseSensitive: false,
 );
-String _nodeKey(String name) =>
-    name.trim().replaceFirst(_flagPrefix, '').trim().toLowerCase();
 
 String _protocol(String type) => switch (type.toLowerCase()) {
   'hysteria2' || 'hy2' => 'Hysteria2',
   'hysteria' || 'hy' => 'Hysteria',
+  'socks' || 'socks5' => 'SOCKS5',
+  'anytls' => 'AnyTLS',
   'vless' => 'VLESS',
   'vmess' => 'VMess',
   'ss' || 'shadowsocks' => 'Shadowsocks',
@@ -26,7 +25,9 @@ final _tagSeparator = RegExp('[^a-z0-9]+');
 
 String _protocolSuffix(_Server server) {
   final tags =
-      server.node['protocol_tags'] ?? server.telemetry['protocol_tags'];
+      server.node['protocol_tags'] ??
+      server.telemetry['protocol_tags'] ??
+      server.node['tags'];
   const labels = {
     'brutal': 'Brutal',
     'websocket': 'WebSocket',
@@ -38,13 +39,11 @@ String _protocolSuffix(_Server server) {
     'reality': 'Reality',
     'mux': 'MUX',
   };
-  for (final source in [tags, server.node['tags'], server.name]) {
-    final text = source is List ? source.whereType<String>().join(' ') : source;
-    if (text is! String || text.isEmpty) continue;
-    final words = text.toLowerCase().split(_tagSeparator);
-    for (final entry in labels.entries) {
-      if (words.contains(entry.key)) return ' ${entry.value}';
-    }
+  final text = tags is List ? tags.whereType<String>().join(' ') : tags;
+  if (text is! String || text.isEmpty) return '';
+  final words = text.toLowerCase().split(_tagSeparator);
+  for (final entry in labels.entries) {
+    if (words.contains(entry.key)) return ' ${entry.value}';
   }
   return '';
 }
@@ -57,21 +56,6 @@ class _Machine {
   final String title;
   final variants = <String, _Variant>{};
 
-  static final _legacyRoute = RegExp(
-    r'^(美国直连|美国优化联通|日本|台湾)(?:-gcp)?(?:[\s|·_/-]+'
-    r'(?:vless|hy2|hysteria2|trojan|vmess|ss|tuic|tsubasa)(?:[\s+·_/-]+(?:mux|brutal|tcp|reality|ws|websocket|grpc|xhttp|h2|httpupgrade))*)?$',
-  );
-
-  static String? _legacyTitle(String name) {
-    final key = _nodeKey(_nodeKey(name).replaceFirst(_subscriptionPrefix, ''));
-    if (key == '日本 电信直连') return '日本-GCP';
-    final route = _legacyRoute.firstMatch(key)?[1];
-    return switch (route) {
-      '日本' || '台湾' => '$route-GCP',
-      _ => route,
-    };
-  }
-
   static ({String key, String title}) bindingOf(_Server server) {
     final independent = (key: 'node:${server.id}', title: server.name);
     for (final row in [server.node, server.telemetry]) {
@@ -79,16 +63,16 @@ class _Machine {
         continue;
       }
       final machine = panelMap(row['machine']);
-      final id = int.tryParse('${row['machine_id'] ?? machine['id']}');
+      final rawId = row.containsKey('machine_id')
+          ? row['machine_id']
+          : machine['id'];
+      final id = int.tryParse('$rawId');
       if (id == null || id <= 0) return independent;
-      final name = (row['machine_name'] ?? machine['name'])?.toString().trim();
-      return (
-        key: 'machine:$id',
-        title: name == null || name.isEmpty ? server.name : name,
-      );
+      final name = row['machine_name'] ?? machine['name'];
+      if (name is! String || name.trim().isEmpty) return independent;
+      return (key: 'machine:$id', title: name);
     }
-    final title = _legacyTitle(server.name);
-    return title == null ? independent : (key: 'legacy:$title', title: title);
+    return independent;
   }
 
   void add(Proxy proxy, _Server server) {
@@ -147,7 +131,7 @@ class _PanelProxiesState extends ConsumerState<_PanelProxies>
   void _index(List<_Server> nodes) {
     final index = <String, _Server?>{};
     for (final node in nodes) {
-      final key = _nodeKey(node.name);
+      final key = node.name;
       index[key] = index.containsKey(key) ? null : node;
     }
     setState(() {
@@ -157,16 +141,23 @@ class _PanelProxiesState extends ConsumerState<_PanelProxies>
   }
 
   _Server? _lookup(Proxy proxy) {
-    final key = _nodeKey(proxy.name);
-    if (_byName.containsKey(key)) return _byName[key];
-    final prefix = _subscriptionPrefix.firstMatch(key);
-    if (prefix != null) {
-      if (_protocol(prefix[1]!) != _protocol(proxy.type)) return null;
-      final bare = _nodeKey(key.substring(prefix.end));
-      if (_byName.containsKey(bare)) return _byName[bare];
+    var name = proxy.name;
+    final protocol = _protocol(proxy.type);
+    if (!_byName.containsKey(name)) {
+      final prefix = _subscriptionPrefix.firstMatch(name);
+      if (prefix == null || _protocol(prefix[1]!) != protocol) return null;
+      name = name.substring(prefix.end);
     }
-    if (_Machine._legacyTitle(key) == null) return null;
-    return _Server({'name': proxy.name, 'type': proxy.type}, const {}, 0);
+    final server = _byName[name];
+    if (server == null) return null;
+    final type = server.node['type'];
+    if (type is! String) return server;
+    final matches = switch ((type.toLowerCase(), server.node['version'])) {
+      ('hysteria', 2 || '2') => protocol == 'Hysteria2',
+      ('hysteria', null) => protocol == 'Hysteria' || protocol == 'Hysteria2',
+      _ => _protocol(type) == protocol,
+    };
+    return matches ? server : null;
   }
 
   @override
