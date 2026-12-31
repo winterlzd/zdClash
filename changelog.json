@@ -2,6 +2,29 @@
   "schemaVersion": 2,
   "versions": [
     {
+      "version": "0.9.12",
+      "tag": "v0.9.12",
+      "date": "2026-12-31",
+      "prerelease": false,
+      "groups": [
+        {
+          "type": "feat",
+          "entries": [
+            {
+              "id": "458d0ab",
+              "scope": "panel",
+              "text": "Refresh subscriptions and check for updates together, notify once per version and download verified packages in About."
+            },
+            {
+              "id": "a651c66",
+              "scope": "tsubasa",
+              "text": "Enable Stream Mode by default with FEC recovery, retransmission and packet fallback for older servers."
+            }
+          ]
+        }
+      ]
+    },
+    {
       "version": "0.9.11",
       "tag": "v0.9.11",
       "date": "2026-12-30",

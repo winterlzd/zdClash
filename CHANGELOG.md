@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.9.12 (2026-12-31)
+
+**Features**
+
+- **panel** Refresh subscriptions and check for updates together, notify once per version and download verified packages in About. (458d0ab)
+- **tsubasa** Enable Stream Mode by default with FEC recovery, retransmission and packet fallback for older servers. (a651c66)
+
 ## v0.9.11 (2026-12-30)
 
 **Features**
