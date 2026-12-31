@@ -55,7 +55,13 @@ class Request {
       };
       return client;
     });
-    releaseDio = Dio(BaseOptions(headers: {'User-Agent': browserUa}));
+    releaseDio = Dio(
+      BaseOptions(
+        headers: {'User-Agent': browserUa},
+        connectTimeout: downloadTimeoutDuration,
+        receiveTimeout: downloadTimeoutDuration,
+      ),
+    );
     releaseDio.httpClientAdapter = _OverridesAwareAdapter(_verifyingClient);
   }
 
@@ -196,14 +202,16 @@ class Request {
   }
 
   /// The release page redirect still answers once the hourly API quota is spent.
-  Future<Map<String, dynamic>> latestRelease() async {
+  Future<Map<String, dynamic>> latestRelease({CancelToken? cancelToken}) async {
     try {
       final response = await dio.get<Map<String, dynamic>>(
         'https://api.github.com/repos/$repository/releases/latest',
+        cancelToken: cancelToken,
         options: Options(responseType: ResponseType.json),
       );
       return response.data!;
     } on DioException catch (error) {
+      if (CancelToken.isCancel(error)) rethrow;
       commonPrint.log(
         'latest release API failed: ${compactError(error)}',
         logLevel: LogLevel.warning,
@@ -211,6 +219,7 @@ class Request {
     }
     final response = await dio.get<void>(
       'https://github.com/$repository/releases/latest',
+      cancelToken: cancelToken,
       options: Options(
         followRedirects: false,
         validateStatus: (status) => status != null && status < 400,

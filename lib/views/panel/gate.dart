@@ -24,6 +24,9 @@ class PanelGate extends ConsumerStatefulWidget {
 }
 
 class _PanelGateState extends ConsumerState<PanelGate> {
+  static const _interval = Duration(hours: 5);
+  DateTime? _due;
+  late final AppLifecycleListener _lifecycle;
   late final _api = widget.createClient?.call() ?? Xboard();
   late final PanelProfile _profile;
   Timer? _timer;
@@ -38,18 +41,39 @@ class _PanelGateState extends ConsumerState<PanelGate> {
   void initState() {
     super.initState();
     _profile = PanelProfile(ProviderScope.containerOf(context, listen: false));
+    _lifecycle = AppLifecycleListener(
+      onResume: () {
+        if (_due case final time? when !DateTime.now().isBefore(time)) {
+          _automatic();
+        }
+      },
+    );
     _api.onExpired = () => unawaited(_logout(expired: true));
     ref.listenManual(initProvider, (_, ready) {
-      if (ready) unawaited(_restore());
+      if (ready && _due == null) {
+        unawaited(_restore());
+        _automatic();
+      }
     }, fireImmediately: true);
   }
 
   @override
   void dispose() {
+    _lifecycle.dispose();
     _timer?.cancel();
     _api.onExpired = null;
     _api.close();
     super.dispose();
+  }
+
+  void _automatic() {
+    _timer?.cancel();
+    _due = DateTime.now().add(_interval);
+    _timer = Timer(_interval, _automatic);
+    if (!_restoring && _api.session != null) unawaited(_sync());
+    scheduleMicrotask(() {
+      if (mounted) unawaited(ref.read(panelReleaseProvider.notifier).check());
+    });
   }
 
   Future<void> _restore() async {
@@ -144,7 +168,6 @@ class _PanelGateState extends ConsumerState<PanelGate> {
 
   Future<void> _logout({bool expired = false}) async {
     if (!mounted || (!expired && _api.session == null)) return;
-    _timer?.cancel();
     unawaited(_api.logout());
     Navigator.of(context).popUntil((route) => route.isFirst);
     setState(() {
@@ -170,7 +193,6 @@ class _PanelGateState extends ConsumerState<PanelGate> {
     var session = _api.session;
     if (_busy || session == null) return;
     final selected = switching ? id : session.subId;
-    _timer?.cancel();
     setState(() {
       _busy = true;
       _failure = null;
@@ -192,14 +214,18 @@ class _PanelGateState extends ConsumerState<PanelGate> {
         throw PanelRequestFailure(session.host, PanelIssue.response);
       }
       final tokens = panelMap(values[3]);
+      final main = panelMap(values[1]);
+      if (!main.containsKey('plan') ||
+          main['plan'] != null &&
+              selected == null &&
+              (main['subscribe_url'] is! String ||
+                  main['subscribe_url'] == '')) {
+        throw PanelRequestFailure(session.host, PanelIssue.response);
+      }
       if (selected != null && tokens['tokens'] is! List) {
         throw const PanelFailure();
       }
-      final subscriptions = PanelSubscriptions(
-        panelMap(values[1]),
-        tokens,
-        selected,
-      );
+      final subscriptions = PanelSubscriptions(main, tokens, selected);
       if (switching && subscriptions.unavailable) throw const PanelFailure();
       final sub = subscriptions.subscription;
       if (switching) {
@@ -238,7 +264,6 @@ class _PanelGateState extends ConsumerState<PanelGate> {
     } finally {
       if (mounted && _api.session == session) {
         setState(() => _busy = false);
-        if (!skipSetup) _timer = Timer(const Duration(minutes: 20), _sync);
       }
     }
   }

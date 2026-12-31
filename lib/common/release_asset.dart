@@ -103,7 +103,27 @@ String updateAssetName(String tag, SelfUpdateAsset asset) {
     arch: asset.arch,
     form: asset.form,
     extension: asset.extension,
-  );
+  ).replaceFirst('$releaseFilePrefix-', 'zdClash-');
+}
+
+SelfUpdateAsset? downloadAssetFor(Abi abi) {
+  if (abi == Abi.linuxArm64 || abi == Abi.linuxX64) {
+    return (
+      os: ReleaseOs.linux,
+      arch: abi == Abi.linuxArm64 ? ReleaseArch.arm64 : ReleaseArch.amd64,
+      form: null,
+      extension: 'AppImage',
+    );
+  }
+  if (abi == Abi.windowsArm64 || abi == Abi.windowsX64) {
+    return (
+      os: ReleaseOs.windows,
+      arch: abi == Abi.windowsArm64 ? ReleaseArch.arm64 : ReleaseArch.amd64,
+      form: ReleaseForm.portable,
+      extension: 'zip',
+    );
+  }
+  return selfUpdateAssetFor(abi, replaceable: true);
 }
 
 /// False for a tag such as `nightly`, `v1.2.0-beta-1` or a stable rebuild
@@ -112,7 +132,8 @@ bool namesReleaseFiles(String tag) =>
     _version.hasMatch(releaseVersionOfTag(tag));
 
 String updateChecksumsName(String tag) {
-  return releaseChecksumsName(releaseVersionOfTag(tag));
+  _checkedVersion(releaseVersionOfTag(tag));
+  return 'SHA256SUMS';
 }
 
 final _checksumLine = RegExp(r'^([0-9a-fA-F]{64}) [ *](.+)$');

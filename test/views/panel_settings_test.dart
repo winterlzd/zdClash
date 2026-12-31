@@ -51,7 +51,12 @@ class _Api extends Xboard {
     if (endpoint == 'sub-tokens' && offline) throw const PanelFailure();
     final value = switch (endpoint) {
       'info' => {'email': 'user@example.org'},
-      'getSubscribe' => {'transfer_enable': 2048, 'u': 100, 'd': 200},
+      'getSubscribe' => {
+        'plan': null,
+        'transfer_enable': 2048,
+        'u': 100,
+        'd': 200,
+      },
       'sub-tokens' => {
         'tokens': [
           {
@@ -271,7 +276,9 @@ void main() {
     expect(PanelSession.decode(value)?.subId, 8);
     expect(value, isNot(contains('tablet')));
     api.usage = 256;
-    await tester.pump(const Duration(minutes: 20));
+    await tester.pump(const Duration(hours: 4, minutes: 59));
+    expect(account().subscriptions!.remaining, 384);
+    await tester.pump(const Duration(minutes: 1));
     await tester.pumpAndSettle();
     expect(account().subscriptions!.remaining, 256);
     api.revoked = true;
@@ -376,6 +383,8 @@ void main() {
         buildNumber: '2',
       );
       await tap(tester, '关于');
+      expect(find.text('检查更新'), findsOneWidget);
+      expect(find.text('GitHub Releases'), findsOneWidget);
       expect(find.text('v1.2.3'), findsOneWidget);
       expect(find.text('v0.9.7 · 3bd22c49'), findsOneWidget);
       expect(find.textContaining('衍生自开源项目 FlClash'), findsOneWidget);

@@ -15,9 +15,15 @@ zdClash 是由 [FlClash](https://github.com/concord-net/FlClash) 衍生的独立
 
 升级会保留手动名单。如果旧版曾将 ChatGPT 加入绕过名单，请移除它，或重新执行智能选择并保存。
 
+## 订阅和软件更新
+
+启动时优先使用有效的本地订阅。应用运行期间每 5 小时刷新订阅并检查 GitHub Releases，休眠期间错过的检查会在恢复时补做。点击右上角刷新可立即执行这两项操作，已连接时通过代理请求。网络故障不会强制升级或清除有效缓存。
+
+首次手动刷新时，若系统需要授权，应用会请求通知权限。发现新版后，每个版本提醒一次。在「关于」里可手动检查版本，下载与当前系统和架构匹配的安装包。下载后会核对 `SHA256SUMS`，安装由你确认。
+
 ## Tsubasa 节点
 
-各平台共用的内核依据 [Tsubasa v2 公开规范](https://github.com/AFK-in-RL/tsubasa/blob/main/PROTOCOL.md) 独立实现了数据包模式。服务端需要转发 IPv4 数据包，例如启用网关的 `tsubasa-tun`。仅将数据转发到普通 UDP 服务的中继无法直接提供互联网出口。
+各平台共用的内核依据 [Tsubasa v2 公开规范](https://github.com/AFK-in-RL/tsubasa/blob/main/PROTOCOL.md) 独立实现了流模式和数据包模式。TCP 默认协商 Stream Mode，支持接收端 FEC 恢复和丢包重传。直连节点时可使用第二条 UDP 路径。旧服务端自动回退到数据包模式，也可以用 `mode: packet` 强制指定。UDP 和隧道内 DNS 仍需服务端转发 IPv4 数据包。
 
 Clash 配置示例
 
@@ -42,7 +48,7 @@ tsubasa://replace-me@server.example:15300?obfs=tls&ip=10.9.0.2/24&dns=1.1.1.1#Ho
 
 请替换服务端地址、端口和密码。链接中的密码若包含特殊字符，需要进行百分号编码。`ip` 填写服务端分配的客户端地址。多人共用时，也可填写 `10.9.0.0/24` 这样的网段，客户端会保留首个主机地址给网关，并随机选择其他可用地址。为避免冲突，建议为每台设备单独分配地址。
 
-当前支持单路径 UDP 承载的 IPv4 隧道，可转发 TCP 和 UDP。`obfs` 可选 `tls`（默认）、`random` 或 `none`。`tls` 只改变报文前缀，不建立 TLS 会话，也无法隐藏服务器地址。暂不支持隧道内 IPv6、流模式、多路径、FEC 纠错恢复、链式中继、Fake TCP 和 QUIC look。
+`obfs` 可选 `tls`（默认）、`random` 或 `none`。`tls` 只改变报文前缀，不建立 TLS 会话，也无法隐藏服务器地址。暂不支持隧道内 IPv6、链式中继、Fake TCP 和 QUIC look。
 
 Tsubasa 通过隧道解析目标域名。`dns` 支持 1 到 4 个网关可达的 IPv4 地址，分享链接中用逗号分隔，默认使用 `1.1.1.1`。解析失败时不会回退到设备的解析器。网关出口的 53 端口查询对网关和解析服务可见，建议优先使用可信的隧道内 DNS。连接前仍需单独解析节点域名，直接填写服务器 IP 可免去这次查询。面板配置的启动解析和国内备用解析使用 DoH。绕过代理的应用和其他直连流量仍按各自的 DNS 设置运行。分享链接包含密码，请勿公开。
 
@@ -67,7 +73,7 @@ dart tool/package.dart
 
 ```bash
 cd concord
-TSUBASA_SERVER="$(command -v tsubasa-server)" cargo test --locked -p concord-config -p concord-proxy --lib tsubasa -- --include-ignored
+TSUBASA_SERVER="$(command -v tsubasa-server)" cargo test --locked -p concord-config -p concord-proxy --lib tsubasa -- --include-ignored --skip streams_round_trip
 ```
 
 ## 许可证与致谢

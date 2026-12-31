@@ -1,5 +1,49 @@
 part of '../action.dart';
 
+typedef ReleaseStatus = ({String? tag, bool checking, bool failed});
+
+@Riverpod(keepAlive: true)
+UpdateNotifications updateNotifications(Ref ref) => UpdateNotifications();
+
+@Riverpod(keepAlive: true)
+class PanelRelease extends _$PanelRelease {
+  @override
+  ReleaseStatus build() => (tag: null, checking: false, failed: false);
+
+  Future<void> check({bool refresh = false}) async {
+    final notifications = ref.read(updateNotificationsProvider);
+    if (refresh) unawaited(notifications.requestOnce());
+    if (state.checking) return;
+    state = (tag: state.tag, checking: true, failed: false);
+    final token = CancelToken();
+    try {
+      final release = await request
+          .latestRelease(cancelToken: token)
+          .timeout(downloadTimeoutDuration);
+      if (!ref.mounted) return;
+      final tag = release['tag_name'] as String;
+      final version = ReleaseVersion.tryParse(tag);
+      if (version == null ||
+          version.isPrerelease ||
+          !version.isPublished ||
+          version.toString() != tag ||
+          release['draft'] == true ||
+          release['prerelease'] == true) {
+        throw const FormatException();
+      }
+      final installed = installedReleaseVersion(
+        globalState.packageInfo.version,
+      );
+      state = (tag: tag, checking: false, failed: false);
+      if (version > installed) unawaited(notifications.announce(tag));
+    } catch (_) {
+      if (ref.mounted) state = (tag: state.tag, checking: false, failed: true);
+    } finally {
+      token.cancel();
+    }
+  }
+}
+
 @Riverpod(keepAlive: true)
 class UpdateAction extends _$UpdateAction {
   CancelToken? _cancelToken;
@@ -12,8 +56,6 @@ class UpdateAction extends _$UpdateAction {
   set _state(UpdateState value) =>
       ref.read(appUpdateStateProvider.notifier).value = value;
 
-  /// The only way in: whatever is already going on answers it, so there is
-  /// never a second request, prompt or download.
   Future<UpdateCheckOutcome> checkUpdate({bool user = false}) {
     switch (_state) {
       case UpdateChecking(user: final asked):
@@ -193,12 +235,29 @@ class UpdateAction extends _$UpdateAction {
     unawaited(openReleasePage(tag));
   }
 
+  Future<void> downloadLatest() async {
+    if (_state is! UpdateIdle) return;
+    final tag = ref.read(panelReleaseProvider).tag;
+    if (tag == null) return;
+    final asset = downloadAsset;
+    if (asset == null) return _openReleasePage(tag);
+    await _download(
+      tag,
+      updateAssetName(tag, asset),
+      saveOnly: selfUpdateAsset == null,
+    );
+  }
+
   /// Called only from `Idle`, or from the test fetch that holds `Checking`.
-  Future<void> _download(String tag, String name) async {
+  Future<void> _download(
+    String tag,
+    String name, {
+    bool saveOnly = false,
+  }) async {
     final cancelToken = CancelToken();
     _cancelToken = cancelToken;
     _state = UpdateDownloading(tag);
-    dialogs.showBanner(currentAppLocalizations.updateDownloadStarted);
+    dialogs.showBanner(currentAppLocalizations.downloadingUpdate);
     try {
       final directory = await appPath.updateDirPath;
       await clearUpdateDownloads();
@@ -217,6 +276,18 @@ class UpdateAction extends _$UpdateAction {
           _state = UpdateDownloading(tag, received: received, total: total);
         },
       );
+      if (saveOnly) {
+        if (cancelToken.cancelError case final cancelled?) throw cancelled;
+        if (await picker.saveFileWithPath(name, path) != null) {
+          dialogs.showBanner(
+            currentAppLocalizations.updateReady,
+            level: BannerLevel.success,
+          );
+        }
+        await clearUpdateDownloads();
+        _state = const UpdateIdle();
+        return;
+      }
       final ready = switch (macosAppUpdate) {
         final macos? => await macos.stage(path, directory),
         null => path,

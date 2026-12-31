@@ -17,26 +17,26 @@ void main() {
     test('names the APK built for the running ABI', () {
       expect(
         nameOn(Abi.androidArm64, replaceable: false),
-        'FlClash-0.9.4-android-arm64.apk',
+        'zdClash-0.9.4-android-arm64.apk',
       );
       expect(
         nameOn(Abi.androidArm, replaceable: false),
-        'FlClash-0.9.4-android-armv7.apk',
+        'zdClash-0.9.4-android-armv7.apk',
       );
       expect(
         nameOn(Abi.androidX64, replaceable: false),
-        'FlClash-0.9.4-android-amd64.apk',
+        'zdClash-0.9.4-android-amd64.apk',
       );
     });
 
     test('names the Windows installer only for an installed build', () {
       expect(
         nameOn(Abi.windowsX64, replaceable: true),
-        'FlClash-0.9.4-windows-amd64-setup.exe',
+        'zdClash-0.9.4-windows-amd64-setup.exe',
       );
       expect(
         nameOn(Abi.windowsArm64, replaceable: true),
-        'FlClash-0.9.4-windows-arm64-setup.exe',
+        'zdClash-0.9.4-windows-arm64-setup.exe',
       );
       expect(nameOn(Abi.windowsX64, replaceable: false), isNull);
     });
@@ -44,19 +44,27 @@ void main() {
     test('names the macOS dmg only for a bundle the updater can replace', () {
       expect(
         nameOn(Abi.macosArm64, replaceable: true),
-        'FlClash-0.9.4-macos-arm64.dmg',
+        'zdClash-0.9.4-macos-arm64.dmg',
       );
       expect(
         nameOn(Abi.macosX64, replaceable: true),
-        'FlClash-0.9.4-macos-amd64.dmg',
+        'zdClash-0.9.4-macos-amd64.dmg',
       );
       expect(nameOn(Abi.macosArm64, replaceable: false), isNull);
     });
 
-    test('leaves Linux to the release page', () {
+    test('offers standalone downloads for Linux and portable Windows', () {
       for (final abi in [Abi.linuxX64, Abi.linuxArm64]) {
         expect(nameOn(abi, replaceable: true), isNull);
+        expect(
+          updateAssetName('v0.9.4', downloadAssetFor(abi)!),
+          'zdClash-0.9.4-linux-${abi == Abi.linuxX64 ? 'amd64' : 'arm64'}.AppImage',
+        );
       }
+      expect(
+        updateAssetName('v0.9.4', downloadAssetFor(Abi.windowsX64)!),
+        'zdClash-0.9.4-windows-amd64-portable.zip',
+      );
     });
   });
 
@@ -65,12 +73,9 @@ void main() {
 
     expect(
       updateAssetName('v0.9.4-pre.1+2', asset),
-      'FlClash-0.9.4-pre.1.2-android-arm64.apk',
+      'zdClash-0.9.4-pre.1.2-android-arm64.apk',
     );
-    expect(
-      updateChecksumsName('v0.9.4-pre.1+2'),
-      'FlClash-0.9.4-pre.1.2-SHA256SUMS',
-    );
+    expect(updateChecksumsName('v0.9.4-pre.1+2'), 'SHA256SUMS');
   });
 
   test('a test runner outside an app bundle has nothing to replace', () {

@@ -85,6 +85,9 @@ Future<String> get macosInstallFailurePath async {
 
 SelfUpdateAsset? get selfUpdateAsset => resolveSelfUpdateAsset();
 
+SelfUpdateAsset? get downloadAsset =>
+    selfUpdateAsset ?? downloadAssetFor(Abi.current());
+
 @visibleForTesting
 Future<bool> Function(Uri uri) launchReleasePage = launchUrl;
 

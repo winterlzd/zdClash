@@ -262,6 +262,7 @@ class _PanelAbout extends StatelessWidget {
                     .copyWith(color: context.colorScheme.onSurfaceVariant),
               ),
               const SizedBox(height: 8),
+              const _ReleaseControls(),
               Card(
                 inert: true,
                 padding: const EdgeInsets.all(18),
@@ -294,6 +295,70 @@ class _PanelAbout extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _ReleaseControls extends ConsumerWidget {
+  const _ReleaseControls();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l = context.appLocalizations;
+    final release = ref.watch(panelReleaseProvider);
+    final update = ref.watch(appUpdateStateProvider);
+    final action = ref.read(updateActionProvider.notifier);
+    final tag = release.tag;
+    final newer =
+        tag != null &&
+        ReleaseVersion.tryParse(tag)! >
+            installedReleaseVersion(globalState.packageInfo.version);
+    return Card(
+      inert: true,
+      padding: const EdgeInsets.all(18),
+      child: Column(
+        spacing: 12,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (release.failed) Text('${l.updateFailed} · ${l.retry}'),
+          if (tag != null && !release.failed)
+            Text(newer ? '${l.discoverNewVersion} $tag' : l.checkUpdateError),
+          if (release.checking) const LinearProgressIndicator(),
+          FilledButton(
+            onPressed: release.checking
+                ? null
+                : () => ref.read(panelReleaseProvider.notifier).check(),
+            child: Text(release.checking ? l.loading : l.checkUpdate),
+          ),
+          if (update case UpdateDownloading(
+            :final received,
+            :final total,
+            :final tag,
+          )) ...[
+            Text('${l.downloadingUpdate} $tag · ${received.traffic.show}'),
+            LinearProgressIndicator(
+              value: total > 0 ? (received / total).clamp(0, 1) : null,
+            ),
+            TextButton(onPressed: action.cancelDownload, child: Text(l.cancel)),
+          ] else if (update case UpdateReady(:final tag)) ...[
+            FilledButton(
+              onPressed: action.install,
+              child: Text('${l.installUpdate} $tag'),
+            ),
+            TextButton(onPressed: action.discard, child: Text(l.delete)),
+          ] else if (tag != null)
+            TextButton(
+              onPressed: update is UpdateIdle ? action.downloadLatest : null,
+              child: Text('${l.download} $tag'),
+            ),
+          TextButton(
+            onPressed: () => dialogs.openUrl(
+              'https://github.com/$repository/releases/latest',
+            ),
+            child: const Text('GitHub Releases'),
+          ),
+        ],
       ),
     );
   }

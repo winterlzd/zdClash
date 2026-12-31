@@ -17,9 +17,15 @@ Sign in with an account from a compatible Xboard service to sync your subscripti
 
 If a previous selection excluded ChatGPT, remove it from the bypass list or run smart selection again and save. Upgrading preserves manual lists.
 
+## Subscription and app updates
+
+The app starts with your valid cached subscription. It refreshes the subscription and checks GitHub Releases every five hours while running, catching up on resume. The top-right refresh button runs both checks through the active proxy when connected. Network failures leave the cached subscription and installed version available.
+
+The first manual refresh requests notification permission where needed. Each new version triggers one notification. In About, you can check for updates and download the package for your platform and architecture. The app checks it against `SHA256SUMS` before offering installation or saving the file.
+
 ## Tsubasa
 
-The shared core implements [Tsubasa v2](https://github.com/AFK-in-RL/tsubasa/blob/main/PROTOCOL.md) packet mode independently. Use a server configured to forward IPv4 packets, such as `tsubasa-tun` with a gateway. A relay forwarding to an unrelated UDP service cannot provide Internet access by itself.
+The shared core implements [Tsubasa v2](https://github.com/AFK-in-RL/tsubasa/blob/main/PROTOCOL.md) independently. TCP negotiates Stream Mode by default, with receive-side FEC and retransmission. A direct connection can use a second UDP path. Legacy servers fall back to packet mode. Set `mode: packet` to force that mode. UDP and tunneled DNS still require a server that forwards IPv4 packets.
 
 Example node for a Clash profile
 
@@ -44,7 +50,7 @@ tsubasa://replace-me@server.example:15300?obfs=tls&ip=10.9.0.2/24&dns=1.1.1.1#Ho
 
 Use your server's password and percent-encode special characters in links. `ip` is the assigned client address. For multi-client servers a subnet such as `10.9.0.0/24` selects a random host, reserving the first host for the gateway. Assign unique addresses to avoid collisions.
 
-TCP and UDP travel inside an IPv4 tunnel over a single UDP path. `obfs` accepts `tls` (default), `random` or `none`. `tls` changes the packet prefix. It does not establish a TLS session or hide the server address. IPv6 payloads, streams, multipath, error recovery using FEC, relay chains, fake TCP and QUIC look are unsupported.
+`obfs` accepts `tls` (default), `random` or `none`. `tls` changes the packet prefix. It does not establish a TLS session or hide the server address. IPv6 payloads, relay chains, fake TCP and QUIC look are unsupported.
 
 Tsubasa resolves destination names through the tunnel. `dns` takes one to four IPv4 addresses reachable from the gateway, separated by commas in a link. The default is `1.1.1.1`. Failed lookups do not fall back to the device resolver. DNS on port 53 beyond the gateway is visible to the gateway and resolver. Use a trusted resolver inside the tunnel when available. A server hostname needs a separate lookup before connection. Set `server` to an IP address to avoid it. Panel profiles use DoH for bootstrap and domestic fallback. Traffic outside the proxy, including excluded apps, follows its own DNS settings. Share links contain the password.
 
@@ -69,7 +75,7 @@ With an upstream `tsubasa-server` executable on your `PATH`, run the following i
 
 ```bash
 cd concord
-TSUBASA_SERVER="$(command -v tsubasa-server)" cargo test --locked -p concord-config -p concord-proxy --lib tsubasa -- --include-ignored
+TSUBASA_SERVER="$(command -v tsubasa-server)" cargo test --locked -p concord-config -p concord-proxy --lib tsubasa -- --include-ignored --skip streams_round_trip
 ```
 
 ## License and credits

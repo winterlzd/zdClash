@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/common/panel_subscriptions.dart';
 import 'package:fl_clash/common/panel_traffic.dart';
+import 'package:fl_clash/common/release_version.dart';
 import 'package:fl_clash/common/xboard.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/features/form/form_page.dart';
@@ -11,7 +12,7 @@ import 'package:fl_clash/features/form/form_row.dart';
 import 'package:fl_clash/l10n/l10n.dart';
 import 'package:fl_clash/models/custom_proxy_names.dart';
 import 'package:fl_clash/models/models.dart'
-    show Group, Profile, Proxy, ProxyExt;
+    show Group, Profile, Proxy, ProxyExt, TrafficShowExt;
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
@@ -369,6 +370,11 @@ class _PanelState extends ConsumerState<UserPanel> {
                             ? null
                             : () {
                                 setState(() => _revision++);
+                                unawaited(
+                                  ref
+                                      .read(panelReleaseProvider.notifier)
+                                      .check(refresh: true),
+                                );
                                 unawaited(widget.refresh());
                               },
                       ),

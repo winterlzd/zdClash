@@ -892,6 +892,106 @@ abstract class _$ResourcesAction extends $Notifier<void> {
   }
 }
 
+@ProviderFor(updateNotifications)
+final updateNotificationsProvider = UpdateNotificationsProvider._();
+
+final class UpdateNotificationsProvider
+    extends
+        $FunctionalProvider<
+          UpdateNotifications,
+          UpdateNotifications,
+          UpdateNotifications
+        >
+    with $Provider<UpdateNotifications> {
+  UpdateNotificationsProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'updateNotificationsProvider',
+        isAutoDispose: false,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$updateNotificationsHash();
+
+  @$internal
+  @override
+  $ProviderElement<UpdateNotifications> $createElement(
+    $ProviderPointer pointer,
+  ) => $ProviderElement(pointer);
+
+  @override
+  UpdateNotifications create(Ref ref) {
+    return updateNotifications(ref);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(UpdateNotifications value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<UpdateNotifications>(value),
+    );
+  }
+}
+
+String _$updateNotificationsHash() =>
+    r'89231d4cc4b9ac23d2527351df0f62906863feab';
+
+@ProviderFor(PanelRelease)
+final panelReleaseProvider = PanelReleaseProvider._();
+
+final class PanelReleaseProvider
+    extends $NotifierProvider<PanelRelease, ReleaseStatus> {
+  PanelReleaseProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'panelReleaseProvider',
+        isAutoDispose: false,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$panelReleaseHash();
+
+  @$internal
+  @override
+  PanelRelease create() => PanelRelease();
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(ReleaseStatus value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<ReleaseStatus>(value),
+    );
+  }
+}
+
+String _$panelReleaseHash() => r'a0793e48f8f3a726f694549082c13463e114c303';
+
+abstract class _$PanelRelease extends $Notifier<ReleaseStatus> {
+  ReleaseStatus build();
+  @$mustCallSuper
+  @override
+  WhenComplete runBuild() {
+    final ref = this.ref as $Ref<ReleaseStatus, ReleaseStatus>;
+    final element =
+        ref.element
+            as $ClassProviderElement<
+              AnyNotifier<ReleaseStatus, ReleaseStatus>,
+              ReleaseStatus,
+              Object?,
+              Object?
+            >;
+    return element.handleCreate(ref, build);
+  }
+}
+
 @ProviderFor(UpdateAction)
 final updateActionProvider = UpdateActionProvider._();
 
@@ -923,7 +1023,7 @@ final class UpdateActionProvider extends $NotifierProvider<UpdateAction, void> {
   }
 }
 
-String _$updateActionHash() => r'284c2f685b507ab717e0ecbe324009d9271db379';
+String _$updateActionHash() => r'0917d506042e6a63188929cc35ea560cfb51f176';
 
 abstract class _$UpdateAction extends $Notifier<void> {
   void build();
