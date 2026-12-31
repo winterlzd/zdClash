@@ -24,6 +24,7 @@ internal object ChinaPackageMatcher {
         .replace('$', '.')
 
     private val SKIPPED_PREFIXES = listOf(
+        "com.openai.chatgpt",
         "com.google",
         "com.android.chrome",
         "com.android.vending",

@@ -95,6 +95,13 @@ class ChinaPackageMatcherTest {
     }
 
     @Test
+    fun `ChatGPT is excluded before checking embedded SDKs`() {
+        assertTrue(ChinaPackageMatcher.isSkipped("com.openai.chatgpt"))
+        assertTrue(ChinaPackageMatcher.isSkipped("com.openai.chatgpt.beta"))
+        assertFalse(ChinaPackageMatcher.isSkipped("com.openai.chatgptclone"))
+    }
+
+    @Test
     fun `the skip list applies a dot boundary`() {
         assertTrue(ChinaPackageMatcher.isSkipped("com.google"))
         assertTrue(ChinaPackageMatcher.isSkipped("com.google.android.gms"))
