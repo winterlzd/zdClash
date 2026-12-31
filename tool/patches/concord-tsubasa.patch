@@ -27,7 +27,7 @@ index 589fa62a..a9a8097e 100644
              | OutboundKind::OpenVpn
              | OutboundKind::Tailscale
 diff --git a/crates/config/src/proxy/parse.rs b/crates/config/src/proxy/parse.rs
-index 1285e31d..405710f8 100644
+index 1285e31d..d2eb5875 100644
 --- a/crates/config/src/proxy/parse.rs
 +++ b/crates/config/src/proxy/parse.rs
 @@ -40,6 +40,7 @@ pub const T0_PROXY_TYPES: &[&str] = &[
@@ -46,7 +46,7 @@ index 1285e31d..405710f8 100644
          "masque" => ProxyKind::Masque(Box::new(masque::parse(f)?)),
          "openvpn" => ProxyKind::OpenVpn(Box::new(super::openvpn::parse(f)?)),
          "hysteria" => ProxyKind::Hysteria(Box::new(parse_hysteria(f, caps)?)),
-@@ -287,6 +289,63 @@ fn packet_fields(f: &mut Fields<'_>) -> R<(bool, bool, String)> {
+@@ -287,6 +289,68 @@ fn packet_fields(f: &mut Fields<'_>) -> R<(bool, bool, String)> {
      ))
  }
 
@@ -64,12 +64,16 @@ index 1285e31d..405710f8 100644
 +    {
 +        return quarantine("tsubasa requires server, port, ip and password");
 +    }
++    let streams = match f.string("mode")?.as_str() {
++        "" | "stream" | "streams" => true,
++        "packet" => false,
++        _ => return quarantine("unsupported tsubasa mode"),
++    };
 +    if !matches!(obfs.as_str(), "" | "none" | "random" | "tls")
 +        || !matches!(f.string("transport")?.as_str(), "" | "udp")
 +        || !f.string("via")?.is_empty()
 +        || !f.string("look")?.is_empty()
 +        || !f.string("also")?.is_empty()
-+        || !matches!(f.string("mode")?.as_str(), "" | "packet")
 +        || f.has("remote-dns-resolve") && !f.boolean("remote-dns-resolve")?
 +    {
 +        return quarantine("unsupported tsubasa transport, obfs, look or relay");
@@ -98,6 +102,7 @@ index 1285e31d..405710f8 100644
 +        dns.push(std::net::Ipv4Addr::new(1, 1, 1, 1));
 +    }
 +    Ok(TsubasaOpts {
++        streams,
 +        server,
 +        port,
 +        ip,
@@ -110,7 +115,7 @@ index 1285e31d..405710f8 100644
  fn parse_vmess(f: &mut Fields<'_>, caps: &Capabilities) -> R<VmessOpts> {
      let (server, port) = server_port(f)?;
      let uuid = f.req_string("uuid")?;
-@@ -697,6 +756,47 @@ mod tests {
+@@ -697,6 +761,50 @@ mod tests {
          }
      }
 
@@ -124,6 +129,9 @@ index 1285e31d..405710f8 100644
 +            panic!()
 +        };
 +        assert_eq!(opts.obfs, "tls");
++        assert!(opts.streams);
++        node["mode"] = json!("packet");
++        assert!(matches!(def(node.clone()).kind, ProxyKind::Tsubasa(o) if !o.streams));
 +        assert_eq!(opts.dns, [std::net::Ipv4Addr::new(1, 1, 1, 1)]);
 +        for dns in [
 +            json!([]),
@@ -159,15 +167,16 @@ index 1285e31d..405710f8 100644
          parse(value).unwrap_err().to_string()
      }
 diff --git a/crates/config/src/proxy/types.rs b/crates/config/src/proxy/types.rs
-index ba02e1f1..131aed54 100644
+index ba02e1f1..e61cdd5d 100644
 --- a/crates/config/src/proxy/types.rs
 +++ b/crates/config/src/proxy/types.rs
-@@ -651,6 +651,24 @@ pub struct RematchOpts {
+@@ -651,6 +651,25 @@ pub struct RematchOpts {
      pub target_sub_rule: Option<String>,
  }
 
 +#[derive(Clone, PartialEq, Eq)]
 +pub struct TsubasaOpts {
++    pub streams: bool,
 +    pub server: String,
 +    pub port: u16,
 +    pub password: String,
@@ -187,7 +196,7 @@ index ba02e1f1..131aed54 100644
  #[derive(Clone, Debug, PartialEq, Eq)]
  pub enum ProxyKind {
      Direct(DirectOpts),
-@@ -668,6 +686,7 @@ pub enum ProxyKind {
+@@ -668,6 +687,7 @@ pub enum ProxyKind {
      GostRelay(Box<GostRelayOpts>),
      Http(HttpProxyOpts),
      WireGuard(Box<WireGuardOpts>),
@@ -195,7 +204,7 @@ index ba02e1f1..131aed54 100644
      Masque(Box<MasqueOpts>),
      OpenVpn(Box<super::OpenVpnOpts>),
      Hysteria(Box<HysteriaOpts>),
-@@ -698,6 +717,7 @@ impl ProxyKind {
+@@ -698,6 +718,7 @@ impl ProxyKind {
              ProxyKind::GostRelay(_) => "gost-relay",
              ProxyKind::Http(_) => "http",
              ProxyKind::WireGuard(_) => "wireguard",
@@ -203,7 +212,7 @@ index ba02e1f1..131aed54 100644
              ProxyKind::Masque(_) => "masque",
              ProxyKind::OpenVpn(_) => "openvpn",
              ProxyKind::Hysteria(_) => "hysteria",
-@@ -721,6 +741,7 @@ impl ProxyKind {
+@@ -721,6 +742,7 @@ impl ProxyKind {
              | ProxyKind::EasyTier(_) => None,
              ProxyKind::Masque(o) => Some((&o.server, o.port)),
              ProxyKind::OpenVpn(o) => Some((&o.server, o.port)),
@@ -414,107 +423,213 @@ index 0efb2e85..44727bac 100644
 -    Some(answer)
 +    answer
  }
-diff --git a/crates/proxy/src/wireguard/dns.rs b/crates/proxy/src/wireguard/dns.rs
-index b6b737f5..58b6d273 100644
---- a/crates/proxy/src/wireguard/dns.rs
-+++ b/crates/proxy/src/wireguard/dns.rs
-@@ -14,7 +14,7 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
- use tokio::time::{Instant, timeout};
-
- use super::config::{DnsServer, DnsTransport};
--use crate::stack::dns::{Answer, parse, query};
-+use crate::stack::dns::{Answer, parse_reply, query};
- use crate::stack::{Congestion, Stack};
-
- const QUERY_TIMEOUT: Duration = Duration::from_secs(5);
-@@ -64,7 +64,7 @@ async fn over_stream(
-     conn.read_exact(&mut size).await?;
-     let mut reply = vec![0u8; usize::from(u16::from_be_bytes(size))];
-     conn.read_exact(&mut reply).await?;
--    parse(&reply, id).ok_or_else(|| io::Error::from(io::ErrorKind::InvalidData))
-+    parse_reply(&reply, id, wire).ok_or_else(|| io::Error::from(io::ErrorKind::InvalidData))
- }
-
- async fn over_udp(
-@@ -78,13 +78,13 @@ async fn over_udp(
-     for rtype in types {
-         let (id, wire) = query(host, *rtype)?;
-         port.send_to(&wire, server.addr).await?;
--        pending.push((id, *rtype));
-+        pending.push((id, *rtype, wire));
-     }
-     let mut done = Vec::new();
-     let mut buf = vec![0u8; 4096];
-     while !pending.is_empty() {
-         let receive = poll_fn(|cx| port.poll_recv_from(cx, &mut buf));
--        let (n, _from) = if done.is_empty() {
-+        let (n, from) = if done.is_empty() {
-             receive.await?
-         } else {
-             match timeout(SECOND_ANSWER_GRACE, receive).await {
-@@ -92,15 +92,17 @@ async fn over_udp(
-                 Err(_) => break,
-             }
-         };
-+        if from != server.addr {
-+            continue;
+diff --git a/crates/proxy/src/tsubasa/fec.rs b/crates/proxy/src/tsubasa/fec.rs
+new file mode 100644
+index 00000000..e7dee243
+--- /dev/null
++++ b/crates/proxy/src/tsubasa/fec.rs
+@@ -0,0 +1,193 @@
++use std::collections::BTreeMap;
++use std::sync::LazyLock;
++
++#[derive(Default)]
++pub(super) struct Stripe {
++    pub data: BTreeMap<usize, Vec<u8>>,
++    pub repairs: BTreeMap<u32, Vec<u8>>,
++    pub count: usize,
++    pub whole: bool,
++}
++
++impl Stripe {
++    pub fn bytes(&self) -> usize {
++        self.data
++            .values()
++            .chain(self.repairs.values())
++            .map(Vec::len)
++            .sum()
++    }
++
++    pub fn record(
++        &mut self,
++        index: u64,
++        packet: &[u8],
++        repair: Option<(usize, u32, &[u8])>,
++        held: &mut usize,
++        out: &mut Vec<Vec<u8>>,
++    ) -> Option<()> {
++        if self.whole {
++            return Some(());
 +        }
-         let Some(reply) = buf.get(..n) else { continue };
--        let found = pending
-+        if let Some((index, answer)) = pending
-             .iter()
--            .position(|(id, _)| parse(reply, *id).is_some());
--        if let Some(index) = found {
--            let (id, rtype) = pending.swap_remove(index);
--            if let Some(answer) = parse(reply, id) {
--                done.push((rtype, answer));
--            }
-+            .enumerate()
-+            .find_map(|(i, (id, _, wire))| parse_reply(reply, *id, wire).map(|answer| (i, answer)))
-+        {
-+            let (_, rtype, _) = pending.swap_remove(index);
-+            done.push((rtype, answer));
-         }
-     }
-     Ok(done)
-diff --git a/docs/compatibility.md b/docs/compatibility.md
-index 098bca89..ccb2b6bb 100644
---- a/docs/compatibility.md
-+++ b/docs/compatibility.md
-@@ -856,6 +856,15 @@ and `mux.version: 1` when multiplexing is enabled.
-
- ## Outbounds mihomo Does Not Have
-
-+### Tsubasa (`type: tsubasa`)
++        if let Some((k, seed, bytes)) = repair {
++            if (self.count != 0 && self.count != k)
++                || self.data.keys().next_back().is_some_and(|n| *n >= k)
++            {
++                return None;
++            }
++            self.count = k;
++            if self.repairs.len() >= 4 * k || self.repairs.contains_key(&seed) {
++                return Some(());
++            }
++            self.repairs.insert(seed, bytes.to_vec());
++            *held += bytes.len();
++        } else {
++            if index >= 256 || (self.count != 0 && index >= self.count as u64) {
++                return None;
++            }
++            if self.data.contains_key(&(index as usize)) {
++                return Some(());
++            }
++            self.data.insert(index as usize, packet.to_vec());
++            *held += packet.len();
++        }
++        if self.count > 0 && self.repairs.len() >= (self.count - self.data.len()) * 2 {
++            let used = self.bytes();
++            if let Some(recovered) = self.recover() {
++                *held -= used;
++                out.extend(recovered);
++            }
++        }
++        Some(())
++    }
 +
-+zdClash implements the [v2 packet protocol](https://github.com/AFK-in-RL/tsubasa/blob/main/PROTOCOL.md)
-+for TCP and UDP over an IPv4 tunnel. Supply `server`, `port`, `password` and an IPv4 client `ip`
-+or a shared subnet. Optional `obfs` accepts `none`, `tls` (default) and `random`. Destination lookups use
-+one to four IPv4 `dns` servers inside the tunnel (default `1.1.1.1`) without local fallback. A server hostname
-+still requires bootstrap resolution. This version uses one UDP path
-+and does not implement streams, repair decoding, relay chains, fake TCP or QUIC look.
++    fn recover(&mut self) -> Option<Vec<Vec<u8>>> {
++        let missing = self.count.checked_sub(self.data.len())?;
++        if self.whole || self.count == 0 || self.repairs.len() < missing * 2 {
++            return None;
++        }
++        let packets = if missing == 0 {
++            Vec::new()
++        } else {
++            self.solve()?
++        };
++        self.whole = true;
++        self.data.clear();
++        self.repairs.clear();
++        Some(packets)
++    }
 +
- ### NaiveProxy (`type: naive`)
-
- The options are sing-box's `naive` outbound under kebab-case keys: `username`, `password`, `quic`,
-diff --git a/schema/config-schema.json b/schema/config-schema.json
-index 0e3011ed..a6f23440 100644
---- a/schema/config-schema.json
-+++ b/schema/config-schema.json
-@@ -524,6 +524,7 @@
-       "http"
-     ],
-     "t1": [
-+      "tsubasa",
-       "wireguard",
-       "masque",
-       "openvpn",
++    fn solve(&self) -> Option<Vec<Vec<u8>>> {
++        let size = self.repairs.first_key_value()?.1.len();
++        let mut halves = vec![None; self.count * 2];
++        for (&index, src) in &self.data {
++            let (a, b) = src.split_at(src.len().div_ceil(2));
++            if a.len() + 2 > size {
++                return None;
++            }
++            *halves.get_mut(index * 2)? = Some(a);
++            *halves.get_mut(index * 2 + 1)? = Some(b);
++        }
++        let width = halves.iter().filter(|s| s.is_none()).count();
++        let mut rows: Vec<Option<Vec<u8>>> = vec![None; width];
++        let mut rank = 0;
++        for (&seed, coded) in &self.repairs {
++            if coded.len() != size {
++                continue;
++            }
++            let mut row = vec![0; width];
++            row.extend_from_slice(coded);
++            let mut col = 0;
++            for (source, c) in halves.iter().zip(coefficients(seed)) {
++                if let Some(bytes) = source {
++                    let dst = row.get_mut(width..)?;
++                    add(dst, &(bytes.len() as u16).to_be_bytes(), c);
++                    add(dst.get_mut(2..)?, bytes, c);
++                } else {
++                    *row.get_mut(col)? = c;
++                    col += 1;
++                }
++            }
++            for (i, pivot) in rows.iter().enumerate() {
++                if let Some(other) = pivot {
++                    let c = *row.get(i)?;
++                    add(&mut row, other, c);
++                }
++            }
++            let Some(i) = row.get(..width)?.iter().position(|x| *x != 0) else {
++                continue;
++            };
++            let inverse = table(*row.get(i)?).iter().position(|x| *x == 1)? as u8;
++            let scale = table(inverse);
++            for v in &mut row {
++                *v = *scale.get(usize::from(*v))?;
++            }
++            for other in rows.iter_mut().flatten() {
++                let c = *other.get(i)?;
++                add(other, &row, c);
++            }
++            *rows.get_mut(i)? = Some(row);
++            rank += 1;
++            if rank == width {
++                break;
++            }
++        }
++        rows.as_chunks::<2>()
++            .0
++            .iter()
++            .map(|pair| {
++                let mut packet = Vec::new();
++                for row in pair {
++                    let (len, bytes) = row.as_ref()?.get(width..)?.split_first_chunk::<2>()?;
++                    packet.extend_from_slice(bytes.get(..usize::from(u16::from_be_bytes(*len)))?);
++                }
++                Some(packet)
++            })
++            .collect()
++    }
++}
++
++fn coefficients(seed: u32) -> impl Iterator<Item = u8> {
++    (1u64..).flat_map(move |index| {
++        let mut z = (u64::from(seed) + index).wrapping_mul(0x9e37_79b9_7f4a_7c15);
++        z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
++        z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
++        (z ^ (z >> 31)).to_le_bytes().map(|v| v.max(1))
++    })
++}
++
++#[allow(
++    clippy::indexing_slicing,
++    reason = "a byte always indexes the 256 products"
++)]
++fn add(dst: &mut [u8], src: &[u8], factor: u8) {
++    if factor == 0 {
++        return;
++    }
++    let products = table(factor);
++    for (out, &input) in dst.iter_mut().zip(src) {
++        *out ^= products[usize::from(input)];
++    }
++}
++
++#[allow(clippy::indexing_slicing, reason = "one row per byte value")]
++fn table(factor: u8) -> &'static [u8; 256] {
++    static GF: LazyLock<Vec<[u8; 256]>> = LazyLock::new(|| {
++        (0u8..=255)
++            .map(|v| {
++                std::array::from_fn(|i| {
++                    let mut term = v;
++                    let mut product = 0;
++                    for bit in 0..8 {
++                        if i & (1 << bit) != 0 {
++                            product ^= term;
++                        }
++                        term = (term << 1) ^ if term >= 128 { 0x1d } else { 0 };
++                    }
++                    product
++                })
++            })
++            .collect()
++    });
++    &GF[usize::from(factor)]
++}
 diff --git a/crates/proxy/src/tsubasa/mod.rs b/crates/proxy/src/tsubasa/mod.rs
 new file mode 100644
-index 00000000..ff98919e
+index 00000000..ed04b426
 --- /dev/null
 +++ b/crates/proxy/src/tsubasa/mod.rs
-@@ -0,0 +1,232 @@
+@@ -0,0 +1,239 @@
++mod fec;
++mod streams;
 +#[cfg(test)]
 +mod tests;
 +mod tunnel;
@@ -545,6 +660,7 @@ index 00000000..ff98919e
 +use crate::wireguard::config::{DnsServer, DnsTransport};
 +
 +struct Tsubasa {
++    streams: bool,
 +    info: OutboundInfo,
 +    server: Address,
 +    ip: Ipv4Addr,
@@ -603,6 +719,9 @@ index 00000000..ff98919e
 +        let open = |addr: SocketAddr| {
 +            let tunnel = tunnel.clone();
 +            async move {
++                if let Some(streams) = &tunnel.streams {
++                    return streams.connect(addr);
++                }
 +                let mut stream = tunnel.stack.connect_tcp(addr, Default::default())?;
 +                let ready = poll_fn(|cx| stream.poll_established(cx));
 +                if let Some(wait) = cx.remaining() {
@@ -722,6 +841,7 @@ index 00000000..ff98919e
 +        ));
 +    }
 +    Ok(Arc::new(Tsubasa {
++        streams: opts.streams,
 +        info: egress.info(
 +            OutboundKind::Tsubasa,
 +            &opts.server,
@@ -747,12 +867,654 @@ index 00000000..ff98919e
 +        buffers: ctx.tcp_buffers,
 +    }))
 +}
+diff --git a/crates/proxy/src/tsubasa/streams.rs b/crates/proxy/src/tsubasa/streams.rs
+new file mode 100644
+index 00000000..92896f37
+--- /dev/null
++++ b/crates/proxy/src/tsubasa/streams.rs
+@@ -0,0 +1,636 @@
++use std::collections::{BTreeMap, BTreeSet, VecDeque};
++use std::io;
++use std::net::SocketAddr;
++use std::pin::Pin;
++use std::sync::{Arc, Mutex};
++use std::task::{Context, Poll, Waker};
++use std::time::Duration;
++
++use bytes::{Buf, BytesMut};
++use concord_common::{BoxStream, Stream, sync::lock};
++use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
++use tokio::sync::Notify;
++use tokio::time::Instant;
++
++use super::fec::Stripe;
++
++fn put(out: &mut Vec<u8>, mut n: u64) {
++    while n >= 128 {
++        out.push(n as u8 | 128);
++        n >>= 7;
++    }
++    out.push(n as u8);
++}
++
++fn take<'a>(src: &mut &'a [u8], n: usize) -> Option<&'a [u8]> {
++    let (head, tail) = src.split_at_checked(n)?;
++    *src = tail;
++    Some(head)
++}
++
++fn read(src: &mut &[u8]) -> Option<u64> {
++    let mut n = 0;
++    for shift in (0..63).step_by(7) {
++        let b = *take(src, 1)?.first()?;
++        n |= u64::from(b & 127) << shift;
++        if b < 128 {
++            return Some(n);
++        }
++    }
++    None
++}
++
++fn blob<'a>(src: &mut &'a [u8]) -> Option<&'a [u8]> {
++    let len = usize::try_from(read(src)?).ok()?;
++    take(src, len)
++}
++
++#[derive(Default)]
++struct Pipe {
++    input: BytesMut,
++    output: BytesMut,
++    reader: Option<Waker>,
++    writer: Option<Waker>,
++    consumed: u64,
++    fin: bool,
++    eof: bool,
++    reset: bool,
++    dropped: bool,
++}
++
++struct Client {
++    pipe: Arc<Mutex<Pipe>>,
++    wake: Arc<Notify>,
++}
++
++impl Drop for Client {
++    fn drop(&mut self) {
++        lock(&self.pipe).dropped = true;
++        self.wake.notify_one();
++    }
++}
++
++fn wake(slot: &mut Option<Waker>) {
++    if let Some(w) = slot.take() {
++        w.wake();
++    }
++}
++
++impl AsyncRead for Client {
++    fn poll_read(
++        self: Pin<&mut Self>,
++        cx: &mut Context<'_>,
++        buf: &mut ReadBuf<'_>,
++    ) -> Poll<io::Result<()>> {
++        let mut io = lock(&self.pipe);
++        if !io.input.is_empty() {
++            let len = buf.remaining().min(io.input.len());
++            buf.put_slice(io.input.split_at(len).0);
++            io.input.advance(len);
++            let previous = io.consumed;
++            io.consumed += len as u64;
++            if previous >> 20 != io.consumed >> 20 {
++                self.wake.notify_one();
++            }
++        } else if io.reset {
++            return Poll::Ready(Err(io::ErrorKind::ConnectionReset.into()));
++        } else if !io.eof {
++            io.reader = Some(cx.waker().clone());
++            return Poll::Pending;
++        }
++        Poll::Ready(Ok(()))
++    }
++}
++
++impl AsyncWrite for Client {
++    fn poll_write(
++        self: Pin<&mut Self>,
++        cx: &mut Context<'_>,
++        buf: &[u8],
++    ) -> Poll<io::Result<usize>> {
++        let mut io = lock(&self.pipe);
++        if io.reset || io.fin {
++            return Poll::Ready(Err(io::ErrorKind::BrokenPipe.into()));
++        }
++        let n = buf.len().min(65536 - io.output.len());
++        if n == 0 && !buf.is_empty() {
++            io.writer = Some(cx.waker().clone());
++            return Poll::Pending;
++        }
++        io.output.extend_from_slice(buf.split_at(n).0);
++        self.wake.notify_one();
++        Poll::Ready(Ok(n))
++    }
++
++    fn poll_flush(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
++        let mut io = lock(&self.pipe);
++        if io.reset {
++            return Poll::Ready(Err(io::ErrorKind::BrokenPipe.into()));
++        }
++        if io.output.is_empty() {
++            return Poll::Ready(Ok(()));
++        }
++        io.writer = Some(cx.waker().clone());
++        Poll::Pending
++    }
++
++    fn poll_shutdown(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
++        lock(&self.pipe).fin = true;
++        self.wake.notify_one();
++        self.poll_flush(cx)
++    }
++}
++
++impl Stream for Client {
++    concord_common::stream_policy!(default: into_split, read_requirements, write_requirements, poll_read_buffer, poll_write_buffer, tcp, peer_addr, needs_handshake, direct, into_tcp);
++}
++
++struct Flow {
++    pipe: Arc<Mutex<Pipe>>,
++    address: Option<SocketAddr>,
++    offset: u64,
++    sent: u64,
++    limit: u64,
++    credited: u64,
++    finished: bool,
++    pending: BTreeMap<u64, (Vec<u8>, bool)>,
++}
++
++impl Drop for Flow {
++    fn drop(&mut self) {
++        lock(&self.pipe).close();
++    }
++}
++
++impl Pipe {
++    fn close(&mut self) {
++        self.reset = true;
++        wake(&mut self.reader);
++        wake(&mut self.writer);
++    }
++}
++
++impl Flow {
++    fn receive(&mut self, offset: u64, data: &[u8], fin: bool) -> Option<()> {
++        let end = offset.checked_add(data.len() as u64)?;
++        if end > self.credited + (8 << 20) {
++            return None;
++        }
++        if offset < self.offset {
++            return Some(());
++        }
++        if offset > self.offset {
++            if self.pending.len() >= 8192 {
++                return None;
++            }
++            self.pending
++                .entry(offset)
++                .or_insert_with(|| (data.to_vec(), fin));
++            return Some(());
++        }
++        let mut io = lock(&self.pipe);
++        io.input.extend_from_slice(data);
++        self.offset = end;
++        io.eof |= fin;
++        while let Some((bytes, last)) = self.pending.remove(&self.offset) {
++            self.offset += bytes.len() as u64;
++            io.input.extend_from_slice(&bytes);
++            io.eof |= last;
++        }
++        wake(&mut io.reader);
++        Some(())
++    }
++}
++
++#[derive(Default)]
++struct OpenQueue {
++    closed: bool,
++    pending: VecDeque<(SocketAddr, Arc<Mutex<Pipe>>)>,
++}
++
++#[derive(Default)]
++pub(super) struct Streams {
++    wake: Arc<Notify>,
++    opening: Mutex<OpenQueue>,
++}
++
++impl Streams {
++    pub fn connect(&self, addr: SocketAddr) -> io::Result<BoxStream> {
++        let pipe = Arc::new(Mutex::new(Pipe::default()));
++        let mut queue = lock(&self.opening);
++        if queue.closed {
++            return Err(io::ErrorKind::ConnectionReset.into());
++        }
++        if queue.pending.len() >= 1024 {
++            return Err(io::ErrorKind::WouldBlock.into());
++        }
++        queue.pending.push_back((addr, pipe.clone()));
++        self.wake.notify_one();
++        Ok(Box::new(Client {
++            pipe,
++            wake: self.wake.clone(),
++        }))
++    }
++}
++
++struct Sent {
++    packet: Vec<u8>,
++    at: Instant,
++    retries: u32,
++}
++
++pub(super) struct Mux {
++    handles: Arc<Streams>,
++    token: u32,
++    flows: BTreeMap<u64, Flow>,
++    cursor: u64,
++    id: u64,
++    sent: u64,
++    credit: u64,
++    peer: u64,
++    window: u64,
++    pn: u64,
++    pending: BTreeMap<u64, Sent>,
++    flight: usize,
++    rto: Duration,
++    top: u64,
++    next: u64,
++    seen: BTreeSet<u64>,
++    stripes: BTreeMap<u64, Stripe>,
++    held: usize,
++}
++
++impl Drop for Mux {
++    fn drop(&mut self) {
++        let mut queue = lock(&self.handles.opening);
++        queue.closed = true;
++        for (_, pipe) in queue.pending.drain(..) {
++            lock(&pipe).close();
++        }
++    }
++}
++
++impl Mux {
++    pub fn new(handles: Arc<Streams>) -> Self {
++        Self {
++            handles,
++            token: rand::random::<u32>() | 0x8000_0001,
++            flows: BTreeMap::new(),
++            cursor: 0,
++            id: 1,
++            sent: 0,
++            credit: 0,
++            peer: 32 << 20,
++            window: 8 << 20,
++            pn: 0,
++            pending: BTreeMap::new(),
++            flight: 10,
++            rto: Duration::from_secs(1),
++            top: 0,
++            next: 1,
++            seen: BTreeSet::new(),
++            stripes: BTreeMap::new(),
++            held: 0,
++        }
++    }
++
++    pub fn active(&self) -> bool {
++        !self.flows.is_empty() || !self.pending.is_empty()
++    }
++
++    fn wrap(&self, packet: &[u8]) -> Vec<u8> {
++        let mut frame = Vec::with_capacity(packet.len() + 7);
++        frame.push(15);
++        frame.extend_from_slice(&(packet.len() as u16).to_be_bytes());
++        frame.extend_from_slice(&self.token.to_be_bytes());
++        frame.extend_from_slice(packet);
++        frame
++    }
++
++    fn send(&mut self, body: &[u8]) -> Vec<u8> {
++        self.pn += 1;
++        let mut packet = Vec::with_capacity(body.len() + 16);
++        put(&mut packet, self.pn);
++        put(
++            &mut packet,
++            self.pn - self.pending.keys().next().copied().unwrap_or(self.pn),
++        );
++        packet.extend_from_slice(body);
++        let frame = self.wrap(&packet);
++        self.pending.insert(
++            self.pn,
++            Sent {
++                packet,
++                at: Instant::now(),
++                retries: 0,
++            },
++        );
++        frame
++    }
++
++    fn fill(&mut self) -> Option<Vec<u8>> {
++        if let Some((addr, pipe)) = lock(&self.handles.opening).pending.pop_front() {
++            self.flows.insert(
++                self.id,
++                Flow {
++                    pipe,
++                    address: Some(addr),
++                    offset: 0,
++                    sent: 0,
++                    limit: self.window,
++                    credited: 0,
++                    finished: false,
++                    pending: BTreeMap::new(),
++                },
++            );
++            self.id += 2;
++        }
++        let mut body = Vec::new();
++        let mut ready = None;
++        for (&id, flow) in self
++            .flows
++            .range(self.cursor..)
++            .chain(self.flows.range(..self.cursor))
++        {
++            let io = lock(&flow.pipe);
++            if (io.dropped && (io.output.is_empty() || !io.fin))
++                || flow.address.is_some()
++                || io.consumed >= flow.credited + (1 << 20)
++                || (!io.output.is_empty() && flow.sent < flow.limit && self.sent < self.peer)
++                || (io.fin && !flow.finished && io.output.is_empty())
++            {
++                ready = Some(id);
++                break;
++            }
++        }
++        let id = ready?;
++        self.cursor = id + 1;
++        let flow = self.flows.get_mut(&id)?;
++        let mut io = lock(&flow.pipe);
++        let closed = io.dropped && (io.output.is_empty() || !io.fin);
++        if closed {
++            if !io.eof || !flow.finished {
++                body.push(4);
++                put(&mut body, id);
++                body.push(0);
++            }
++        } else {
++            if let Some(addr) = flow.address.take() {
++                let name = addr.to_string();
++                body.push(5);
++                put(&mut body, id);
++                body.push(name.len() as u8);
++                body.extend_from_slice(name.as_bytes());
++            }
++            let n = flow
++                .limit
++                .saturating_sub(flow.sent)
++                .min(self.peer.saturating_sub(self.sent))
++                .min(1120) as usize;
++            let n = n.min(io.output.len());
++            if n > 0 || (io.fin && !flow.finished && io.output.is_empty()) {
++                flow.finished = io.fin && n == io.output.len();
++                body.extend_from_slice(&[1, u8::from(flow.finished)]);
++                for v in [id, flow.sent, n as u64] {
++                    put(&mut body, v);
++                }
++                body.extend_from_slice(&io.output.split_to(n));
++                flow.sent += n as u64;
++                self.sent += n as u64;
++                wake(&mut io.writer);
++            }
++        }
++        if closed || io.consumed >= flow.credited + (1 << 20) {
++            let consumed = if closed { flow.offset } else { io.consumed };
++            self.credit += consumed - flow.credited;
++            flow.credited = consumed;
++            if !closed {
++                body.push(3);
++                put(&mut body, id);
++                put(&mut body, consumed + (8 << 20));
++            }
++            body.extend_from_slice(&[3, 0]);
++            put(&mut body, self.credit + (32 << 20));
++        }
++        drop(io);
++        if closed {
++            self.flows.remove(&id);
++        }
++        (!body.is_empty()).then_some(body)
++    }
++
++    pub async fn outgoing(&mut self) -> io::Result<(Vec<u8>, bool)> {
++        loop {
++            if let Some((_, first)) = self.pending.first_key_value() {
++                let due = first.at + self.rto * (1 << first.retries.min(4));
++                if due <= Instant::now() {
++                    let mut entry = self
++                        .pending
++                        .first_entry()
++                        .ok_or(io::ErrorKind::InvalidData)?;
++                    let retry = entry.get_mut();
++                    if retry.retries >= 8 {
++                        return Err(io::ErrorKind::TimedOut.into());
++                    }
++                    retry.retries += 1;
++                    retry.at = Instant::now();
++                    self.flight = (self.flight / 2).max(2);
++                    let packet = retry.packet.clone();
++                    let alternate = retry.retries % 2 == 1;
++                    return Ok((self.wrap(&packet), alternate));
++                }
++                if self.pending.len() >= self.flight {
++                    tokio::time::sleep_until(due).await;
++                    continue;
++                }
++            }
++            if let Some(body) = self.fill() {
++                return Ok((self.send(&body), false));
++            }
++            if let Some((_, first)) = self.pending.first_key_value() {
++                let due = first.at + self.rto * (1 << first.retries.min(4));
++                let _ = tokio::time::timeout_at(due, self.handles.wake.notified()).await;
++            } else {
++                self.handles.wake.notified().await;
++            }
++        }
++    }
++
++    fn acknowledge(&mut self, mut report: &[u8]) -> Option<()> {
++        if report.first() == Some(&15) {
++            return None;
++        }
++        if take(&mut report, 1)? != [13] {
++            return Some(());
++        }
++        let largest = read(&mut report)?;
++        if largest > self.pn {
++            return None;
++        }
++        read(&mut report)?;
++        let next = (largest + 1).checked_sub(read(&mut report)?)?;
++        while self.pending.keys().next().is_some_and(|n| *n < next) {
++            let (_, sent) = self.pending.pop_first()?;
++            if sent.retries == 0 {
++                self.rto = (self.rto * 7 / 8 + sent.at.elapsed() / 2)
++                    .clamp(Duration::from_millis(200), Duration::from_secs(5));
++                self.flight = (self.flight + 1).min(256);
++            }
++        }
++        if largest >= next + 3
++            && let Some(hole) = self.pending.get_mut(&next)
++            && hole.retries == 0
++        {
++            hole.at = Instant::now() - self.rto;
++        }
++        Some(())
++    }
++
++    pub fn receive(&mut self, frame: &[u8]) -> Option<Vec<u8>> {
++        let len = usize::from(u16::from_be_bytes(frame.get(1..3)?.try_into().ok()?));
++        if frame.get(3..7)? != self.token.to_be_bytes() {
++            return None;
++        }
++        let mut packet = frame.get(7..7 + len)?;
++        if packet.first() == Some(&0) {
++            packet = packet.get(1..)?;
++            self.acknowledge(blob(&mut packet)?)?;
++        }
++        if packet.is_empty() {
++            return None;
++        }
++        let mut rebuilt = Vec::new();
++        self.accept(packet, Some(&mut rebuilt))?;
++        for recovered in rebuilt {
++            self.accept(&recovered, None)?;
++        }
++        while self.seen.remove(&self.next) {
++            self.next += 1;
++        }
++        let mut report = vec![13];
++        let count = self.stripes.len().min(32);
++        for n in [
++            self.top,
++            0,
++            self.top + 1 - self.next,
++            count as u64 * 2 + u64::from(self.stripes.len() > count),
++        ] {
++            put(&mut report, n);
++        }
++        let mut prev = self.top;
++        for (&start, stripe) in self.stripes.iter().take(count) {
++            put(&mut report, prev.abs_diff(start));
++            prev = start;
++            if stripe.whole {
++                report.push(0);
++            } else {
++                put(&mut report, stripe.data.len() as u64 + 1);
++                put(&mut report, stripe.repairs.len() as u64);
++            }
++        }
++        let mut ack = vec![0];
++        put(&mut ack, report.len() as u64);
++        ack.extend_from_slice(&report);
++        Some(self.wrap(&ack))
++    }
++
++    fn accept(&mut self, packet: &[u8], mut rebuilt: Option<&mut Vec<Vec<u8>>>) -> Option<()> {
++        let mut src = packet;
++        let pn = read(&mut src)?;
++        let floor = pn.checked_sub(read(&mut src)?)?;
++        if floor == 0 || pn - floor >= 1 << 18 {
++            return None;
++        }
++        self.top = self.top.max(pn);
++        if floor > self.next {
++            self.next = floor;
++            self.seen = self.seen.split_off(&floor);
++        }
++        while self.stripes.keys().next().is_some_and(|n| *n < floor) {
++            let (_, stripe) = self.stripes.pop_first()?;
++            self.held -= stripe.bytes();
++        }
++        if pn < self.next || self.seen.contains(&pn) {
++            return Some(());
++        }
++        while !src.is_empty() {
++            match *take(&mut src, 1)?.first()? {
++                1 => {
++                    let fin = *take(&mut src, 1)?.first()? & 1 != 0;
++                    let id = read(&mut src)?;
++                    let offset = read(&mut src)?;
++                    let bytes = blob(&mut src)?;
++                    if let Some(flow) = self.flows.get_mut(&id) {
++                        flow.receive(offset, bytes, fin)?;
++                    }
++                }
++                3 => {
++                    let id = read(&mut src)?;
++                    let max = read(&mut src)?;
++                    if id == 0 {
++                        self.peer = self.peer.max(max);
++                    } else if let Some(flow) = self.flows.get_mut(&id) {
++                        flow.limit = flow.limit.max(max);
++                    }
++                }
++                4 => {
++                    let id = read(&mut src)?;
++                    take(&mut src, 1)?;
++                    if let Some(flow) = self.flows.remove(&id) {
++                        self.credit += flow.offset - flow.credited;
++                    }
++                }
++                6 => (),
++                9 => {
++                    for _ in 0..3 {
++                        read(&mut src)?;
++                    }
++                }
++                14 => {
++                    self.window = read(&mut src)?;
++                    self.peer = read(&mut src)?;
++                    for flow in self.flows.values_mut() {
++                        flow.limit = self.window;
++                    }
++                }
++                kind @ (7 | 11) => {
++                    let index = read(&mut src)?;
++                    let span = read(&mut src)?;
++                    let start = if kind == 7 {
++                        index
++                    } else {
++                        pn.checked_sub(span)?
++                    };
++                    if span > 1024 || start == 0 {
++                        return None;
++                    }
++                    let repair = if kind == 7 {
++                        let count = read(&mut src)?;
++                        let seed = u32::from_be_bytes(take(&mut src, 4)?.try_into().ok()?);
++                        let bytes = blob(&mut src)?;
++                        if !(1..=256).contains(&count) || !(2..=2048).contains(&bytes.len()) {
++                            return None;
++                        }
++                        Some((count as usize, seed, bytes))
++                    } else {
++                        None
++                    };
++                    let Some(out) = rebuilt.as_deref_mut() else {
++                        continue;
++                    };
++                    if start < floor || start > pn {
++                        continue;
++                    }
++                    if self.held >= 32 << 20 {
++                        return None;
++                    }
++                    let stripe = self.stripes.entry(start).or_default();
++                    stripe.record(index, packet, repair, &mut self.held, out)?;
++                }
++                _ => return None,
++            }
++        }
++        self.seen.insert(pn);
++        Some(())
++    }
++}
 diff --git a/crates/proxy/src/tsubasa/tests.rs b/crates/proxy/src/tsubasa/tests.rs
 new file mode 100644
-index 00000000..c9830c11
+index 00000000..cdd30c94
 --- /dev/null
 +++ b/crates/proxy/src/tsubasa/tests.rs
-@@ -0,0 +1,171 @@
+@@ -0,0 +1,249 @@
 +#![allow(
 +    clippy::disallowed_methods,
 +    clippy::unwrap_used,
@@ -789,6 +1551,46 @@ index 00000000..c9830c11
 +}
 +
 +#[test]
++fn repair_recovers_odd_length_packet_once() {
++    let mut stripe = fec::Stripe::default();
++    let mut held = 0;
++    let mut out = Vec::new();
++    for (seed, bytes) in [
++        (1, [0, 203, 125, 25, 1]),
++        (1, [0, 203, 125, 25, 1]),
++        (2, [0, 91, 70, 210, 209]),
++    ] {
++        stripe
++            .record(1, &[], Some((1, seed, &bytes)), &mut held, &mut out)
++            .unwrap();
++        if seed == 1 {
++            assert_eq!(held, 5);
++            assert!(out.is_empty());
++        }
++    }
++    assert_eq!(out, [vec![1, 2, 3, 4, 5]]);
++    assert_eq!(held, 0);
++    assert!(stripe.whole);
++}
++
++#[tokio::test]
++async fn closed_mux_rejects_pending_and_future_connections() {
++    let streams = Arc::new(streams::Streams::default());
++    let mut mux = streams::Mux::new(streams.clone());
++    let addr = "192.0.2.1:443".parse().unwrap();
++    let mut pending = streams.connect(addr).unwrap();
++    let (frame, _) = mux.outgoing().await.unwrap();
++    for n in 0..frame.len() {
++        assert!(mux.receive(frame.split_at(n).0).is_none());
++    }
++    let mut queued = streams.connect(addr).unwrap();
++    drop(mux);
++    assert!(pending.read_u8().await.is_err());
++    assert!(queued.write_u8(42).await.is_err());
++    assert!(streams.connect(addr).is_err());
++}
++
++#[test]
 +fn addresses() {
 +    assert_eq!(client_ip("10.9.0.2/24").unwrap().octets(), [10, 9, 0, 2]);
 +    assert_eq!(client_ip("10.9.0.0/30").unwrap().octets(), [10, 9, 0, 2]);
@@ -796,6 +1598,44 @@ index 00000000..c9830c11
 +    assert!(client_ip("bad").is_err());
 +    assert!(client_ip("127.0.0.0/8").is_err());
 +    assert!(client_ip("224.0.0.0/8").is_err());
++}
++
++#[tokio::test]
++#[ignore = "requires TSUBASA_STREAM_ECHO, a v2 peer with TCP echo for every destination"]
++async fn streams_round_trip() {
++    let peer: SocketAddr = std::env::var("TSUBASA_STREAM_ECHO")
++        .unwrap()
++        .parse()
++        .unwrap();
++    let owner = Tracked::new();
++    let ctx = owner.ctx();
++    let env = test_env();
++    let cx = DialCx::new(&env, Initiator::Direct, None);
++    let map = serde_json::json!({"name":"test","type":"tsubasa","server":"127.0.0.1","port":peer.port(),"ip":"10.9.0.2/24","password":"test-password","udp":true,"obfs":"none"});
++    let ProxyParse::Ok(def) = parse_proxy(map.as_object().unwrap(), &Capabilities::full()).unwrap()
++    else {
++        panic!()
++    };
++    let node = crate::build_outbound(&def, &ctx).unwrap();
++    let transfer = async |byte: u8| {
++        let stream = node
++            .connect(&cx, &Address::new("192.0.2.1", 443))
++            .await
++            .unwrap();
++        let (mut reader, mut writer) = tokio::io::split(stream);
++        let data: Vec<u8> = (0..(10 << 20))
++            .map(|i| (i as u8).wrapping_add(byte))
++            .collect();
++        let mut got = vec![0; data.len()];
++        tokio::try_join!(writer.write_all(&data), reader.read_exact(&mut got)).unwrap();
++        assert!(data == got);
++    };
++    timeout(Duration::from_secs(45), async {
++        tokio::join!(transfer(12), transfer(42));
++    })
++    .await
++    .unwrap();
++    node.reset_sessions();
 +}
 +
 +#[tokio::test]
@@ -926,10 +1766,10 @@ index 00000000..c9830c11
 +}
 diff --git a/crates/proxy/src/tsubasa/tunnel.rs b/crates/proxy/src/tsubasa/tunnel.rs
 new file mode 100644
-index 00000000..49760550
+index 00000000..f1b7c960
 --- /dev/null
 +++ b/crates/proxy/src/tsubasa/tunnel.rs
-@@ -0,0 +1,410 @@
+@@ -0,0 +1,492 @@
 +use std::io;
 +use std::net::Ipv4Addr;
 +use std::sync::Arc;
@@ -943,6 +1783,7 @@ index 00000000..49760550
 +use tokio_util::sync::CancellationToken;
 +
 +use super::Tsubasa;
++use super::streams::{Mux, Streams};
 +use super::wire::{Keys, Session};
 +use crate::node::resolve_server;
 +use crate::stack::{Stack, StackConfig, StackDriver, StackRecv, StackSend};
@@ -979,12 +1820,12 @@ index 00000000..49760550
 +        }
 +    }
 +
-+    pub(super) async fn handshake(&self, keys: &Keys) -> io::Result<Session> {
++    async fn handshake(&self, keys: &Keys, streams: bool) -> io::Result<Session> {
 +        let mut buf = vec![0; u16::MAX as usize];
 +        let mut delay = Duration::from_millis(250);
 +        let end = Instant::now() + Duration::from_secs(5);
 +        while Instant::now() < end {
-+            let (private, init) = keys.init()?;
++            let (private, init) = keys.init(streams)?;
 +            self.send(&init).await?;
 +            let next = end.min(Instant::now() + delay);
 +            while Instant::now() < next
@@ -1006,6 +1847,7 @@ index 00000000..49760550
 +}
 +
 +pub(super) struct Tunnel {
++    pub(super) streams: Option<Arc<Streams>>,
 +    pub(super) stack: Arc<Stack>,
 +    pub(super) dns: RemoteDns,
 +    stop: CancellationToken,
@@ -1043,13 +1885,28 @@ index 00000000..49760550
 +            socket.connect(peer).await?;
 +            Carrier::Socket(socket)
 +        };
-+        let handshake = carrier.handshake(&keys);
++        let handshake = carrier.handshake(&keys, node.streams);
 +        let session = if let Some(wait) = cx.remaining() {
 +            timeout(wait, handshake)
 +                .await
 +                .map_err(|_| io::Error::from(io::ErrorKind::TimedOut))??
 +        } else {
 +            handshake.await?
++        };
++        let streams = (node.streams && session.streams).then(|| Arc::new(Streams::default()));
++        let alternate = if streams.is_some() && matches!(carrier, Carrier::Socket(_)) {
++            async {
++                let socket = cx
++                    .env
++                    .sockets
++                    .bind_udp(peer.ip(), &node.egress.sock_opts(cx.env))?;
++                socket.connect(peer).await?;
++                Ok::<_, io::Error>(Carrier::Socket(socket))
++            }
++            .await
++            .ok()
++        } else {
++            None
 +        };
 +        let wired = Stack::start_within(
 +            &StackConfig {
@@ -1062,6 +1919,7 @@ index 00000000..49760550
 +        );
 +        let stop = node.tasks.child_token();
 +        let tunnel = Arc::new(Self {
++            streams: streams.clone(),
 +            stack: wired.stack,
 +            dns: RemoteDns::new(node.dns.clone(), false),
 +            stop: stop.clone(),
@@ -1072,16 +1930,17 @@ index 00000000..49760550
 +        let ip = node.ip;
 +        node.tasks.spawn_detached(async move {
 +            let mut io = Transport {
++                alternate,
 +                carrier,
 +                keys,
 +                session,
 +                seq: 0,
 +                announcing: Some(ip),
-+                stats: Reports::default(),
++                stats: Default::default(),
 +            };
 +            tokio::select! {
 +                () = stop.cancelled() => {},
-+                _ = io.run(&stack, wired.send, wired.recv) => {},
++                _ = io.run(&stack, wired.send, wired.recv, streams.map(Mux::new)) => {},
 +            }
 +            if let Some(t) = driver.upgrade() {
 +                t.close();
@@ -1101,15 +1960,37 @@ index 00000000..49760550
 +
 +struct Transport {
 +    carrier: Carrier,
++    alternate: Option<Carrier>,
 +    keys: Arc<Keys>,
 +    session: Session,
 +    seq: u32,
 +    announcing: Option<Ipv4Addr>,
-+    stats: Reports,
++    stats: [Reports; 2],
++}
++
++async fn receive(
++    carrier: &Carrier,
++    alternate: &Option<Carrier>,
++    rx: &mut [u8],
++    second: &mut [u8],
++) -> (usize, io::Result<usize>) {
++    if let Some(other) = alternate {
++        tokio::select! {
++            result = other.recv(second) => (1, result),
++            result = carrier.recv(rx) => (0, result),
++        }
++    } else {
++        (0, carrier.recv(rx).await)
++    }
 +}
 +
 +impl Transport {
-+    async fn transmit(&mut self, packet: &mut Vec<u8>, fields: &[u8]) -> io::Result<()> {
++    async fn transmit(
++        &mut self,
++        packet: &mut Vec<u8>,
++        fields: &[u8],
++        path: usize,
++    ) -> io::Result<()> {
 +        let start = packet.len();
 +        packet.extend_from_slice(fields);
 +        if let Some(ip) = self.announcing {
@@ -1121,8 +2002,16 @@ index 00000000..49760550
 +            *packet.first_mut().ok_or(io::ErrorKind::InvalidInput)? |= 0x80;
 +            packet.extend_from_slice(&((packet.len() - start) as u16).to_be_bytes());
 +        }
-+        self.session.seal(packet)?;
++        self.session.seal(path, packet)?;
 +        self.keys.wrap(packet)?;
++        if path == 1
++            && let Some(other) = &self.alternate
++        {
++            if other.send(packet).await.is_err() {
++                self.alternate = None;
++            }
++            return Ok(());
++        }
 +        self.carrier.send(packet).await
 +    }
 +
@@ -1131,8 +2020,17 @@ index 00000000..49760550
 +        stack: &Stack,
 +        incoming: StackSend,
 +        mut outgoing: StackRecv,
++        mut mux: Option<Mux>,
 +    ) -> io::Result<()> {
 +        let mut rx = vec![0; u16::MAX as usize];
++        let mut second = vec![
++            0;
++            if self.alternate.is_some() {
++                rx.len()
++            } else {
++                0
++            }
++        ];
 +        let mut tx = Vec::new();
 +        let mut packets = Vec::new();
 +        let mut fragments = Fragments::default();
@@ -1142,6 +2040,17 @@ index 00000000..49760550
 +        let mut ping = start;
 +        loop {
 +            tokio::select! {
++                result = async {
++                    match &mut mux {
++                        Some(streams) => streams.outgoing().await,
++                        None => std::future::pending().await,
++                    }
++                } => {
++                    let (mut frame, retry) = result?;
++                    let path = usize::from(retry && self.alternate.is_some() && self.stats[1].packets > 0);
++                    self.transmit(&mut frame, &[], path).await?;
++                    active = Instant::now();
++                },
 +                result = outgoing.recv_many(&mut packets, 1) => {
 +                    result?;
 +                    for packet in packets.drain(..) {
@@ -1151,37 +2060,50 @@ index 00000000..49760550
 +                        tx.extend_from_slice(&self.seq.to_be_bytes());
 +                        self.seq = self.seq.wrapping_add(1);
 +                        tx.extend_from_slice(&packet);
-+                        self.transmit(&mut tx, &[]).await?;
++                        self.transmit(&mut tx, &[], 0).await?;
 +                        active = Instant::now();
 +                    }
 +                },
-+                result = self.carrier.recv(&mut rx) => {
-+                    let Some(packet) = rx.get_mut(..result?).and_then(|p| self.keys.transform(p)) else { continue };
++                (path, result) = receive(&self.carrier, &self.alternate, &mut rx, &mut second) => {
++                    if path == 1 && result.is_err() { self.alternate = None; continue; }
++                    let buf = if path == 0 { &mut rx } else { &mut second };
++                    let Some(packet) = buf.get_mut(..result?).and_then(|p| self.keys.transform(p)) else { continue };
 +                    let size = packet.len();
 +                    let Some((counter, frame)) = self.session.open(packet) else { continue };
 +                    last = Instant::now();
 +                    let Some((frame, fields)) = split_fields(frame) else { continue };
 +                    let Some(&kind) = frame.first() else { continue };
-+                    let reply = self.stats.handle(counter, size, start.elapsed(), kind, fields, &mut self.announcing);
++                    if counter >> 56 != path as u64 { continue; }
++                    let stream = kind & 63 == 15;
++                    let reply = self.stats.get_mut(path).ok_or(io::ErrorKind::InvalidData)?.handle(counter, size, start.elapsed(), if stream { kind | 64 } else { kind }, fields, &mut self.announcing);
 +                    if kind & 63 == 3 && frame.get(1) == Some(&2) { return Ok(()) }
-+                    if let Some(data) = fragments.receive(frame) {
++                    if stream {
++                        active = last;
++                        if let Some(mut ack) = mux.as_mut().and_then(|m| m.receive(frame)) {
++                            self.transmit(&mut ack, &reply, path).await?;
++                            continue;
++                        }
++                    } else if let Some(data) = fragments.receive(frame) {
 +                        incoming.offer(Packet::from_bytes(data));
 +                        active = last;
 +                    }
 +                    if !reply.is_empty() {
 +                        tx.clear();
 +                        tx.push(0);
-+                        self.transmit(&mut tx, &reply).await?;
++                        self.transmit(&mut tx, &reply, path).await?;
 +                    }
 +                },
 +                () = tokio::time::sleep_until(ping) => {
 +                    if last.elapsed() >= Duration::from_secs(54)
-+                        || (stack.active() == 0 && active.elapsed() >= Duration::from_secs(120)) {
++                        || (stack.active() == 0 && !mux.as_ref().is_some_and(Mux::active) && active.elapsed() >= Duration::from_secs(120)) {
 +                        return Ok(());
 +                    }
 +                    tx.clear();
 +                    tx.push(0x43);
-+                    self.transmit(&mut tx, &[]).await?;
++                    self.transmit(&mut tx, &[], 0).await?;
++                    if self.alternate.is_some() {
++                        self.transmit(&mut vec![0x43], &[], 1).await?;
++                    }
 +                    ping = Instant::now() + Duration::from_secs(27);
 +                }
 +            }
@@ -1234,7 +2156,7 @@ index 00000000..49760550
 +            }
 +        }
 +        if kind & 0x40 != 0 {
-+            reply.extend_from_slice(&[1, 37, 0]);
++            reply.extend_from_slice(&[1, 37, (counter >> 56) as u8]);
 +            for n in [self.highest, self.packets, self.bytes, self.at] {
 +                reply.extend_from_slice(&n.to_be_bytes());
 +            }
@@ -1342,11 +2264,11 @@ index 00000000..49760550
 +}
 diff --git a/crates/proxy/src/tsubasa/wire.rs b/crates/proxy/src/tsubasa/wire.rs
 new file mode 100644
-index 00000000..3a990f83
+index 00000000..d0de3761
 --- /dev/null
 +++ b/crates/proxy/src/tsubasa/wire.rs
-@@ -0,0 +1,241 @@
-+//! Independent packet-mode implementation of AFK-in-RL/tsubasa PROTOCOL.md v2, §§2–5 and 7.
+@@ -0,0 +1,256 @@
++//! AFK-in-RL/tsubasa PROTOCOL.md v2, §§2–5 and 7.
 +use std::io;
 +use std::time::{SystemTime, UNIX_EPOCH};
 +
@@ -1441,7 +2363,7 @@ index 00000000..3a990f83
 +        Some(body)
 +    }
 +
-+    pub(super) fn init(&self) -> io::Result<(PrivateKey, Vec<u8>)> {
++    pub(super) fn init(&self, streams: bool) -> io::Result<(PrivateKey, Vec<u8>)> {
 +        let private = PrivateKey::generate(&X25519).map_err(invalid)?;
 +        let public = private.compute_public_key().map_err(invalid)?;
 +        let public = public.as_ref();
@@ -1454,6 +2376,9 @@ index 00000000..3a990f83
 +        let mut body = Vec::with_capacity(232);
 +        body.extend_from_slice(&clock()?.to_be_bytes());
 +        body.extend_from_slice(&[1, 2, 2, 2]);
++        if streams {
++            body.extend_from_slice(&[2, 8, 8, 0, 0, 0, 0, 0, 0, 0]);
++        }
 +        body.resize(rand::random_range(64..=216), 0);
 +        key.seal_in_place_append_tag(
 +            Nonce::assume_unique_for_key(nonce),
@@ -1495,12 +2420,16 @@ index 00000000..3a990f83
 +            return None;
 +        }
 +        let mut version = None;
++        let mut streams = false;
 +        while let [tag, len, rest @ ..] = fields
 +            && *tag != 0
 +        {
 +            let (value, next) = rest.split_at_checked(usize::from(*len))?;
 +            if *tag == 1 {
 +                version = Some(value);
++            }
++            if *tag == 2 {
++                streams = value.first().is_some_and(|caps| caps & 8 != 0);
 +            }
 +            fields = next;
 +        }
@@ -1517,20 +2446,25 @@ index 00000000..3a990f83
 +        let tx = expand(&prk, &[b"tsubasa key c2s v0|", client, server, &[2]]).ok()?;
 +        let rx = expand(&prk, &[b"tsubasa key s2c v0|", client, server, &[2]]).ok()?;
 +        Some(Session {
++            streams,
 +            id,
 +            tx,
 +            rx,
-+            next: 0,
-+            highest: 0,
-+            seen: vec![u64::MAX; 8128],
++            paths: Default::default(),
 +        })
 +    }
 +}
 +
 +pub(super) struct Session {
++    pub(super) streams: bool,
 +    id: u32,
 +    tx: LessSafeKey,
 +    rx: LessSafeKey,
++    paths: [Path; 2],
++}
++
++#[derive(Default)]
++struct Path {
 +    next: u64,
 +    highest: u64,
 +    seen: Vec<u64>,
@@ -1543,15 +2477,16 @@ index 00000000..3a990f83
 +}
 +
 +impl Session {
-+    pub(super) fn seal(&mut self, packet: &mut Vec<u8>) -> io::Result<()> {
-+        if self.next >= 1 << 56 {
++    pub(super) fn seal(&mut self, path: usize, packet: &mut Vec<u8>) -> io::Result<()> {
++        let state = self.paths.get_mut(path).ok_or_else(|| invalid(()))?;
++        if state.next >= 1 << 56 {
 +            return Err(invalid(()));
 +        }
 +        let mut header = [0; 12];
 +        header[..4].copy_from_slice(&self.id.to_be_bytes());
-+        header[4..].copy_from_slice(&self.next.to_be_bytes());
-+        let counter = self.next;
-+        self.next += 1;
++        let counter = ((path as u64) << 56) | state.next;
++        header[4..].copy_from_slice(&counter.to_be_bytes());
++        state.next += 1;
 +        self.tx
 +            .seal_in_place_append_tag(nonce(counter), Aad::from(header), packet)
 +            .map_err(invalid)?;
@@ -1571,19 +2506,117 @@ index 00000000..3a990f83
 +            return None;
 +        }
 +        let counter = u64::from_be_bytes(header[4..].try_into().ok()?);
-+        let index = (counter % self.seen.len() as u64) as usize;
-+        let window = self.seen.len() as u64;
-+        let slot = self.seen.get_mut(index)?;
-+        if counter >= 1 << 56 || self.highest.saturating_sub(counter) >= window || *slot == counter
-+        {
++        let state = self.paths.get_mut((counter >> 56) as usize)?;
++        if state.seen.is_empty() {
++            state.seen.resize(8128, u64::MAX);
++        }
++        let window = state.seen.len() as u64;
++        let slot = state.seen.get_mut((counter % window) as usize)?;
++        if state.highest.saturating_sub(counter) >= window || *slot == counter {
 +            return None;
 +        }
 +        let frame = self
 +            .rx
 +            .open_in_place(nonce(counter), Aad::from(&*header), body)
 +            .ok()?;
-+        self.highest = self.highest.max(counter);
++        state.highest = state.highest.max(counter);
 +        *slot = counter;
 +        Some((counter, frame))
 +    }
 +}
+diff --git a/crates/proxy/src/wireguard/dns.rs b/crates/proxy/src/wireguard/dns.rs
+index b6b737f5..58b6d273 100644
+--- a/crates/proxy/src/wireguard/dns.rs
++++ b/crates/proxy/src/wireguard/dns.rs
+@@ -14,7 +14,7 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
+ use tokio::time::{Instant, timeout};
+
+ use super::config::{DnsServer, DnsTransport};
+-use crate::stack::dns::{Answer, parse, query};
++use crate::stack::dns::{Answer, parse_reply, query};
+ use crate::stack::{Congestion, Stack};
+
+ const QUERY_TIMEOUT: Duration = Duration::from_secs(5);
+@@ -64,7 +64,7 @@ async fn over_stream(
+     conn.read_exact(&mut size).await?;
+     let mut reply = vec![0u8; usize::from(u16::from_be_bytes(size))];
+     conn.read_exact(&mut reply).await?;
+-    parse(&reply, id).ok_or_else(|| io::Error::from(io::ErrorKind::InvalidData))
++    parse_reply(&reply, id, wire).ok_or_else(|| io::Error::from(io::ErrorKind::InvalidData))
+ }
+
+ async fn over_udp(
+@@ -78,13 +78,13 @@ async fn over_udp(
+     for rtype in types {
+         let (id, wire) = query(host, *rtype)?;
+         port.send_to(&wire, server.addr).await?;
+-        pending.push((id, *rtype));
++        pending.push((id, *rtype, wire));
+     }
+     let mut done = Vec::new();
+     let mut buf = vec![0u8; 4096];
+     while !pending.is_empty() {
+         let receive = poll_fn(|cx| port.poll_recv_from(cx, &mut buf));
+-        let (n, _from) = if done.is_empty() {
++        let (n, from) = if done.is_empty() {
+             receive.await?
+         } else {
+             match timeout(SECOND_ANSWER_GRACE, receive).await {
+@@ -92,15 +92,17 @@ async fn over_udp(
+                 Err(_) => break,
+             }
+         };
++        if from != server.addr {
++            continue;
++        }
+         let Some(reply) = buf.get(..n) else { continue };
+-        let found = pending
++        if let Some((index, answer)) = pending
+             .iter()
+-            .position(|(id, _)| parse(reply, *id).is_some());
+-        if let Some(index) = found {
+-            let (id, rtype) = pending.swap_remove(index);
+-            if let Some(answer) = parse(reply, id) {
+-                done.push((rtype, answer));
+-            }
++            .enumerate()
++            .find_map(|(i, (id, _, wire))| parse_reply(reply, *id, wire).map(|answer| (i, answer)))
++        {
++            let (_, rtype, _) = pending.swap_remove(index);
++            done.push((rtype, answer));
+         }
+     }
+     Ok(done)
+diff --git a/docs/compatibility.md b/docs/compatibility.md
+index 098bca89..f164fa04 100644
+--- a/docs/compatibility.md
++++ b/docs/compatibility.md
+@@ -856,6 +856,16 @@ and `mux.version: 1` when multiplexing is enabled.
+
+ ## Outbounds mihomo Does Not Have
+
++### Tsubasa (`type: tsubasa`)
++
++zdClash implements [Tsubasa v2](https://github.com/AFK-in-RL/tsubasa/blob/main/PROTOCOL.md)
++for TCP and UDP over an IPv4 tunnel. Supply `server`, `port`, `password` and an IPv4 client `ip`
++or a shared subnet. Optional `obfs` accepts `none`, `tls` (default) and `random`. Destination lookups use
++one to four IPv4 `dns` servers inside the tunnel (default `1.1.1.1`) without local fallback. A server hostname
++still requires bootstrap resolution. TCP negotiates streams by default, with receive-side FEC,
++retransmission and an optional second direct UDP path. Legacy servers and `mode: packet` use
++the IPv4 stack. Relay chains, fake TCP and QUIC look are unsupported.
++
+ ### NaiveProxy (`type: naive`)
+
+ The options are sing-box's `naive` outbound under kebab-case keys: `username`, `password`, `quic`,
+diff --git a/schema/config-schema.json b/schema/config-schema.json
+index 0e3011ed..a6f23440 100644
+--- a/schema/config-schema.json
++++ b/schema/config-schema.json
+@@ -524,6 +524,7 @@
+       "http"
+     ],
+     "t1": [
++      "tsubasa",
+       "wireguard",
+       "masque",
+       "openvpn",
