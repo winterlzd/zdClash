@@ -1,4 +1,11 @@
 {
+  "panelChangeEndpoint": "接続先サーバーを切り替え",
+  "panelLayout": "ダッシュボードの編集",
+  "panelLayoutHint": "ハンドルをドラッグして並べ替え、スイッチで表示を切り替えます。",
+  "panelLeftColumn": "左列",
+  "panelRightColumn": "右列",
+  "panelAccountSecurity": "ログインとセキュリティ",
+  "panelAppConsent": "zdClash にインストール済みアプリの一覧の読み取りを許可しますか？スマート選択により端末上で中国本土向けアプリを判別し、プロキシの対象外にします。アプリのアクセス制御で変更できます。",
   "panelBrand": "zdClash",
   "panelSubProxy": "サブプロキシ",
   "panelAccountTraffic": "アカウントの総通信量",

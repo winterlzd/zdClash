@@ -105,7 +105,6 @@ class Bootstrap {
       currentProfileId: selected,
       hotKeyActions: const [],
       networkProps: NetworkProps(bypassDomain: platformDefaultBypassDomain),
-      vpnProps: defaultVpnProps,
       appSettingProps: config.appSettingProps.copyWith(
         silentLaunch: false,
         autoCheckUpdate: false,
@@ -204,6 +203,21 @@ class Bootstrap {
     await _container.read(coreActionProvider.notifier).startCore();
     try {
       if (!_bootDecision.isDegraded) {
+        if (system.isAndroid) {
+          await _container
+              .read(systemActionProvider.notifier)
+              .initializeAccessControl(
+                confirm: () async {
+                  final l = currentAppLocalizations;
+                  return await dialogs.showMessage(
+                        title: l.appAccessControl,
+                        message: TextSpan(text: l.panelAppConsent),
+                        confirmText: l.authorize,
+                      ) ==
+                      true;
+                },
+              );
+        }
         await _container
             .read(setupActionProvider.notifier)
             .initStatus(

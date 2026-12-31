@@ -61,9 +61,11 @@ class _AccessViewState extends ConsumerState<AccessView>
 
   Future<void> _loadPackages() async {
     final action = ref.read(systemActionProvider.notifier);
-    await action.getPackages();
     final granted = await action.isInstalledAppsPermissionGranted();
-    if (granted && mounted) await action.initializeAccessControl();
+    if (granted && mounted) {
+      await action.getPackages();
+      if (mounted) await action.initializeAccessControl();
+    }
     if (!mounted || granted == _installedAppsPermissionGranted) {
       return;
     }
@@ -163,6 +165,20 @@ class _AccessViewState extends ConsumerState<AccessView>
     ref.read(accessControlStateProvider.notifier).update(update);
   }
 
+  void _setEnabled(bool enable) {
+    _update((state) => state.copyWith(enable: enable));
+    ref
+        .read(vpnSettingProvider.notifier)
+        .update(
+          (state) => state.copyWith(
+            accessControlProps: state.accessControlProps.copyWith(
+              enable: enable,
+            ),
+            smartSelectionPending: false,
+          ),
+        );
+  }
+
   Future<void> _handleBack() async {
     final res = await dialogs.showSaveChanges();
     if (res == null) {
@@ -231,13 +247,13 @@ class _AccessViewState extends ConsumerState<AccessView>
         label: appLocalizations.turnOn,
         checked: accessControl.enable,
         section: PopupMenuSection(title: appLocalizations.accessControl),
-        onPressed: () => _update((state) => state.copyWith(enable: true)),
+        onPressed: () => _setEnabled(true),
       ),
       PopupMenuItem(
         glyph: AppGlyphs.toggle,
         label: appLocalizations.turnOff,
         checked: !accessControl.enable,
-        onPressed: () => _update((state) => state.copyWith(enable: false)),
+        onPressed: () => _setEnabled(false),
       ),
       PopupMenuItem(
         glyph: AppGlyphs.sliders,
@@ -432,8 +448,7 @@ class _AccessViewState extends ConsumerState<AccessView>
                   onAuthorize: _installedAppsPermissionGranted
                       ? null
                       : _handleGrantInstalledAppsPermission,
-                  onEnable: () =>
-                      _update((state) => state.copyWith(enable: true)),
+                  onEnable: () => _setEnabled(true),
                 ),
                 body: DisabledMask(
                   status: !accessControl.enable,

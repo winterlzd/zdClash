@@ -89,12 +89,8 @@ class _TestSystemAction extends SystemAction {
 }
 
 Future<void> openBarMenu(WidgetTester tester) async {
-  await tester.tap(
-    find.descendant(
-      of: find.byType(AppBar),
-      matching: find.byGlyph(AppGlyphs.more),
-    ),
-  );
+  final more = find.byGlyph(AppGlyphs.more);
+  await tester.tap(find.descendant(of: find.byType(AppBar), matching: more));
   await tester.pumpAndSettle();
 }
 
@@ -119,19 +115,20 @@ void main() {
   tearDown(() => container.dispose());
 
   void seedAccessControl(AccessControlProps props) {
-    container.read(vpnSettingProvider.notifier).value = const VpnProps()
-        .copyWith(accessControlProps: props);
+    final vpn = VpnProps(accessControlProps: props);
+    container.read(vpnSettingProvider.notifier).value = vpn;
   }
 
+  bool enabled() =>
+      container.read(vpnSettingProvider).accessControlProps.enable;
+
   Future<void> pumpAccessView(WidgetTester tester) async {
-    tester.view.physicalSize = const Size(1400, 1400);
+    const size = Size(1400, 1400);
+    tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    container
-        .read(viewSizeProvider.notifier)
-        .update((_) => const Size(1400, 1400));
-
+    container.read(viewSizeProvider.notifier).value = size;
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
@@ -142,9 +139,8 @@ void main() {
     await tester.pump(const Duration(milliseconds: 301));
   }
 
-  Future<void> teardownView(WidgetTester tester) async {
-    await tester.pumpWidget(const SizedBox.shrink());
-  }
+  Future<void> teardownView(WidgetTester tester) =>
+      tester.pumpWidget(const SizedBox.shrink());
 
   group('visible package list', () {
     testWidgets('hides system and offline apps by default', (tester) async {
@@ -350,6 +346,7 @@ void main() {
       await tester.pump();
 
       expect(container.read(accessControlStateProvider).enable, isTrue);
+      expect(enabled(), isTrue);
       expect(find.text(l10n.accessControlDisabledDesc), findsNothing);
       expect(find.text(l10n.accessControlNotAllowDesc), findsOneWidget);
 
@@ -446,6 +443,7 @@ void main() {
       await tester.tap(inMenu(find.text(l10n.turnOff)));
       await tester.pumpAndSettle();
       expect(container.read(accessControlStateProvider).enable, isFalse);
+      expect(enabled(), isFalse);
 
       await openBarMenu(tester);
       expect(checkOn(l10n.turnOn), findsNothing);

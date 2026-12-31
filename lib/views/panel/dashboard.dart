@@ -13,102 +13,89 @@ class _Dashboard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final ready = ref.watch(currentProfileProvider.select((p) => p != null));
-    final l = context.appLocalizations;
-    final subscription = Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: 14,
-      children: [
-        _Subscription(account: account, go: go),
-        if (account.subscriptions case final subscriptions?)
-          _SubscriptionPicker(
-            subscriptions: subscriptions,
-            select: select,
-            manage: () => go(_Page.profile),
-          ),
-      ],
-    );
-    const speed = RepaintBoundary(child: NetworkSpeedCard());
-    const usage = RepaintBoundary(child: UsageTodayCard());
     return LayoutBuilder(
       builder: (context, box) {
-        final wide =
-            box.maxWidth >= 800 * MediaQuery.textScalerOf(context).scale(1);
-        Widget pair(Widget first, Widget second) => wide
-            ? Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: 14,
-                children: [
-                  Expanded(child: first),
-                  Expanded(child: second),
-                ],
-              )
-            : Column(
-                spacing: 14,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [first, second],
-              );
-        return SingleChildScrollView(
-          padding: EdgeInsets.fromLTRB(16, 10, 16, 24 + context.bottomInset),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 1320),
-              child: Column(
-                spacing: 14,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (ready && wide)
-                    pair(
-                      const RepaintBoundary(child: StatusCard()),
-                      const ConnectionStatsCard(connectionsOnly: true),
-                    )
-                  else if (ready)
-                    const RepaintBoundary(child: StatusCard()),
-                  if (ready && wide)
-                    pair(
-                      subscription,
-                      const Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        spacing: 14,
-                        children: [speed, usage],
-                      ),
-                    )
-                  else
-                    subscription,
-                  if (ready && !wide)
-                    const ConnectionStatsCard(connectionsOnly: true),
-                  if (account.overview case final overview?)
-                    FutureBuilder<PanelOverview>(
-                      future: overview,
-                      builder: (context, snapshot) {
-                        final data = snapshot.data;
-                        if (snapshot.hasError) return const SizedBox.shrink();
-                        if (data == null) {
-                          return const LinearProgressIndicator();
-                        }
-                        return Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          spacing: 14,
-                          children: [
-                            pair(data._health(l, go), data._trend(context, go)),
-                            data._summary(l, go, account.stats),
-                          ],
-                        );
-                      },
-                    ),
-                  if (ready) ...[
-                    if (!wide) pair(speed, usage),
-                    pair(const OutboundModeCard(), const ProxyGroupsCard()),
-                    pair(
-                      const RepaintBoundary(child: ServiceStatusCard()),
-                      const RepaintBoundary(
-                        child: MemoryInfo(summaryOnly: true),
-                      ),
-                    ),
-                  ],
-                ],
+        final layout = _Layout(ref, _wide(context, box));
+        return FutureBuilder<PanelOverview>(
+          future: account.overview,
+          builder: (context, snapshot) {
+            final l = context.appLocalizations;
+            final overview = account.overview == null ? null : snapshot.data;
+            final cards = <_Module, Widget>{
+              _Module.subscription: _Subscription(account: account, go: go),
+              if (account.subscriptions case final subscriptions?)
+                _Module.picker: _SubscriptionPicker(
+                  subscriptions: subscriptions,
+                  select: select,
+                  manage: () => go(_Page.profile),
+                ),
+              if (ready) ...{
+                _Module.status: const StatusCard(),
+                _Module.connections: const ConnectionStatsCard(
+                  connectionsOnly: true,
+                ),
+                _Module.speed: const NetworkSpeedCard(),
+                _Module.usage: const UsageTodayCard(),
+                _Module.mode: const OutboundModeCard(),
+                _Module.groups: const ProxyGroupsCard(),
+                _Module.services: const ServiceStatusCard(),
+                _Module.memory: const MemoryInfo(summaryOnly: true),
+              },
+              if (overview != null) ...{
+                _Module.nodes: overview._health(l, go),
+                _Module.trend: overview._trend(context, go),
+                _Module.tokens: overview._summary(l, go, account.stats),
+              },
+            };
+            final columns = <List<Widget>>[[]];
+            for (final module in layout.order) {
+              if (module == _Module.divider) {
+                columns.add([]);
+              } else if (layout.shown(module) && cards[module] != null) {
+                columns.last.add(
+                  RepaintBoundary(key: ValueKey(module), child: cards[module]),
+                );
+              }
+            }
+            columns.removeWhere((c) => c.isEmpty);
+            return SingleChildScrollView(
+              padding: EdgeInsets.fromLTRB(
+                16,
+                10,
+                16,
+                24 + context.bottomInset,
               ),
-            ),
-          ),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxWidth: columns.length > 1 ? 1200 : 640,
+                  ),
+                  child: Column(
+                    spacing: 12,
+                    children: [
+                      if (snapshot.connectionState == ConnectionState.waiting &&
+                          overview == null)
+                        const LinearProgressIndicator(),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        spacing: 16,
+                        children: [
+                          for (final cards in columns)
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                spacing: 14,
+                                children: cards,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          },
         );
       },
     );
@@ -205,8 +192,19 @@ class _Subscription extends StatelessWidget {
         spacing: 8,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          Text(
+            l.panelDashboardName,
+            style: AppTextStyle.title2.of(context, emphasized: true),
+          ),
+          Text(
+            account.email,
+            style: AppTextStyle.subheadline
+                .of(context)
+                .copyWith(color: colors.onSurfaceVariant),
+          ),
+          const SizedBox(height: 2),
           Wrap(
-            spacing: 14,
+            spacing: 12,
             runSpacing: 6,
             children: [
               Text(
@@ -224,25 +222,24 @@ class _Subscription extends StatelessWidget {
                     color: expired ? colors.error : colors.primary,
                   ),
                 ),
-              if (reset > 0) Text('${l.panelReset}  $reset'),
             ],
           ),
-          Text(
-            l.panelDashboardName,
-            style: AppTextStyle.title2.of(context, emphasized: true),
-          ),
-          Text(
-            [
-              account.email,
-              '${l.panelBalance} ${_money(account.user['balance'])}',
+          Wrap(
+            spacing: 24,
+            runSpacing: 10,
+            children: [
+              _Metric(l.panelBalance, _money(account.user['balance'])),
               if (plan != null)
-                '${l.expireTime} ${expiry > 0 ? _date(expiry) : l.infiniteTime}',
+                _Metric(
+                  l.expireTime,
+                  expiry > 0 ? _date(expiry) : l.infiniteTime,
+                ),
+              if (reset > 0) _Metric(l.panelReset, '$reset'),
               if (panelNumber(sub['device_limit']) > 0)
-                '${l.meshDevices} × ${sub['device_limit']}',
+                _Metric(l.meshDevices, '${sub['device_limit']}'),
               if (panelNumber(sub['speed_limit']) > 0)
-                '${sub['speed_limit']} Mbps',
-            ].join('   ·   '),
-            style: AppTextStyle.subheadline.of(context),
+                _Metric(l.networkSpeed, '${sub['speed_limit']} Mbps'),
+            ],
           ),
           Wrap(
             spacing: 8,
@@ -284,17 +281,29 @@ class _Subscription extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 10,
         children: [
-          Text(
-            '${l.usedTraffic}   ${_bytes(used)} / ${shared ? l.panelShared : _bytes(total)}',
-            style: AppTextStyle.headline.of(context),
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            spacing: 12,
+            children: [
+              Text(l.usedTraffic, style: AppTextStyle.headline.of(context)),
+              Text(
+                '${_bytes(used)} / ${shared ? l.panelShared : _bytes(total)}',
+                style: AppTextStyle.headline.of(context),
+              ),
+            ],
           ),
           LinearProgressIndicator(
             value: total <= 0
                 ? 0
                 : ((shared ? total - remain : used) / total).clamp(0, 1),
           ),
-          Text(
-            '${l.panelRemaining}  ${_bytes(remain)}${reset > 0 ? '   ·   ${l.panelDaily} ${_bytes(remain / reset)}' : ''}',
+          Wrap(
+            spacing: 24,
+            runSpacing: 8,
+            children: [
+              _Metric(l.panelRemaining, _bytes(remain)),
+              if (reset > 0) _Metric(l.panelDaily, _bytes(remain / reset)),
+            ],
           ),
           if (subscriptions?.token == null ||
               subscriptions?.token?['u'] != null &&

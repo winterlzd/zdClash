@@ -9,6 +9,28 @@ class AppLocalizationsKo extends AppLocalizations {
   AppLocalizationsKo([String locale = 'ko']) : super(locale);
 
   @override
+  String get panelChangeEndpoint => '서비스 엔드포인트 변경';
+
+  @override
+  String get panelLayout => '대시보드 편집';
+
+  @override
+  String get panelLayoutHint => '핸들을 끌어 순서를 바꾸고 스위치로 표시 여부를 설정하세요.';
+
+  @override
+  String get panelLeftColumn => '왼쪽 열';
+
+  @override
+  String get panelRightColumn => '오른쪽 열';
+
+  @override
+  String get panelAccountSecurity => '로그인 및 보안';
+
+  @override
+  String get panelAppConsent =>
+      'zdClash가 설치된 앱 목록을 읽도록 허용하시겠습니까? 스마트 선택은 기기에서 중국 본토용 앱을 식별하고 프록시에서 제외합니다. 앱 접근 제어에서 변경할 수 있습니다.';
+
+  @override
   String get panelBrand => 'zdClash';
 
   @override

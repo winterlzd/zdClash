@@ -29,6 +29,7 @@ import 'package:markdown/markdown.dart' as md;
 import 'package:url_launcher/url_launcher.dart';
 
 part 'dashboard.dart';
+part 'layout.dart';
 part 'overview.dart';
 part 'servers.dart';
 part 'sections.dart';
@@ -44,6 +45,7 @@ part 'proxy_status.dart';
 
 enum _Page {
   dashboard,
+  layout,
   servers,
   proxies,
   settings,
@@ -64,6 +66,7 @@ enum _Page {
 
   (String, Glyph) item(AppLocalizations l) => switch (this) {
     dashboard => (l.dashboard, AppGlyphs.dashboard),
+    layout => (l.panelLayout, AppGlyphs.sliders),
     servers => (l.panelServers, AppGlyphs.radar),
     proxies => (l.proxies, AppGlyphs.proxies),
     settings => (l.settings, AppGlyphs.settings),
@@ -325,6 +328,12 @@ class _PanelState extends ConsumerState<UserPanel> {
                   icon: const GlyphIcon(AppGlyphs.arrowBack),
                   onPressed: _back,
                 )
+              : _page == _Page.dashboard
+              ? IconButton(
+                  tooltip: l.panelLayout,
+                  icon: const GlyphIcon(AppGlyphs.sliders),
+                  onPressed: () => _go(_Page.layout),
+                )
               : null,
           middle: Text(
             _page.item(l).$1,
@@ -335,7 +344,8 @@ class _PanelState extends ConsumerState<UserPanel> {
           trailing: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              if (_page != _Page.assistant &&
+              if (_page != _Page.layout &&
+                  _page != _Page.assistant &&
                   _page != _Page.settings &&
                   _page != _Page.about)
                 IconButton(
@@ -363,6 +373,7 @@ class _PanelState extends ConsumerState<UserPanel> {
   }
 
   Widget _body() => switch (_page) {
+    _Page.layout => const _LayoutEditor(),
     _Page.dashboard => _Dashboard(
       account: widget.account,
       go: _go,

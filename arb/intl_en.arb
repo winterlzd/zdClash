@@ -1,4 +1,11 @@
 {
+  "panelChangeEndpoint": "Switch service endpoint",
+  "panelLayout": "Customize dashboard",
+  "panelLayoutHint": "Drag the handles to reorder cards. Use the switches to show or hide them.",
+  "panelLeftColumn": "Left column",
+  "panelRightColumn": "Right column",
+  "panelAccountSecurity": "Sign-in and security",
+  "panelAppConsent": "Allow zdClash to read your installed apps? Smart selection identifies apps for mainland China on this device and lets them bypass the proxy. You can change this in app access control.",
   "panelBrand": "zdClash",
   "panelSubProxy": "Sub-proxy",
   "panelAccountTraffic": "Account traffic",

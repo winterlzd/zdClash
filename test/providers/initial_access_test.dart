@@ -10,13 +10,17 @@ import 'package:flutter_test/flutter_test.dart';
 class _Apps extends SystemAction {
   bool granted = true;
   int loads = 0;
+  int requests = 0;
   Completer<List<String>>? scan;
 
   @override
   Future<bool> isInstalledAppsPermissionGranted() async => granted;
 
   @override
-  Future<bool> requestInstalledAppsPermission() async => granted;
+  Future<bool> requestInstalledAppsPermission() async {
+    requests++;
+    return granted;
+  }
 
   @override
   Future<List<Package>> getPackages() async {
@@ -74,6 +78,8 @@ void main() {
     () async {
       apps.granted = false;
       await apps.initializeAccessControl();
+      await apps.initializeAccessControl();
+      expect(apps.requests, 1);
       expect(saved().smartSelectionPending, isTrue);
       expect(apps.loads, 0);
       apps.granted = true;
@@ -98,6 +104,22 @@ void main() {
       await apps.initializeAccessControl();
       expect(apps.loads, 1);
       expect(saved().accessControlProps.enable, isFalse);
+    },
+  );
+
+  test(
+    'declining the explanation does not read apps or ask on restart',
+    () async {
+      await apps.initializeAccessControl(confirm: () async => false);
+      final restored = VpnProps.fromJson(jsonDecode(jsonEncode(saved())));
+      expect(restored.accessControlProps.enable, isFalse);
+      expect(restored.smartSelectionPending, isFalse);
+      container.read(vpnSettingProvider.notifier).value = restored;
+      await apps.initializeAccessControl(
+        confirm: () async => fail('asked twice'),
+      );
+      expect(apps.loads, 0);
+      expect(apps.requests, 0);
     },
   );
 

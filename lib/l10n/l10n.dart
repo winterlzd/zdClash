@@ -105,6 +105,48 @@ abstract class AppLocalizations {
     Locale('zh'),
   ];
 
+  /// No description provided for @panelChangeEndpoint.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch service endpoint'**
+  String get panelChangeEndpoint;
+
+  /// No description provided for @panelLayout.
+  ///
+  /// In en, this message translates to:
+  /// **'Customize dashboard'**
+  String get panelLayout;
+
+  /// No description provided for @panelLayoutHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Drag the handles to reorder cards. Use the switches to show or hide them.'**
+  String get panelLayoutHint;
+
+  /// No description provided for @panelLeftColumn.
+  ///
+  /// In en, this message translates to:
+  /// **'Left column'**
+  String get panelLeftColumn;
+
+  /// No description provided for @panelRightColumn.
+  ///
+  /// In en, this message translates to:
+  /// **'Right column'**
+  String get panelRightColumn;
+
+  /// No description provided for @panelAccountSecurity.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign-in and security'**
+  String get panelAccountSecurity;
+
+  /// No description provided for @panelAppConsent.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow zdClash to read your installed apps? Smart selection identifies apps for mainland China on this device and lets them bypass the proxy. You can change this in app access control.'**
+  String get panelAppConsent;
+
   /// No description provided for @panelBrand.
   ///
   /// In en, this message translates to:

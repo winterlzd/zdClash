@@ -9,6 +9,29 @@ class AppLocalizationsRu extends AppLocalizations {
   AppLocalizationsRu([String locale = 'ru']) : super(locale);
 
   @override
+  String get panelChangeEndpoint => 'Сменить сервер сервиса';
+
+  @override
+  String get panelLayout => 'Настроить панель';
+
+  @override
+  String get panelLayoutHint =>
+      'Перетаскивайте карточки за ручки. Переключатели показывают и скрывают карточки.';
+
+  @override
+  String get panelLeftColumn => 'Левый столбец';
+
+  @override
+  String get panelRightColumn => 'Правый столбец';
+
+  @override
+  String get panelAccountSecurity => 'Вход и безопасность';
+
+  @override
+  String get panelAppConsent =>
+      'Разрешить zdClash читать список установленных приложений? Умный выбор определит на устройстве приложения для материкового Китая и направит их трафик в обход прокси. Вы можете изменить выбор в настройках доступа приложений.';
+
+  @override
   String get panelBrand => 'zdClash';
 
   @override

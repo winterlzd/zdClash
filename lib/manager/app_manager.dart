@@ -36,7 +36,22 @@ class _AppStateManagerState extends ConsumerState<AppStateManager>
       }
     });
     ref.listenManual(configProvider, (prev, next) {
-      if (prev != next) {
+      if (prev != null &&
+          (prev.vpnProps != next.vpnProps ||
+              !listEquals(
+                prev.appSettingProps.panelDesktopOrder,
+                next.appSettingProps.panelDesktopOrder,
+              ) ||
+              !listEquals(
+                prev.appSettingProps.panelMobileOrder,
+                next.appSettingProps.panelMobileOrder,
+              ) ||
+              !listEquals(
+                prev.appSettingProps.panelHidden,
+                next.appSettingProps.panelHidden,
+              ))) {
+        unawaited(ref.read(storeActionProvider.notifier).savePreferencesNow());
+      } else if (prev != next) {
         ref.read(storeActionProvider.notifier).savePreferencesDebounce();
       }
     });

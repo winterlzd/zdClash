@@ -202,11 +202,6 @@ class _PanelGateState extends ConsumerState<PanelGate> {
       );
       if (switching && subscriptions.unavailable) throw const PanelFailure();
       final sub = subscriptions.subscription;
-      final firstSync = _account == null || _account!.localProfile != null;
-      if (system.isAndroid && firstSync && !skipSetup) {
-        await ref.read(systemActionProvider.notifier).initializeAccessControl();
-        if (!mounted || _api.session != session) return;
-      }
       if (switching) {
         await _profile.synchronize(_api, email, sub);
         if (!mounted || _api.session != session) return;

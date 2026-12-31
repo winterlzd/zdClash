@@ -4,6 +4,7 @@ import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/action.dart';
+import 'package:fl_clash/providers/config.dart';
 import 'package:fl_clash/providers/core.dart';
 import 'package:fl_clash/providers/database.dart';
 import 'package:fl_clash/state.dart';
@@ -96,6 +97,35 @@ void main() {
 
   Profile profile(int id) =>
       Profile(id: id, label: 'p$id', autoUpdateDuration: Duration.zero);
+
+  test(
+    'immediate save persists VPN lists and both layouts before exit',
+    () async {
+      final container = buildContainer();
+      container.listen(configProvider, (_, _) {});
+      final action = container.read(storeActionProvider.notifier);
+      action.savePreferencesDebounce();
+      final vpn = initialAndroidVpn.copyWith(
+        installedAppsRequested: true,
+        smartSelectionPending: false,
+        accessControlProps: const AccessControlProps(
+          enable: true,
+          rejectList: ['org.example.browser'],
+        ),
+      );
+      container.read(vpnSettingProvider.notifier).value = vpn;
+      const settings = AppSettingProps(
+        panelDesktopOrder: ['subscription', 'divider', 'status'],
+        panelMobileOrder: ['status', 'subscription'],
+        panelHidden: ['wide.memory'],
+      );
+      container.read(appSettingProvider.notifier).value = settings;
+      await action.savePreferencesNow();
+      final restored = Config.realFromJson(await preferences.getConfigMap());
+      expect(restored.vpnProps, vpn);
+      expect(restored.appSettingProps, settings);
+    },
+  );
 
   group('StoreAction.handleClear', () {
     test('clears the core effect of every profile still in state', () async {

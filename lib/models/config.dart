@@ -316,6 +316,9 @@ abstract class AppSettingProps with _$AppSettingProps {
     @Default(defaultDashboardSlots)
     @JsonKey(fromJson: dashboardSlotsFromJson)
     List<DashboardWidget> dashboardSlots,
+    @Default([]) List<String> panelDesktopOrder,
+    @Default([]) List<String> panelMobileOrder,
+    @Default([]) List<String> panelHidden,
     @Default(StatusCardStyle.bloom) StatusCardStyle statusCardStyle,
     @Default(true) bool statusCardExitAddress,
     @Default(false) bool memoryTrend,
@@ -519,6 +522,7 @@ abstract class VpnProps with _$VpnProps {
     @Default('') String inet6Address,
     @Default(defaultAccessControlProps) AccessControlProps accessControlProps,
     @Default(false) bool smartSelectionPending,
+    @Default(false) bool installedAppsRequested,
   }) = _VpnProps;
 
   factory VpnProps.fromJson(Map<String, Object?>? json) =>

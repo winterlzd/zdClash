@@ -24,6 +24,21 @@ _AppSettingProps _$AppSettingPropsFromJson(
   dashboardSlots: json['dashboardSlots'] == null
       ? defaultDashboardSlots
       : dashboardSlotsFromJson(json['dashboardSlots'] as List?),
+  panelDesktopOrder:
+      (json['panelDesktopOrder'] as List<dynamic>?)
+          ?.map((e) => e as String)
+          .toList() ??
+      const [],
+  panelMobileOrder:
+      (json['panelMobileOrder'] as List<dynamic>?)
+          ?.map((e) => e as String)
+          .toList() ??
+      const [],
+  panelHidden:
+      (json['panelHidden'] as List<dynamic>?)
+          ?.map((e) => e as String)
+          .toList() ??
+      const [],
   statusCardStyle:
       $enumDecodeNullable(_$StatusCardStyleEnumMap, json['statusCardStyle']) ??
       StatusCardStyle.bloom,
@@ -118,6 +133,9 @@ Map<String, dynamic> _$AppSettingPropsToJson(_AppSettingProps instance) =>
       'dashboardSlots': instance.dashboardSlots
           .map((e) => _$DashboardWidgetEnumMap[e]!)
           .toList(),
+      'panelDesktopOrder': instance.panelDesktopOrder,
+      'panelMobileOrder': instance.panelMobileOrder,
+      'panelHidden': instance.panelHidden,
       'statusCardStyle': _$StatusCardStyleEnumMap[instance.statusCardStyle]!,
       'statusCardExitAddress': instance.statusCardExitAddress,
       'memoryTrend': instance.memoryTrend,
@@ -386,6 +404,7 @@ _VpnProps _$VpnPropsFromJson(Map<String, dynamic> json) => _VpnProps(
           json['accessControlProps'] as Map<String, dynamic>,
         ),
   smartSelectionPending: json['smartSelectionPending'] as bool? ?? false,
+  installedAppsRequested: json['installedAppsRequested'] as bool? ?? false,
 );
 
 Map<String, dynamic> _$VpnPropsToJson(_VpnProps instance) => <String, dynamic>{
@@ -398,6 +417,7 @@ Map<String, dynamic> _$VpnPropsToJson(_VpnProps instance) => <String, dynamic>{
   'inet6Address': instance.inet6Address,
   'accessControlProps': instance.accessControlProps,
   'smartSelectionPending': instance.smartSelectionPending,
+  'installedAppsRequested': instance.installedAppsRequested,
 };
 
 _AuthenticationProps _$AuthenticationPropsFromJson(Map<String, dynamic> json) =>

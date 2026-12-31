@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:fl_clash/common/xboard.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
@@ -8,6 +10,7 @@ import 'package:fl_clash/views/panel/gate.dart';
 import 'package:fl_clash/views/panel/panel.dart';
 import 'package:fl_clash/views/proxies/card.dart';
 import 'package:flutter/widgets.dart';
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -102,6 +105,70 @@ void main() {
   final panel = _PanelHarness();
   panel.navigationCases();
   panel.proxyCases();
+  for (final wide in [false, true]) {
+    testWidgets('dashboard order and visibility at wide=$wide', (tester) async {
+      await panel.pump(tester);
+      final container = globalState.container;
+      container.listen(appSettingProvider, (_, _) {});
+      if (wide) {
+        tester.view.physicalSize = const Size(1420, 980);
+        container.read(viewSizeProvider.notifier).value = const Size(1420, 980);
+        await tester.pumpAndSettle();
+      }
+      await tester.tap(find.byTooltip('自定义仪表盘'));
+      await tester.pumpAndSettle();
+      expect(find.text('左栏'), wide ? findsOneWidget : findsNothing);
+      final handle = find.byType(SortHandle).first;
+      final drag = await tester.startGesture(
+        tester.getCenter(handle),
+        kind: wide ? PointerDeviceKind.mouse : PointerDeviceKind.touch,
+      );
+      await tester.pump(const Duration(milliseconds: 600));
+      await drag.moveBy(const Offset(0, 26));
+      await tester.pump();
+      await drag.moveBy(const Offset(0, 76));
+      await tester.pump(const Duration(milliseconds: 400));
+      await drag.up();
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(Switch).first);
+      await tester.pumpAndSettle();
+      final s = container.read(appSettingProvider);
+      expect(
+        (wide ? s.panelDesktopOrder : s.panelMobileOrder).first,
+        'subscription',
+      );
+      expect(wide ? s.panelMobileOrder : s.panelDesktopOrder, isEmpty);
+      expect(s.panelHidden, hasLength(1));
+      expect(AppSettingProps.fromJson(jsonDecode(jsonEncode(s))), s);
+      await panel.press(tester, '重置');
+      expect(container.read(appSettingProvider).panelHidden, isEmpty);
+      expect(container.read(appSettingProvider).panelDesktopOrder, isEmpty);
+      expect(container.read(appSettingProvider).panelMobileOrder, isEmpty);
+      expect(tester.takeException(), isNull);
+    });
+    testWidgets(
+      'personal center separates account and expandable details at wide=$wide',
+      (tester) async {
+        await panel.pump(tester);
+        if (wide) {
+          tester.view.physicalSize = const Size(1420, 980);
+          globalState.container.read(viewSizeProvider.notifier).value =
+              const Size(1420, 980);
+          await tester.pumpAndSettle();
+        }
+        await panel.press(tester, '设置');
+        await panel.press(tester, '个人中心');
+        expect(find.text('登录与安全'), findsOneWidget);
+        expect(find.text('Standard'), findsOneWidget);
+        expect(find.textContaining('请妥善保管'), findsNothing);
+        await panel.press(tester, '子订阅令牌');
+        expect(find.textContaining('请妥善保管'), findsOneWidget);
+        await panel.press(tester, '子订阅令牌');
+        expect(find.textContaining('请妥善保管'), findsNothing);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
 }
 
 class _PanelHarness {
@@ -314,6 +381,7 @@ class _PanelHarness {
       await press(tester, 'net.math-academy.top');
       await press(tester, 'net.zdk.cool');
       expect(api.host, 'net.zdk.cool');
+      expect(find.text('切换服务端点'), findsOneWidget);
       await tester.pumpWidget(const SizedBox.shrink());
       await pump(tester, gate: true);
       await tester.pumpAndSettle();
@@ -331,7 +399,8 @@ class _PanelHarness {
         await pump(tester, gate: true);
         await tester.pumpAndSettle();
         await press(tester, '设置');
-        await press(tester, panelHosts.first);
+        expect(find.text(panelHosts.first), findsOneWidget);
+        await press(tester, '切换服务端点');
         await press(tester, 'net.zhendong.gay');
         expect(api.session, isNotNull);
         await press(tester, '确定');

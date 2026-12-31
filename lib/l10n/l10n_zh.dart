@@ -9,6 +9,28 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
+  String get panelChangeEndpoint => '切换服务端点';
+
+  @override
+  String get panelLayout => '自定义仪表盘';
+
+  @override
+  String get panelLayoutHint => '拖动把手调整顺序，使用开关显示或隐藏模块。';
+
+  @override
+  String get panelLeftColumn => '左栏';
+
+  @override
+  String get panelRightColumn => '右栏';
+
+  @override
+  String get panelAccountSecurity => '登录与安全';
+
+  @override
+  String get panelAppConsent =>
+      '允许 zdClash 读取已安装的应用列表？智能选择会在本机识别国内应用，让这些应用绕过代理。你可以在应用访问控制中修改。';
+
+  @override
   String get panelBrand => 'zdClash';
 
   @override

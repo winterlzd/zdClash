@@ -198,6 +198,7 @@ class _SectionState extends State<_Section> {
       if (widget.page == _Page.traffic) {
         return _TrafficView(records: panelRows(data.first));
       }
+      if (widget.page == _Page.profile) return personal(data);
       final items = switch (widget.page) {
         _Page.orders => orders(panelRows(data.first)),
         _Page.order => order(panelMap(data.first), panelRows(data.last)),
@@ -206,7 +207,6 @@ class _SectionState extends State<_Section> {
         _Page.tickets => tickets(panelRows(data.first)),
         _Page.ticket => ticket(panelMap(data.first)),
         _Page.invite => invite(data),
-        _Page.profile => personal(data),
         _ => <Widget>[],
       };
       return Column(

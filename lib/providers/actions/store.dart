@@ -36,6 +36,25 @@ class StoreAction extends _$StoreAction {
     });
   }
 
+  Future<void> savePreferencesNow() async {
+    debouncer.cancel(FunctionTag.savePreferences);
+    try {
+      if (await preferences.saveConfig(ref.read(configProvider))) return;
+    } catch (error) {
+      commonPrint.log(
+        'Failed to save settings: ${error.runtimeType}',
+        logLevel: LogLevel.warning,
+      );
+    }
+    if (ref.mounted) {
+      dialogs.showBanner(
+        currentAppLocalizations.cannotSave,
+        level: BannerLevel.error,
+      );
+      savePreferencesDebounce();
+    }
+  }
+
   Future handleClear() async {
     debouncer.cancel(FunctionTag.savePreferences);
     final profileIds = ref

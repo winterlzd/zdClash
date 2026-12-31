@@ -23,10 +23,12 @@ class SystemAction extends _$SystemAction {
 
   Future<void>? _initialSelection;
 
-  Future<void> initializeAccessControl() => _initialSelection ??=
-      _selectInstalledApps().whenComplete(() => _initialSelection = null);
+  Future<void> initializeAccessControl({Future<bool> Function()? confirm}) =>
+      _initialSelection ??= _selectInstalledApps(
+        confirm,
+      ).whenComplete(() => _initialSelection = null);
 
-  Future<void> _selectInstalledApps() async {
+  Future<void> _selectInstalledApps(Future<bool> Function()? confirm) async {
     final initial = ref.read(vpnSettingProvider);
     if (!initial.smartSelectionPending ||
         !initial.accessControlProps.enable ||
@@ -34,9 +36,29 @@ class SystemAction extends _$SystemAction {
       return;
     }
     try {
-      if (!await isInstalledAppsPermissionGranted() &&
-          (!ref.mounted || !await requestInstalledAppsPermission())) {
-        return;
+      if (!initial.installedAppsRequested) {
+        final approved = confirm == null || await confirm();
+        if (!ref.mounted) return;
+        final current = ref.read(vpnSettingProvider);
+        if (!current.smartSelectionPending ||
+            current.accessControlProps != initial.accessControlProps) {
+          return;
+        }
+        ref.read(vpnSettingProvider.notifier).value = current.copyWith(
+          installedAppsRequested: true,
+          smartSelectionPending: approved,
+          accessControlProps: current.accessControlProps.copyWith(
+            enable: approved,
+          ),
+        );
+        if (!approved) return;
+      }
+      if (!await isInstalledAppsPermissionGranted()) {
+        if (!ref.mounted ||
+            initial.installedAppsRequested ||
+            !await requestInstalledAppsPermission()) {
+          return;
+        }
       }
       if (!ref.mounted) return;
       final packages = await getPackages();

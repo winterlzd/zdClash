@@ -9,6 +9,28 @@ class AppLocalizationsJa extends AppLocalizations {
   AppLocalizationsJa([String locale = 'ja']) : super(locale);
 
   @override
+  String get panelChangeEndpoint => '接続先サーバーを切り替え';
+
+  @override
+  String get panelLayout => 'ダッシュボードの編集';
+
+  @override
+  String get panelLayoutHint => 'ハンドルをドラッグして並べ替え、スイッチで表示を切り替えます。';
+
+  @override
+  String get panelLeftColumn => '左列';
+
+  @override
+  String get panelRightColumn => '右列';
+
+  @override
+  String get panelAccountSecurity => 'ログインとセキュリティ';
+
+  @override
+  String get panelAppConsent =>
+      'zdClash にインストール済みアプリの一覧の読み取りを許可しますか？スマート選択により端末上で中国本土向けアプリを判別し、プロキシの対象外にします。アプリのアクセス制御で変更できます。';
+
+  @override
   String get panelBrand => 'zdClash';
 
   @override

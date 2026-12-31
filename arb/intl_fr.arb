@@ -1,4 +1,11 @@
 {
+  "panelChangeEndpoint": "Changer de serveur",
+  "panelLayout": "Personnaliser le tableau de bord",
+  "panelLayoutHint": "Faites glisser les poignées pour réorganiser les cartes. Utilisez les interrupteurs pour les afficher ou les masquer.",
+  "panelLeftColumn": "Colonne de gauche",
+  "panelRightColumn": "Colonne de droite",
+  "panelAccountSecurity": "Connexion et sécurité",
+  "panelAppConsent": "Autoriser zdClash à lire la liste des applications installées ? La sélection intelligente identifie sur cet appareil les applications de Chine continentale qui contourneront le proxy. Ce choix est modifiable dans le contrôle d’accès.",
   "panelBrand": "zdClash",
   "panelSubProxy": "Proxy secondaire",
   "panelAccountTraffic": "Trafic du compte",

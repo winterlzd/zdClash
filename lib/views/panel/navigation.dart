@@ -19,10 +19,12 @@ class PanelHostButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => PopupAnchor(
-    targetBuilder: (open) => TextButton.icon(
-      onPressed: select == null ? null : open,
-      icon: const GlyphIcon(AppGlyphs.chevronDown, size: 16),
-      label: Text(host, maxLines: 1, overflow: TextOverflow.ellipsis),
+    targetBuilder: (open) => ListItem(
+      onTap: select == null ? null : open,
+      leading: const GlyphIcon(AppGlyphs.swap),
+      title: Text(context.appLocalizations.panelChangeEndpoint),
+      subtitle: Text(host),
+      trailing: const GlyphIcon(AppGlyphs.chevronDown, size: 18),
     ),
     popupBuilder: (_) => PopupMenu(
       items: [

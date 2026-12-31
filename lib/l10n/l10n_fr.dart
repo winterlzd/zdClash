@@ -9,6 +9,29 @@ class AppLocalizationsFr extends AppLocalizations {
   AppLocalizationsFr([String locale = 'fr']) : super(locale);
 
   @override
+  String get panelChangeEndpoint => 'Changer de serveur';
+
+  @override
+  String get panelLayout => 'Personnaliser le tableau de bord';
+
+  @override
+  String get panelLayoutHint =>
+      'Faites glisser les poignées pour réorganiser les cartes. Utilisez les interrupteurs pour les afficher ou les masquer.';
+
+  @override
+  String get panelLeftColumn => 'Colonne de gauche';
+
+  @override
+  String get panelRightColumn => 'Colonne de droite';
+
+  @override
+  String get panelAccountSecurity => 'Connexion et sécurité';
+
+  @override
+  String get panelAppConsent =>
+      'Autoriser zdClash à lire la liste des applications installées ? La sélection intelligente identifie sur cet appareil les applications de Chine continentale qui contourneront le proxy. Ce choix est modifiable dans le contrôle d’accès.';
+
+  @override
   String get panelBrand => 'zdClash';
 
   @override
