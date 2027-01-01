@@ -202,7 +202,7 @@ class AppTray implements TrayPort {
         ),
       const TrayMenuSeparator(),
       if (listsGroups) ..._buildGroupMenu(trayState: trayState, read: read),
-      if (controlsEnabled == null && trayState.isStart) ...[
+      if (trayState.isStart) ...[
         TrayMenuCheckbox(
           label: appLocalizations.tun,
           checked: trayState.tunEnable,

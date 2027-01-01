@@ -126,6 +126,45 @@ void main() {
   panel.navigationCases();
   panel.chatCases();
   panel.proxyCases();
+  testWidgets('desktop proxy and TUN switch independently across views', (
+    tester,
+  ) async {
+    await panel.pump(tester, proxies: true);
+    final container = globalState.container;
+    container.listen(configProvider, (_, _) {});
+    (bool, bool) settings() => (
+      container.read(networkSettingProvider).systemProxy,
+      container.read(patchClashConfigProvider).tun.enable,
+    );
+
+    Future<void> toggle(String label) async {
+      final target = find.text(label);
+      await tester.ensureVisible(target);
+      await tester.tap(target);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+    }
+
+    expect(find.byType(NetworkTakeoverCard), findsOneWidget);
+    expect(settings(), (true, false));
+    await toggle('虚拟网卡');
+    expect(settings(), (true, true));
+
+    const wide = Size(1420, 980);
+    tester.view.physicalSize = wide;
+    container.read(viewSizeProvider.notifier).value = wide;
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.byType(NetworkTakeoverTile), findsNWidgets(2));
+    await toggle('系统代理');
+    expect(settings(), (false, true));
+
+    await panel.press(tester, '设置');
+    await panel.press(tester, '虚拟网卡');
+    expect(settings(), (false, false));
+    await panel.press(tester, '系统代理');
+    expect(settings(), (true, false));
+  });
   testWidgets(
     'reduced motion keeps the dashboard in place and resize ends editing',
     (tester) async {

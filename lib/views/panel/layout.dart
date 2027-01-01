@@ -10,6 +10,7 @@ enum _Module {
   groups,
   divider,
   connections,
+  networkTakeover,
   speed,
   usage,
   trend,
@@ -23,6 +24,7 @@ enum _Module {
     status => AppGlyphs.status,
     subscription => AppGlyphs.profiles,
     picker => AppGlyphs.link,
+    networkTakeover => AppGlyphs.shuffle,
     nodes || services => AppGlyphs.radar,
     tokens => AppGlyphs.key,
     mode || divider => AppGlyphs.split,
@@ -37,6 +39,7 @@ enum _Module {
     status => l.status,
     subscription => l.subscriptionInfo,
     picker => l.panelSubProxy,
+    networkTakeover => l.networkTakeover,
     nodes => l.panelServers,
     tokens => l.panelTokens,
     mode => l.outboundMode,
@@ -67,6 +70,7 @@ class _Layout {
             _Module.status,
             _Module.subscription,
             _Module.picker,
+            _Module.networkTakeover,
             _Module.connections,
             _Module.speed,
             _Module.usage,
@@ -78,7 +82,11 @@ class _Layout {
             _Module.services,
             _Module.memory,
           ];
-    final available = {for (final item in defaults) item.name: item};
+    final available = {
+      for (final item in defaults)
+        if (item != _Module.networkTakeover || system.isDesktop)
+          item.name: item,
+    };
     order = [
       for (final name in saved) ?available.remove(name),
       ...available.values,

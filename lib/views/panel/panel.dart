@@ -21,9 +21,13 @@ import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/ui/ui.dart';
 import 'package:fl_clash/views/access.dart';
 import 'package:fl_clash/views/config/general.dart' show startupItems;
+import 'package:fl_clash/views/config/network.dart'
+    show SystemProxyItem, TUNItem;
 import 'package:fl_clash/views/config/tailscale.dart';
 import 'package:fl_clash/views/dashboard/edit.dart';
 import 'package:fl_clash/views/dashboard/flow.dart';
+import 'package:fl_clash/views/dashboard/grid.dart';
+import 'package:fl_clash/views/dashboard/layout.dart';
 import 'package:fl_clash/views/dashboard/status_settings.dart';
 import 'package:fl_clash/views/dashboard/widgets/widgets.dart';
 import 'package:fl_clash/views/proxies/card.dart';

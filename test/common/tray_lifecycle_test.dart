@@ -88,6 +88,35 @@ void main() {
     },
   );
 
+  test(
+    'panel tray shows independent switches only with a running profile',
+    () async {
+      var ready = false;
+      final tray = AppTray.forPlatform(isMacOS: false, isWindows: false)
+        ..controlsEnabled = () => ready;
+      final l = currentAppLocalizations;
+      Future<Map<String, bool>> checks(bool running) async {
+        await tray.update(
+          trayState: _trayState(isStart: running).copyWith(tunEnable: true),
+          traffic: const Traffic(),
+          read: container.read,
+        );
+        return {
+          for (final item in host.lastShown!.menu) item.label: item.checked,
+        };
+      }
+
+      expect((await checks(true)).keys, unorderedEquals([l.show, l.exit]));
+      ready = true;
+      final stopped = await checks(false);
+      expect(stopped, isNot(contains(l.tun)));
+      expect(stopped, isNot(contains(l.systemProxy)));
+      final running = await checks(true);
+      expect(running[l.tun], isTrue);
+      expect(running[l.systemProxy], isFalse);
+    },
+  );
+
   test('shutdown stops any later update from resurrecting the tray', () async {
     final tray = AppTray.forPlatform(isMacOS: false, isWindows: false);
     await tray.update(

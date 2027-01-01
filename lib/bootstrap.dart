@@ -21,6 +21,31 @@ import 'package:dynamic_color/dynamic_color.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
+Config panelStartupConfig(
+  Config config, {
+  required int? profileId,
+  required bool isDesktop,
+}) => config.copyWith(
+  currentProfileId: profileId,
+  hotKeyActions: const [],
+  networkProps: NetworkProps(
+    systemProxy: isDesktop
+        ? config.networkProps.systemProxy
+        : defaultNetworkProps.systemProxy,
+    bypassDomain: platformDefaultBypassDomain,
+  ),
+  appSettingProps: config.appSettingProps.copyWith(
+    silentLaunch: false,
+    autoCheckUpdate: false,
+    statusCardExitAddress: true,
+    checkCertificate: true,
+  ),
+  patchClashConfig: defaultClashConfig.copyWith(
+    mode: config.patchClashConfig.mode,
+    tun: Tun(enable: isDesktop && config.patchClashConfig.tun.enable),
+  ),
+);
+
 class Bootstrap {
   static Bootstrap? _instance;
 
@@ -101,19 +126,10 @@ class Bootstrap {
     final selected = _bootDecision.isDegraded
         ? null
         : await cachedPanelProfileId(profiles, config.currentProfileId);
-    config = config.copyWith(
-      currentProfileId: selected,
-      hotKeyActions: const [],
-      networkProps: NetworkProps(bypassDomain: platformDefaultBypassDomain),
-      appSettingProps: config.appSettingProps.copyWith(
-        silentLaunch: false,
-        autoCheckUpdate: false,
-        statusCardExitAddress: true,
-        checkCertificate: true,
-      ),
-      patchClashConfig: defaultClashConfig.copyWith(
-        mode: config.patchClashConfig.mode,
-      ),
+    config = panelStartupConfig(
+      config,
+      profileId: selected,
+      isDesktop: system.isDesktop,
     );
     if (_resetMixedPort != null ||
         _bootDecision.recovery == BootRecovery.clearProfile) {

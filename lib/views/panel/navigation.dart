@@ -207,6 +207,7 @@ class _Settings extends StatelessWidget {
                   Text(l.autoRunDesc, style: AppTextStyle.footnote.of(context)),
                 ],
               ),
+              if (system.isDesktop) group(const [SystemProxyItem(), TUNItem()]),
               group([
                 ListItem.open(
                   leading: const GlyphIcon(AppGlyphs.paintbrush),

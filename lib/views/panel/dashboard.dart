@@ -1,5 +1,7 @@
 part of 'panel.dart';
 
+const _dashboardGap = 14.0;
+
 class _Dashboard extends ConsumerWidget {
   const _Dashboard({
     required this.wide,
@@ -35,6 +37,8 @@ class _Dashboard extends ConsumerWidget {
             ),
           if (ready) ...{
             _Module.status: const StatusCard(),
+            if (system.isDesktop)
+              _Module.networkTakeover: const _NetworkTakeover(),
             _Module.connections: const ConnectionStatsCard(
               connectionsOnly: true,
             ),
@@ -99,7 +103,7 @@ class _Dashboard extends ConsumerWidget {
                 widgets: visible,
                 available: cards.keys,
                 divider: columns ? _Module.divider : null,
-                gap: 14,
+                gap: _dashboardGap,
                 editing: editing,
                 revealPadding: padding,
                 cardBuilder: (item, {required editing}) =>
@@ -119,6 +123,25 @@ class _Dashboard extends ConsumerWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _NetworkTakeover extends StatelessWidget {
+  const _NetworkTakeover();
+
+  @override
+  Widget build(BuildContext context) {
+    final scale = math.max(1.0, MediaQuery.textScalerOf(context).scale(1));
+    final density = DashboardDensity.of(ViewScope.sizeOf(context) / scale);
+    if (!density.isDesktop) return const NetworkTakeoverCard();
+    return DashboardDensityScope(
+      density: density,
+      scale: scale,
+      child: SizedBox(
+        height: DashboardRowHeights(density, scale).control,
+        child: DashboardWidget.networkTakeover.gridCard(gap: _dashboardGap),
       ),
     );
   }
