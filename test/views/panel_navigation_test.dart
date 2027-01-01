@@ -1,5 +1,8 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:fl_clash/common/xboard.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
@@ -14,13 +17,16 @@ import 'package:fl_clash/views/proxies/card.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart'
+    show FlutterSecureStorage;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 
 import '../helpers/test_app.dart';
 import '../helpers/test_profiles.dart';
 
 part 'panel_proxy_cases.dart';
+part 'panel_chat_cases.dart';
 
 class _Api extends Xboard {
   List<PanelData> nodes = [
@@ -29,10 +35,19 @@ class _Api extends Xboard {
   ];
   bool bound = true;
   List<PanelData> records = [];
+  final prompts = <ChatRequest>[];
+  final chatConfig = <String, dynamic>{};
+  Stream<ChatEvent>? reply;
+  String? undone;
+  int refreshes = 0;
   @override
-  Stream<String> chat(List<PanelData> messages) async* {
-    yield 'Quick ';
-    yield 'reply';
+  Stream<ChatEvent> chat(ChatRequest request) {
+    prompts.add(request);
+    return reply ??
+        Stream.fromIterable(const [
+          ChatEvent(text: 'Quick '),
+          ChatEvent(text: 'reply'),
+        ]);
   }
 
   @override
@@ -42,10 +57,13 @@ class _Api extends Xboard {
     String? method,
     Map<String, String>? query,
   }) async {
+    if (endpoint == 'ai/routing/undo') undone = body?['id'] as String?;
     final value = switch (endpoint) {
       'ai/config' => {
         'quick_prompts': ['Check connection'],
+        ...chatConfig,
       },
+      'ai/routing/undo' => {'id': null, 'message': 'Restored'},
       'plan/fetch' => [
         {
           'name': 'Standard',
@@ -106,6 +124,7 @@ class _Setup extends SetupAction {
 void main() {
   final panel = _PanelHarness();
   panel.navigationCases();
+  panel.chatCases();
   panel.proxyCases();
   testWidgets(
     'reduced motion keeps the dashboard in place and resize ends editing',
@@ -270,6 +289,12 @@ class _PanelHarness {
     List<Proxy>? choices,
   }) async {
     api = _Api();
+    globalState.packageInfo = PackageInfo(
+      appName: 'zdClash',
+      packageName: 'example',
+      version: '1.2.3',
+      buildNumber: '4',
+    );
     action = _Switch();
     addTearDown(api.close);
     const size = Size(360, 760);
@@ -326,7 +351,9 @@ class _PanelHarness {
               : UserPanel(
                   api: api,
                   busy: false,
-                  refresh: () async {},
+                  refresh: () async {
+                    api.refreshes++;
+                  },
                   logout: () async {},
                   account: const PanelAccount(
                     {'email': 'demo@example.org', 'plan_id': 1},
@@ -350,6 +377,22 @@ class _PanelHarness {
   }
 
   void navigationCases() {
+    testWidgets(
+      'settings exposes Tailscale with official key and fee details',
+      (tester) async {
+        await pump(tester);
+        await press(tester, '设置');
+        await press(tester, 'Tailscale');
+        expect(find.text('启用 Tailscale'), findsOneWidget);
+        expect(find.text('认证密钥'), findsOneWidget);
+        expect(find.text('Tailscale 官网'), findsOneWidget);
+        expect(
+          find.text('tailscale 服务费用需用户自行承担，密钥不会上传到 Zhendong 的服务器'),
+          findsOneWidget,
+        );
+      },
+    );
+
     testWidgets(
       'AI composer stays above keyboard and returns to the active tab',
       (tester) async {

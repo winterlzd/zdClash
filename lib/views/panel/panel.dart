@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:typed_data';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/common/panel_subscriptions.dart';
 import 'package:fl_clash/common/panel_traffic.dart';
@@ -19,6 +21,7 @@ import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/ui/ui.dart';
 import 'package:fl_clash/views/access.dart';
 import 'package:fl_clash/views/config/general.dart' show startupItems;
+import 'package:fl_clash/views/config/tailscale.dart';
 import 'package:fl_clash/views/dashboard/edit.dart';
 import 'package:fl_clash/views/dashboard/flow.dart';
 import 'package:fl_clash/views/dashboard/status_settings.dart';
@@ -28,8 +31,10 @@ import 'package:fl_clash/views/proxies/proxies.dart';
 import 'package:fl_clash/views/theme.dart';
 import 'package:fl_clash/widgets/active_polling.dart';
 import 'package:flutter/widgets.dart';
+import 'package:flutter/services.dart' show LogicalKeyboardKey, TextInputAction;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:markdown/markdown.dart' as md;
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 part 'dashboard.dart';
@@ -44,6 +49,9 @@ part 'plans.dart';
 part 'profile.dart';
 part 'studio.dart';
 part 'chat.dart';
+part 'chat_composer.dart';
+part 'chat_effort.dart';
+part 'chat_message.dart';
 part 'navigation.dart';
 part 'proxy_status.dart';
 
@@ -242,7 +250,8 @@ class UserPanel extends ConsumerStatefulWidget {
 }
 
 class _PanelState extends ConsumerState<UserPanel> {
-  final _messages = <PanelData>[];
+  final _messages = <_ChatMessage>[];
+  final _chatKey = GlobalKey<_ChatState>();
   _Page _page = _Page.dashboard;
   bool? _editingWide;
   void _finishEdit() => setState(() => _editingWide = null);
@@ -360,6 +369,12 @@ class _PanelState extends ConsumerState<UserPanel> {
                         icon: const GlyphIcon(AppGlyphs.edit),
                         onPressed: () => setState(() => _editingWide = wide),
                       ),
+                    if (_page == _Page.assistant)
+                      IconButton(
+                        tooltip: l.delete,
+                        icon: const GlyphIcon(AppGlyphs.delete),
+                        onPressed: () => _chatKey.currentState?.clear(),
+                      ),
                     if (_page != _Page.assistant &&
                         _page != _Page.settings &&
                         _page != _Page.about)
@@ -419,7 +434,12 @@ class _PanelState extends ConsumerState<UserPanel> {
                 ],
               ),
             ),
-    _Page.assistant => _Chat(api: widget.api, messages: _messages),
+    _Page.assistant => _Chat(
+      key: _chatKey,
+      panel: widget,
+      messages: _messages,
+      viewRules: () => _go(_Page.studio),
+    ),
     _ => _Section(
       key: ValueKey((_page, _id, _revision)),
       page: _page,

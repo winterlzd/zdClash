@@ -8,13 +8,14 @@ import 'package:fl_clash/l10n/l10n.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
+import 'package:fl_clash/views/dashboard/style.dart';
 import 'package:fl_clash/views/dashboard/widgets/tailnet_hero.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'tailscale_devices.dart';
-
+part 'tailscale_devices.dart';
+part 'tailscale_traffic.dart';
 part 'tailscale_inbound.dart';
 part 'tailscale_status.dart';
 
@@ -80,13 +81,6 @@ ConfigToggleItem _tailscaleToggle({
   );
 }
 
-/// The Core refuses the whole config for any other scheme.
-String? validateControlUrl(String? value, AppLocalizations appLocalizations) {
-  return httpUri(value ?? '') != null
-      ? null
-      : appLocalizations.urlTip(appLocalizations.controlServer);
-}
-
 class TailscaleEntry extends StatelessWidget {
   const TailscaleEntry({super.key});
 
@@ -95,7 +89,7 @@ class TailscaleEntry extends StatelessWidget {
     return ListItem.open(
       title: Text(context.appLocalizations.tailscale),
       leading: const GlyphIcon(AppGlyphs.computer),
-      widget: const TailscaleView(),
+      widget: const TailnetView(),
     );
   }
 }
@@ -110,35 +104,152 @@ class TailscaleView extends StatelessWidget {
     final l = context.appLocalizations;
     return Scaffold(
       title: l.tailnetSettings,
-      body: SectionsView(
-        bottom: context.listInsets.margin,
-        children: [
-          Consumer(
-            builder: (context, ref, _) {
-              final tun = (isAndroid ?? system.isAndroid)
-                  ? ref.watch(vpnSettingProvider.select((s) => s.enable))
-                  : ref.watch(
-                      patchClashConfigProvider.select((s) => s.tun.enable),
-                    );
-              return generateSection(
-                footer: tun ? null : l.meshTunOffNote,
-                items: [
-                  _tailscaleToggle(
-                    leading: const GlyphIcon(AppGlyphs.computer),
-                    title: (l) => l.enableTailscale,
-                    select: (s) => s.enable,
-                    update: (s, value) => s.copyWith(enable: value),
-                  ),
-                  if (ref.watch(tailnetLiveProvider)) const _StatusItem(),
-                ],
-              );
-            },
-          ),
-          const _TailnetProxy(),
+      body: _ConnectionSettings(isAndroid: isAndroid),
+    );
+  }
+}
+
+class _ConnectionSettings extends ConsumerWidget {
+  const _ConnectionSettings({this.isAndroid, this.home = false});
+  final bool? isAndroid;
+  final bool home;
+
+  Future<void> _toggle(WidgetRef ref, bool enable) async {
+    final context = ref.context;
+    if (enable) {
+      final settings = ref.read(tailscaleSettingProvider);
+      if (!isTailnetKey(settings.authKey)) {
+        await _AuthKeyItem.edit(context, ref, settings.authKey);
+        if (!context.mounted ||
+            !isTailnetKey(ref.read(tailscaleSettingProvider).authKey)) {
+          return;
+        }
+      }
+      final profile = ref.read(currentProfileProvider);
+      if (profile == null) {
+        dialogs.showBanner(
+          context.appLocalizations.tailnetProxyNoProfile,
+          level: BannerLevel.warning,
+        );
+        return;
+      }
+      final targets = tailnetTargetsProvider(profile.id);
+      final hold = ref.listenManual(targets, (_, _) {});
+      try {
+        if (ref.read(targets).hasError) ref.invalidate(targets);
+        final names = await ref.read(targets.future);
+        if (!context.mounted ||
+            ref.read(currentProfileProvider)?.id != profile.id) {
+          return;
+        }
+        if (!names.contains(profile.overrides.tailscaleDialerProxy ?? '')) {
+          await _TailnetProxy.choose(ref, profile);
+        }
+        if (!context.mounted) return;
+        final current = ref.read(currentProfileProvider);
+        if (current?.id != profile.id ||
+            !names.contains(current?.overrides.tailscaleDialerProxy ?? '') ||
+            !isTailnetKey(ref.read(tailscaleSettingProvider).authKey)) {
+          return;
+        }
+      } catch (_) {
+        if (context.mounted) {
+          dialogs.showBanner(
+            context.appLocalizations.tailnetProxyRequired,
+            level: BannerLevel.warning,
+          );
+        }
+        return;
+      } finally {
+        hold.close();
+      }
+    }
+    if (context.mounted) {
+      await _updateTailscale(
+        ref,
+        (s) => (s.enable, s.authKey),
+        (s) => s.copyWith(enable: enable, controlUrl: ''),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l = context.appLocalizations;
+    final tun = (isAndroid ?? system.isAndroid)
+        ? ref.watch(vpnSettingProvider.select((s) => s.enable))
+        : ref.watch(patchClashConfigProvider.select((s) => s.tun.enable));
+    return SectionsView(
+      bottom: context.listInsets.margin,
+      children: [
+        generateSection(
+          footer: tun ? null : l.meshTunOffNote,
+          items: [
+            ConfigToggleItem(
+              leading: const GlyphIcon(AppGlyphs.computer),
+              title: (l) => l.enableTailscale,
+              selector: tailscaleSettingProvider.select((s) => s.enable),
+              onChanged: _toggle,
+            ),
+            if (!home && ref.watch(tailnetLiveProvider)) const _StatusItem(),
+          ],
+        ),
+        generateSection(
+          title: l.tailnetOfficial,
+          footer: l.tailnetNotice,
+          items: [
+            const _AuthKeyItem(),
+            ListItem(
+              title: Text(l.tailnetKeys),
+              trailing: const GlyphIcon(AppGlyphs.link),
+              onTap: () => dialogs.openUrl(
+                'https://login.tailscale.com/admin/settings/keys',
+              ),
+            ),
+            ListItem(
+              title: Text(l.tailnetWebsite),
+              trailing: const GlyphIcon(AppGlyphs.link),
+              onTap: () => dialogs.openUrl('https://tailscale.com/'),
+            ),
+          ],
+        ),
+        const _TailnetProxy(),
+        const _SignOutSection(),
+        const _AdvancedSettings(),
+      ],
+    );
+  }
+}
+
+class _AdvancedSettings extends StatefulWidget {
+  const _AdvancedSettings();
+  @override
+  State<_AdvancedSettings> createState() => _AdvancedSettingsState();
+}
+
+class _AdvancedSettingsState extends State<_AdvancedSettings> {
+  bool expanded = false;
+  @override
+  Widget build(BuildContext context) {
+    final l = context.appLocalizations;
+    return Column(
+      children: [
+        generateSection(
+          items: [
+            ListItem(
+              title: Text(l.tailnetAdvanced),
+              trailing: GlyphIcon(
+                expanded ? AppGlyphs.chevronDown : AppGlyphs.chevronForward,
+              ),
+              onTap: () => setState(() => expanded = !expanded),
+            ),
+          ],
+        ),
+        if (expanded) ...[
           generateSection(
             title: l.tailnetThisDevice,
             items: [
-              const _ServerOrName(hostname: true),
+              const _DeviceName(),
               _tailscaleToggle(
                 title: (l) => l.ephemeralDevice,
                 select: (s) => s.ephemeral,
@@ -162,13 +273,8 @@ class TailscaleView extends StatelessWidget {
             ],
           ),
           const _InboundPortsSection(),
-          generateSection(
-            title: l.signIn,
-            items: const [_ServerOrName(hostname: false), _AuthKeyItem()],
-          ),
-          const _SignOutSection(),
         ],
-      ),
+      ],
     );
   }
 }
@@ -213,14 +319,16 @@ class _TailnetProxy extends ConsumerWidget {
     final profile = id == null ? null : ref.watch(profileProvider(id));
     final name = profile?.overrides.tailscaleDialerProxy;
     final data = name == null ? null : ref.watch(tailnetTargetsProvider(id!));
-    final missing = name != null && data?.value?.contains(name) == false;
+    final missing =
+        name != null &&
+        (data?.hasError == true || data?.value?.contains(name) == false);
     final style = context.listValueStyle.copyWith(
       color: missing ? context.colorScheme.error : null,
     );
-    final label = TooltipLabel(name ?? l.direct, style: style, maxLines: 1);
+    final label = TooltipLabel(name ?? l.select, style: style, maxLines: 1);
     final row = ListItem(
       title: Text(l.tailnetProxy),
-      onTap: profile == null ? null : () => _choose(ref, profile),
+      onTap: profile == null ? null : () => choose(ref, profile),
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -232,12 +340,14 @@ class _TailnetProxy extends ConsumerWidget {
     return generateSection(
       footer: profile == null
           ? l.tailnetProxyNoProfile
+          : missing || name == null
+          ? l.tailnetProxyRequired
           : l.tailnetProxyNote(profile.realLabel),
       items: [profile == null ? Opacity(opacity: 0.38, child: row) : row],
     );
   }
 
-  Future<void> _choose(WidgetRef ref, Profile profile) async {
+  static Future<void> choose(WidgetRef ref, Profile profile) async {
     final context = ref.context;
     final l = context.appLocalizations;
     final id = profile.id;
@@ -261,16 +371,13 @@ class _TailnetProxy extends ConsumerWidget {
             final names = data.value;
             return SelectionSheet<String>(
               title: l.tailnetProxy,
+              emptyLabel: l.tailnetProxyRequired,
               loadingStatus: data.isLoading
                   ? const NullStatus(
                       illustration: NullStatusIllustration.proxies,
                     )
                   : null,
               sections: [
-                SelectionSection(
-                  items: const [''],
-                  subtitleBuilder: (_, _) => data.hasError ? l.error : null,
-                ),
                 if (names != null)
                   for (final (label, items) in [
                     (l.proxyGroup, names.groups),
@@ -282,14 +389,18 @@ class _TailnetProxy extends ConsumerWidget {
                       subtitleBuilder: (_, key) => items[key],
                     ),
               ],
-              labelBuilder: (value) => value.isEmpty ? l.direct : value,
+              labelBuilder: (value) => value,
               selectedOf: (_) => name,
               onSelected: Navigator.of(context).pop,
             );
           },
         ),
       );
-      if (choice == null || choice == name || hold.closed || !context.mounted) {
+      if (choice == null ||
+          choice.isEmpty ||
+          choice == name ||
+          hold.closed ||
+          !context.mounted) {
         return;
       }
       await _updateTailscale(
@@ -298,7 +409,7 @@ class _TailnetProxy extends ConsumerWidget {
         (s) => s,
         pick: (
           profile: profile,
-          name: choice.isEmpty ? null : choice,
+          name: choice,
           valid: () => context.mounted && !hold.closed,
         ),
       );
@@ -310,26 +421,20 @@ class _TailnetProxy extends ConsumerWidget {
   }
 }
 
-class _ServerOrName extends ConsumerWidget {
-  const _ServerOrName({required this.hostname});
-
-  final bool hostname;
+class _DeviceName extends ConsumerWidget {
+  const _DeviceName();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l = context.appLocalizations;
-    String select(Tailscale s) => hostname ? s.hostname : s.controlUrl;
+    String select(Tailscale s) => s.hostname;
     final value = ref.watch(tailscaleSettingProvider.select(select));
-    final title = hostname ? l.deviceName : l.controlServer;
-    final name = hostname
-        ? ref.watch(tailnetDefaultHostnameProvider).value
-        : null;
-    final hint = !hostname
-        ? l.optionalUsesOfficialControl
-        : name == null || name.isEmpty
+    final title = l.deviceName;
+    final name = ref.watch(tailnetDefaultHostnameProvider).value;
+    final hint = name == null || name.isEmpty
         ? l.optional
         : l.optionalUsesNamed(name);
-    final empty = hostname ? name ?? l.optional : l.tailnetOfficial;
+    final empty = name ?? l.optional;
     return ListItem.input(
       title: Text(title),
       trailing: Text(
@@ -339,11 +444,11 @@ class _ServerOrName extends ConsumerWidget {
       dialogTitle: title,
       value: value,
       hintText: hint,
-      keyboardType: hostname ? null : TextInputType.url,
+      keyboardType: null,
       validator: (text) {
         final input = text?.trim() ?? '';
         if (input.isEmpty) return null;
-        return hostname ? validateHost(input, l) : validateControlUrl(input, l);
+        return validateHost(input, l);
       },
       onChanged: (input) {
         if (input == null ||
@@ -352,22 +457,14 @@ class _ServerOrName extends ConsumerWidget {
           return;
         }
         final text = input.trim();
-        _updateTailscale(
-          ref,
-          select,
-          (s) => hostname
-              ? s.copyWith(hostname: text)
-              : s.copyWith(controlUrl: text),
-        );
+        _updateTailscale(ref, select, (s) => s.copyWith(hostname: text));
       },
     );
   }
 }
 
-({Record identity, bool retiresKey, CoreApi api})? _runningNode(
-  WidgetRef ref,
-  MeshStatus? status,
-) {
+({Record identity, Record registration, bool retiresKey, CoreApi api})?
+_runningNode(WidgetRef ref, MeshStatus? status) {
   final active = appliedTailnet;
   if (active == null ||
       !active.enable ||
@@ -377,7 +474,8 @@ class _ServerOrName extends ConsumerWidget {
   }
   final core = ref.read(coreHandlerProvider);
   return (
-    identity: (active.registration, status.localNode, core.session),
+    registration: active.registration,
+    identity: (status.localNode, core.session),
     retiresKey: active.authKey.isNotEmpty && !active.ephemeral,
     api: core.api,
   );
@@ -417,7 +515,9 @@ class _SignOutSection extends ConsumerWidget {
       watch.close();
     }
     try {
-      await node.api.logoutTailnet();
+      await ref
+          .read(setupActionProvider.notifier)
+          .logoutTailnet(node.api, node.registration);
     } catch (error) {
       dialogs.showBanner(compactError(error), level: BannerLevel.error);
     }
@@ -449,12 +549,19 @@ class _SignOutSection extends ConsumerWidget {
 class _AuthKeyItem extends ConsumerWidget {
   const _AuthKeyItem();
 
-  Future<void> _edit(BuildContext context, WidgetRef ref, String value) async {
+  static Future<void> edit(
+    BuildContext context,
+    WidgetRef ref,
+    String value,
+  ) async {
     final result = await dialogs.showCommonDialog<String>(
       child: InputDialog(
         title: context.appLocalizations.authKey,
-        value: value,
-        hintText: context.appLocalizations.optional,
+        value: '',
+        hintText: 'tskey-auth-…',
+        validator: (text) => isTailnetKey(text?.trim() ?? '')
+            ? null
+            : context.appLocalizations.tailnetSignInDesc,
         obscureText: true,
       ),
     );
@@ -466,7 +573,7 @@ class _AuthKeyItem extends ConsumerWidget {
     await _updateTailscale(
       ref,
       (s) => s.authKey,
-      (state) => state.copyWith(authKey: result.trim()),
+      (state) => state.copyWith(authKey: result.trim(), controlUrl: ''),
     );
   }
 
@@ -478,10 +585,10 @@ class _AuthKeyItem extends ConsumerWidget {
     return ListItem(
       title: Text(context.appLocalizations.authKey),
       trailing: Text(
-        authKey.isEmpty ? context.appLocalizations.tailnetBrowser : '••••••••',
+        authKey.isEmpty ? context.appLocalizations.tailnetRequired : '••••••••',
         style: context.listValueStyle,
       ),
-      onTap: () => unawaited(_edit(context, ref, authKey)),
+      onTap: () => unawaited(edit(context, ref, authKey)),
     );
   }
 }

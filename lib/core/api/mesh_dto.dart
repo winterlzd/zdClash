@@ -25,6 +25,13 @@ class MeshPeer {
   final String id;
   final String name;
   final String dnsName;
+  final String publicKey;
+  final String user;
+  final String curAddr;
+  final String relay;
+  final String peerRelay;
+  final bool active;
+  final int sampledAt;
   final List<String> addrs;
   final String os;
   final bool online;
@@ -36,6 +43,8 @@ class MeshPeer {
   /// Unix milliseconds; zero when the key does not expire.
   final int keyExpiry;
   final List<String> routes;
+  final List<String> allowedSubnets;
+  List<String> get subnets => allowedSubnets.isEmpty ? routes : allowedSubnets;
   final int rx;
   final int tx;
 
@@ -43,6 +52,13 @@ class MeshPeer {
     required this.id,
     required this.name,
     this.dnsName = '',
+    this.publicKey = '',
+    this.user = '',
+    this.curAddr = '',
+    this.relay = '',
+    this.peerRelay = '',
+    this.active = false,
+    this.sampledAt = 0,
     this.addrs = const [],
     this.os = '',
     this.online = false,
@@ -50,6 +66,7 @@ class MeshPeer {
     this.lastSeen = 0,
     this.keyExpiry = 0,
     this.routes = const [],
+    this.allowedSubnets = const [],
     this.rx = 0,
     this.tx = 0,
   });
@@ -57,7 +74,14 @@ class MeshPeer {
   factory MeshPeer.fromJson(JsonMap json) => MeshPeer(
     id: json['id'] as String,
     name: json['name'] as String,
-    dnsName: json['dnsName'] as String,
+    dnsName: json['dnsName'] as String? ?? '',
+    publicKey: json['publicKey'] as String? ?? '',
+    user: json['user'] as String? ?? '',
+    curAddr: json['curAddr'] as String? ?? '',
+    relay: json['relay'] as String? ?? '',
+    peerRelay: json['peerRelay'] as String? ?? '',
+    active: json['active'] as bool? ?? false,
+    sampledAt: json['sampledAt'] as int? ?? 0,
     addrs: _strings(json['addrs']),
     os: json['os'] as String,
     online: json['online'] as bool,
@@ -65,6 +89,7 @@ class MeshPeer {
     lastSeen: json['lastSeen'] as int,
     keyExpiry: json['keyExpiry'] as int,
     routes: _strings(json['routes']),
+    allowedSubnets: _strings(json['allowedSubnets']),
     rx: json['rx'] as int,
     tx: json['tx'] as int,
   );

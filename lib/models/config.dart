@@ -699,12 +699,35 @@ abstract class Tailscale with _$Tailscale {
 }
 
 const tailscaleOutbound = 'TAILSCALE';
+const tailscaleControl = 'https://controlplane.tailscale.com';
+
+bool isTailnetKey(String value) =>
+    RegExp(r'^tskey-auth-[^\s]+$').hasMatch(value);
+
+bool isTailnetProxy(String? name) {
+  final target = name?.trim().toUpperCase() ?? '';
+  return target.isNotEmpty &&
+      target != tailscaleOutbound &&
+      !RuleTarget.baseTargets.contains(target) &&
+      !RuleTarget.rejectReplies.contains(target);
+}
 
 List<String> meshOutboundsOf(bool tailscale) => [
   if (tailscale) tailscaleOutbound,
 ];
 
 extension TailscaleExt on Tailscale {
+  bool get official => controlUrl.isEmpty || controlUrl == tailscaleControl;
+
+  Tailscale get localSettings => !official
+      ? copyWith(enable: false, authKey: '', controlUrl: '', exitNode: '')
+      : !isTailnetKey(authKey)
+      ? copyWith(enable: false, authKey: '')
+      : this;
+
+  bool canJoin(String? proxy) =>
+      enable && official && isTailnetKey(authKey) && isTailnetProxy(proxy);
+
   List<String> get outbounds => meshOutboundsOf(enable);
 
   TailscaleInbound openInbound({required bool developerBuild}) =>
@@ -726,7 +749,8 @@ extension TailscaleExt on Tailscale {
     'exit-node-allow-lan-access': exitNodeAllowLanAccess,
     if (hostname.isNotEmpty) 'hostname': hostname,
     if (authKey.isNotEmpty) 'auth-key': authKey,
-    if (controlUrl.isNotEmpty) 'control-url': controlUrl,
+    'control-url': tailscaleControl,
+    'proxy-only': true,
     if (exitNode.isNotEmpty) 'exit-node': exitNode,
   };
 }

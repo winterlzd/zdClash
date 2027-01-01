@@ -5,7 +5,6 @@ import 'package:fl_clash/core/core.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
-import 'package:fl_clash/views/dashboard/style.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -177,7 +176,6 @@ class TailnetScene extends StatelessWidget {
 class TailnetHero extends ConsumerStatefulWidget {
   const TailnetHero({
     super.key,
-    this.pageTitle,
     required this.phase,
     required this.status,
     required this.ring,
@@ -188,7 +186,6 @@ class TailnetHero extends ConsumerStatefulWidget {
   final MeshStatus? status;
   final Color ring;
   final bool live;
-  final String? pageTitle;
 
   @override
   ConsumerState<TailnetHero> createState() => _TailnetHeroState();
@@ -249,7 +246,7 @@ class _TailnetHeroState extends ConsumerState<TailnetHero>
         sample.tx >= last.tx &&
         sample != last;
     _traffic = sample;
-    if (flowing != _flowing || widget.pageTitle != null && sample != last) {
+    if (flowing != _flowing) {
       setState(() => _flowing = flowing);
     }
   }
@@ -310,9 +307,7 @@ class _TailnetHeroState extends ConsumerState<TailnetHero>
       TailnetPhase.needsApproval => [
         if (status != null && status.name.isNotEmpty) chip(status.name),
       ],
-      TailnetPhase.failed => [
-        if (status != null && status.error.isNotEmpty) chip(status.error),
-      ],
+      TailnetPhase.failed => [chip(appLocalizations.tailnetFailedTitle)],
       TailnetPhase.off ||
       TailnetPhase.idle ||
       TailnetPhase.suspended ||
@@ -322,76 +317,11 @@ class _TailnetHeroState extends ConsumerState<TailnetHero>
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = context.colorScheme;
     final scene = TailnetScene(
       phase: widget.phase,
       ring: widget.ring,
       flowing: _flowing,
     );
-    if (widget.pageTitle case final title?) {
-      final gap = cardSpacingOf(context, ref.watch(viewModeProvider));
-      final sample = widget.status?.peers.isEmpty == true
-          ? (tx: 0, rx: 0)
-          : _traffic;
-      final name = widget.status?.name ?? '';
-      final l = context.appLocalizations;
-      return Card(
-        shape: AppShape.all(AppCorner.listGroup),
-        padding: LargeCardInsets.narrow,
-        child: Column(
-          spacing: LargeCardInsets.narrow.top,
-          children: [
-            Row(
-              spacing: gap,
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        title,
-                        style: AppTextStyle.title2.of(
-                          context,
-                          emphasized: true,
-                        ),
-                      ),
-                      if (name.isNotEmpty)
-                        Text(
-                          name,
-                          style: AppTextStyle.subheadline
-                              .of(context)
-                              .copyWith(color: colorScheme.onSurfaceVariant),
-                        ),
-                    ],
-                  ),
-                ),
-                Expanded(child: scene),
-              ],
-            ),
-            Row(
-              spacing: gap,
-              children: [
-                for (final (label, bytes, dot) in [
-                  (l.tailnetReceive, sample?.rx, colorScheme.primary),
-                  (
-                    l.tailnetSend,
-                    sample?.tx,
-                    DashboardColors.of(context).series2,
-                  ),
-                ])
-                  Expanded(
-                    child: FigureCard(
-                      dot: dot,
-                      label: label,
-                      figure: bytes == null ? '—' : dashboardTraffic(bytes),
-                    ),
-                  ),
-              ],
-            ),
-          ],
-        ),
-      );
-    }
     return Center(
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 8),

@@ -145,6 +145,8 @@ void main() {
     TailscaleInbound saved() =>
         container.read(tailscaleSettingProvider).inbound;
     final l = tester.element(find.byType(TailscaleView)).appLocalizations;
+    await tester.tap(find.text('Advanced settings'));
+    await tester.pumpAndSettle();
     expect(find.text(l.tailnetInboundPortsNote), findsOneWidget);
     expect(find.text('22'), findsOneWidget);
     expect(find.text(l.none), findsOneWidget);
@@ -200,14 +202,12 @@ void main() {
     expect(find.text('Upstream proxy'), findsOneWidget);
   });
 
+  const base = Profile(id: 1, label: 'same', autoUpdateDuration: Duration.zero);
   testWidgets(
-    'Tailscale upstream honours cancellation, A-B-A, missing and clear',
+    'Tailscale upstream honours cancellation and excludes direct connections',
     (tester) async {
-      const a = Profile(
-        id: 1,
-        autoUpdateDuration: Duration.zero,
-        label: 'same',
-        overrides: ProfileOverrides(tailscaleDialerProxy: 'Lost'),
+      final a = base.copyWith(
+        overrides: const ProfileOverrides(tailscaleDialerProxy: 'Lost'),
       );
       final b = a.copyWith(id: 2, overrides: const ProfileOverrides());
       final c = await pumpView(
@@ -247,19 +247,47 @@ void main() {
       expect(saved(1), 'Group');
       expect(saved(2), isNull);
       await tap('Upstream proxy');
-      await tap('Direct');
-      expect(saved(1), isNull);
+      expect(find.text('Direct'), findsNothing);
+      expect(saved(1), 'Group');
     },
   );
+
+  testWidgets('turning on waits for a valid key and a proxy in this profile', (
+    tester,
+  ) async {
+    final scoped = await pumpView(
+      tester,
+      overrides: [
+        initProvider.overrideWithBuild((_, _) => true),
+        profilesProvider.overrideWith(() => TestProfiles([base])),
+        currentProfileIdProvider.overrideWithBuild((_, _) => base.id),
+        tailnetTargetsProvider.overrideWith(
+          (_, _) async =>
+              (groups: <String, String>{}, nodes: {'Upstream': 'ss'}),
+        ),
+      ],
+    );
+    await tester.tap(find.byType(Switch));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(EditableText), 'tskey-auth-example');
+    await tester.tap(find.text('Submit'));
+    await tester.pumpAndSettle();
+    expect(scoped.read(tailscaleSettingProvider).enable, isFalse);
+    await tester.tap(find.text('Upstream'));
+    await tester.pumpAndSettle();
+    expect(
+      scoped.read(currentProfileProvider)?.overrides.tailscaleDialerProxy,
+      'Upstream',
+    );
+    expect(scoped.read(tailscaleSettingProvider).enable, isTrue);
+    expect(find.text('tskey-auth-example'), findsNothing);
+  });
 
   testWidgets('an upstream GLOBAL the subscription dropped shows red', (
     tester,
   ) async {
-    const profile = Profile(
-      id: 1,
-      autoUpdateDuration: Duration.zero,
-      label: 'only',
-      overrides: ProfileOverrides(tailscaleDialerProxy: 'GLOBAL'),
+    final profile = base.copyWith(
+      overrides: const ProfileOverrides(tailscaleDialerProxy: 'GLOBAL'),
     );
     await pumpView(
       tester,
@@ -279,42 +307,29 @@ void main() {
     );
   });
 
-  testWidgets('an empty field says what leaving it empty means', (
+  testWidgets('the default is off with official links and a required key', (
     tester,
   ) async {
-    final container = await pumpView(tester);
-    const controlServer = 'Optional, empty uses official Tailscale';
-    const authKey = 'Sign in with a browser';
-
-    for (final (title, text, hint) in [
-      ('Device name', 'mi-11', 'Optional, empty uses mi-11'),
-      ('Control server', 'Tailscale', controlServer),
-      ('Auth key', authKey, 'Optional'),
-    ]) {
-      expect(find.text(text), findsOneWidget);
-      await tester.tap(find.text(title));
-      await tester.pumpAndSettle();
-      expect(hintOfDialog(tester), hint);
-      await tester.tap(find.text('Cancel'));
-      await tester.pumpAndSettle();
-    }
-
-    container
-        .read(tailscaleSettingProvider.notifier)
-        .update(
-          (state) => state.copyWith(
-            hostname: 'laptop',
-            controlUrl: 'https://hs.example.com',
-            authKey: 'secret',
-          ),
-        );
+    final container = await pumpView(tester, view: const TailnetView());
+    expect(container.read(tailscaleSettingProvider).enable, isFalse);
+    expect(find.text('Control server'), findsNothing);
+    expect(find.text('Sign in with a browser'), findsNothing);
+    expect(find.text('Tailscale website'), findsOneWidget);
+    expect(find.text('Get an auth key'), findsOneWidget);
+    expect(find.textContaining('Zhendong'), findsOneWidget);
+    expect(find.text('Required'), findsOneWidget);
+    await tester.tap(find.byType(Switch));
     await tester.pumpAndSettle();
-
-    expect(find.text('laptop'), findsOneWidget);
-    expect(find.text('https://hs.example.com'), findsOneWidget);
-    expect(find.text('••••••••'), findsOneWidget);
-    expect(find.textContaining('empty uses'), findsNothing);
-    expect(find.text(authKey), findsNothing);
+    expect(hintOfDialog(tester), 'tskey-auth-…');
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(container.read(tailscaleSettingProvider).enable, isFalse);
+    expect(find.text('Device name'), findsNothing);
+    await tester.tap(find.text('Advanced settings'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Device name'));
+    await tester.pumpAndSettle();
+    expect(hintOfDialog(tester), 'Optional, empty uses mi-11');
   });
 
   testWidgets(
@@ -430,6 +445,8 @@ void main() {
             expect(exit.selected, allowed ? ['r'] : isEmpty);
           } else if (allowed) {
             verify(() => core.api.logoutTailnet()).called(1);
+            expect(scoped.read(tailscaleSettingProvider).enable, isFalse);
+            expect(scoped.read(tailscaleSettingProvider).authKey, isEmpty);
           } else {
             verifyNever(() => core.api.logoutTailnet());
           }
@@ -475,6 +492,8 @@ void main() {
       );
       _apply(scoped, active);
       events.add(const MeshStatus(state: MeshState.running));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Advanced settings'));
       await tester.pumpAndSettle();
       final title = find.text('Accept subnet routes');
       await tester.tap(title);
@@ -538,7 +557,10 @@ void main() {
       tester.widget<EditableText>(find.byType(EditableText)).obscureText,
       isTrue,
     );
-    await tester.enterText(find.byType(EditableText), '  replacement  ');
+    await tester.enterText(
+      find.byType(EditableText),
+      '  tskey-auth-replacement  ',
+    );
     await tester.tap(find.text('Submit'));
     await tester.pumpAndSettle();
     expect(scoped.read(tailscaleSettingProvider), saved);
@@ -550,7 +572,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(
       scoped.read(tailscaleSettingProvider),
-      saved.copyWith(authKey: 'replacement'),
+      saved.copyWith(authKey: 'tskey-auth-replacement'),
     );
     expect(find.text('••••••••'), findsOneWidget);
   });

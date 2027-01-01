@@ -146,6 +146,19 @@ mixin _SetupTailnet on _$SetupAction {
     return resolve(active) == resolve(next);
   }
 
+  Future<void> logoutTailnet(CoreApi api, Record registration) async {
+    final session = _core.session;
+    await api.logoutTailnet();
+    if (!ref.mounted ||
+        _core.session != session ||
+        ref.read(tailscaleSettingProvider).registration != registration) {
+      return;
+    }
+    ref
+        .read(tailscaleSettingProvider.notifier)
+        .update((s) => s.copyWith(enable: false, authKey: '', exitNode: ''));
+  }
+
   Future<bool> selectTailnetExit(MeshPeer? peer) async {
     final wanted = ref.read(tailscaleSettingProvider);
     final address = peer?.addrs.firstOrNull ?? '';

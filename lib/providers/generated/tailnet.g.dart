@@ -208,7 +208,7 @@ final class TailnetAppliedProvider extends $FunctionalProvider<bool, bool, bool>
   }
 }
 
-String _$tailnetAppliedHash() => r'e223c106b3a01b7e2bb84a996a399672b6df79ca';
+String _$tailnetAppliedHash() => r'9ac88095ece98dba466b0aa66cbc46a2b425539f';
 
 @ProviderFor(tailnetStatus)
 final tailnetStatusProvider = TailnetStatusProvider._();
@@ -248,58 +248,6 @@ final class TailnetStatusProvider
 }
 
 String _$tailnetStatusHash() => r'ff304d55742184f977e6d3f830bd55baf26dbf76';
-
-@ProviderFor(TailnetSignIn)
-final tailnetSignInProvider = TailnetSignInProvider._();
-
-final class TailnetSignInProvider
-    extends $NotifierProvider<TailnetSignIn, bool> {
-  TailnetSignInProvider._()
-    : super(
-        from: null,
-        argument: null,
-        retry: null,
-        name: r'tailnetSignInProvider',
-        isAutoDispose: false,
-        dependencies: null,
-        $allTransitiveDependencies: null,
-      );
-
-  @override
-  String debugGetCreateSourceHash() => _$tailnetSignInHash();
-
-  @$internal
-  @override
-  TailnetSignIn create() => TailnetSignIn();
-
-  /// {@macro riverpod.override_with_value}
-  Override overrideWithValue(bool value) {
-    return $ProviderOverride(
-      origin: this,
-      providerOverride: $SyncValueProvider<bool>(value),
-    );
-  }
-}
-
-String _$tailnetSignInHash() => r'49850f5e78569103300e6f93be8deabd5ced2d62';
-
-abstract class _$TailnetSignIn extends $Notifier<bool> {
-  bool build();
-  @$mustCallSuper
-  @override
-  WhenComplete runBuild() {
-    final ref = this.ref as $Ref<bool, bool>;
-    final element =
-        ref.element
-            as $ClassProviderElement<
-              AnyNotifier<bool, bool>,
-              bool,
-              Object?,
-              Object?
-            >;
-    return element.handleCreate(ref, build);
-  }
-}
 
 @ProviderFor(TailnetExit)
 final tailnetExitProvider = TailnetExitProvider._();
@@ -392,7 +340,7 @@ final class TailnetPhaseProvider
   }
 }
 
-String _$tailnetPhaseHash() => r'c06bf62f71d692eca4bfb9de15dceca98228d53c';
+String _$tailnetPhaseHash() => r'e533019d3dc14187cdf4a75fc315e3f79be7b5bd';
 
 @ProviderFor(tailnetLive)
 final tailnetLiveProvider = TailnetLiveProvider._();

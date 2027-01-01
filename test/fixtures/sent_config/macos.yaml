@@ -384,4 +384,7 @@ compose:
           ephemeral: false
           exit-node-allow-lan-access: false
           hostname: "device"
+          auth-key: "tskey-auth-example"
+          control-url: "https://controlplane.tailscale.com"
+          proxy-only: true
           dialer-proxy: "g"

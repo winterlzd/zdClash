@@ -205,6 +205,7 @@ const concordKeyTiers = <String, Map<String, ConcordTier>>{
     'exit-node': ConcordTier.t1,
     'exit-node-allow-lan-access': ConcordTier.t1,
     'dialer-proxy': ConcordTier.t1,
+    'proxy-only': ConcordTier.t1,
     'interface-name': ConcordTier.t1,
     'routing-mark': ConcordTier.t1,
     'inbound': ConcordTier.t1,

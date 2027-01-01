@@ -142,7 +142,11 @@ const _source = 'source/profile.yaml';
 PatchInputs _inputs(String os) => PatchInputs(
   patchConfig: _patch,
   overrides: _overrides,
-  tailscale: const Tailscale(enable: true, hostname: 'device'),
+  tailscale: const Tailscale(
+    enable: true,
+    hostname: 'device',
+    authKey: 'tskey-auth-example',
+  ),
   bypassPrivateRoute: true,
   appendSystemDns: true,
   os: os,

@@ -485,9 +485,10 @@ Object _ruleItem(Rule rule, Map<String, String> targets) {
 }
 
 Iterable<PatchEntry> _ruleEntries(PatchInputs data) {
+  final joined = data.tailscale.canJoin(data.overrides.tailscaleDialerProxy);
   final rules = [
     for (final rule in data.addedRules)
-      if (data.tailscale.enable ||
+      if (joined ||
           (rule.customExit
                   ? data.exitTargets[rule.ruleTarget]
                   : rule.ruleTarget) !=
@@ -501,17 +502,17 @@ Iterable<PatchEntry> _ruleEntries(PatchInputs data) {
 
 Iterable<PatchEntry> _meshEntries(PatchInputs data) {
   final tailscale = data.tailscale;
-  if (!tailscale.enable) {
+  final dialer = data.overrides.tailscaleDialerProxy;
+  if (!tailscale.canJoin(dialer)) {
     return const [
       PatchEntry.delete(['mesh']),
     ];
   }
-  final dialer = data.overrides.tailscaleDialerProxy;
   return [
     PatchEntry.replace(
       ['mesh'],
       {
-        'tailscale': {...tailscale.coreJson(), 'dialer-proxy': ?dialer},
+        'tailscale': {...tailscale.coreJson(), 'dialer-proxy': dialer},
       },
     ),
   ];

@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
@@ -8,6 +9,7 @@ import 'package:passkeys/authenticator.dart';
 import 'package:passkeys/types.dart' as keys;
 
 part 'xboard_identity.dart';
+part 'xboard_chat.dart';
 
 typedef PanelData = Map<String, dynamic>;
 
@@ -228,6 +230,7 @@ class Xboard {
     Map<String, String>? query,
     Uri? subscription,
     bool stream = false,
+    CancelToken? cancelToken,
   }) async {
     final current = session;
     if (!guest && current == null) throw const PanelExpired();
@@ -253,8 +256,10 @@ class Xboard {
         final response = await _http.requestUri<dynamic>(
           uri,
           data: body,
+          cancelToken: cancelToken,
           options: Options(
             method: verb,
+            receiveTimeout: stream ? const Duration(minutes: 3) : null,
             headers: subscription != null
                 ? {
                     'User-Agent': 'Clash.Meta/1.19.0',
@@ -291,7 +296,10 @@ class Xboard {
           throw const PanelExpired();
         }
         if (code >= 400) {
-          if (subscription == null && !stream) _decode(response);
+          if (stream && response.data is ResponseBody) {
+            response.data = await _chatInput(response).join();
+          }
+          if (subscription == null) _decode(response);
           throw PanelRequestFailure(server, PanelIssue.http, status: code);
         }
         if (!stream &&
@@ -371,38 +379,5 @@ class Xboard {
     return bytes;
   }
 
-  Stream<String> chat(List<PanelData> messages) async* {
-    final response = await _request(
-      '/api/v1/user/ai/chat/stream',
-      body: {
-        'messages': messages
-            .skip((messages.length - 24).clamp(0, messages.length))
-            .toList(),
-      },
-      stream: true,
-    );
-    final input = (response.data! as ResponseBody).stream
-        .cast<List<int>>()
-        .transform(utf8.decoder);
-    if (response.headers.value('content-type')?.contains('application/json') ==
-        true) {
-      final reply = panelMap(
-        panelMap(jsonDecode(await input.join()))['data'],
-      )['reply'];
-      if (reply is! String) throw const PanelFailure();
-      yield reply;
-      return;
-    }
-    var event = '';
-    await for (final line in input.transform(const LineSplitter())) {
-      if (line.startsWith('event:')) event = line.substring(6).trim();
-      if (!line.startsWith('data:')) continue;
-      if (event == 'done') return;
-      final data = panelMap(jsonDecode(line.substring(5)));
-      if (event == 'error') throw PanelFailure(data['message'] as String?);
-      if (event == 'delta' && data['text'] is String) {
-        yield data['text'] as String;
-      }
-    }
-  }
+  Stream<ChatEvent> chat(ChatRequest request) => request._send(this);
 }

@@ -3,8 +3,10 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:fl_clash/common/exception.dart';
 import 'package:fl_clash/common/panel_subscriptions.dart';
 import 'package:fl_clash/common/xboard.dart';
+import 'package:fl_clash/core/api/errors.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/actions/panel_profile.dart';
@@ -201,18 +203,49 @@ void main() {
   );
 
   test(
-    'a failed Core apply is retried even if the next download is identical',
+    'rejected routing YAML never replaces the active rules or imports as links',
     () async {
       await profiles.synchronize(api, email, subscription);
+      final file = await container.read(currentProfileProvider)!.file;
+      final original = await file.readAsString();
+      api.config = 'rules: [';
+      when(() => mocks.api.checkFile()).thenThrow(
+        const CoreMethodException(code: 'rejected', message: 'invalid rules'),
+      );
+      await expectLater(
+        profiles.synchronize(api, email, subscription),
+        throwsA(
+          isA<MessageException>().having(
+            (e) => e.message,
+            'message',
+            'invalid rules',
+          ),
+        ),
+      );
+      expect(await file.readAsString(), original);
+      expect(setup.applies, 0);
+      verifyNever(() => mocks.api.convertSubscription(any()));
+    },
+  );
+
+  test(
+    'a failed Core apply restores the previous profile and retries the next download',
+    () async {
+      await profiles.synchronize(api, email, subscription);
+      final file = await container.read(currentProfileProvider)!.file;
+      final original = await file.readAsString();
       api.config = 'proxies: []\nmode: rule';
       setup.accept = false;
       await expectLater(
         profiles.synchronize(api, email, subscription),
         throwsA(isA<PanelFailure>()),
       );
+      expect(await file.readAsString(), original);
+      expect(setup.applies, 2);
       setup.accept = true;
       await profiles.synchronize(api, email, subscription);
-      expect(setup.applies, 2);
+      expect(setup.applies, 3);
+      expect(await file.readAsString(), api.config);
     },
   );
 

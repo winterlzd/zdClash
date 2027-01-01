@@ -5308,13 +5308,23 @@ void main() {
       verify(() => _applied(mocks.api)).called(3);
     });
 
+    const joined = Tailscale(
+      enable: true,
+      hostname: 'desk',
+      authKey: 'tskey-auth-sample',
+    );
+    SetupState joinedProfile(int? id) => nullProfileSetupState.copyWith(
+      profileId: id,
+      overrides: const ProfileOverrides(tailscaleDialerProxy: 'X'),
+    );
     group('Tailscale upstream', () {
       const id = 847;
       const overrides = ProfileOverrides(tailscaleDialerProxy: 'X');
+      const socks = {'type': 'socks5', 'server': '192.0.2.1', 'port': 1080};
       const raw = <String, Object?>{
         'proxies': [
-          {'name': 'X', 'type': 'direct'},
-          {'name': 'Y', 'type': 'direct'},
+          {'name': 'X', ...socks},
+          {'name': 'Y', ...socks},
         ],
         'mesh': {
           'tailscale': {'auth-key': 'foreign'},
@@ -5331,8 +5341,8 @@ void main() {
         ProxyGroup(id: 1, name: 'G', type: GroupType.Selector, proxies: ['X']),
       ];
       const nodes = [
-        CustomProxy(id: 2, definition: {'name': 'X', 'type': 'direct'}),
-        CustomProxy(id: 3, definition: {'name': 'unused', 'type': 'direct'}),
+        CustomProxy(id: 2, definition: {'name': 'X', ...socks}),
+        CustomProxy(id: 3, definition: {'name': 'unused', ...socks}),
       ];
 
       /// Makes the profile [recipe] asks for, as the Core would: a custom
@@ -5455,9 +5465,7 @@ void main() {
               ),
             ),
             coreHandlerProvider.overrideWithValue(core.controller),
-            tailscaleSettingProvider.overrideWithBuild(
-              (_, _) => const Tailscale(enable: true, hostname: 'desk'),
-            ),
+            tailscaleSettingProvider.overrideWithBuild((_, _) => joined),
           ],
         );
         addTearDown(scoped.dispose);
@@ -5497,7 +5505,7 @@ void main() {
         scoped.listen(tailnetTargetsProvider(id), (_, _) {});
         final names = await scoped.read(tailnetTargetsProvider(id).future);
         expect(names.groups.keys, ['G']);
-        expect(names.nodes, {'X': 'direct'});
+        expect(names.nodes, {'X': 'socks5'});
         expect(dialerOf(pushes.single), 'X');
         expect(json.encode(pushes.single), isNot(contains('unused')));
       });
@@ -5547,8 +5555,8 @@ void main() {
           source = raw;
           rows.put(profile);
           expect((await scoped.read(targets.future)).nodes, {
-            'X': 'direct',
-            'Y': 'direct',
+            'X': 'socks5',
+            'Y': 'socks5',
           });
           await choose(() => rows.put(profile.copyWith(label: 'new')));
           expect(asked, 2);
@@ -5642,14 +5650,11 @@ void main() {
           overrides: [
             profilesProvider.overrideWith(() => TestProfiles([profile])),
             currentProfileIdProvider.overrideWithBuild((_, _) => profile.id),
-            setupStateProvider.overrideWith(
-              (_, id) => nullProfileSetupState.copyWith(profileId: id),
-            ),
+            setupStateProvider.overrideWith((_, id) => joinedProfile(id)),
             coreHandlerProvider.overrideWithValue(mocks.controller),
             setupActionProvider.overrideWith(SetupAction.new),
             tailscaleSettingProvider.overrideWithBuild(
-              (_, _) =>
-                  Tailscale(enable: true, hostname: hostname, exitNode: exit),
+              (_, _) => joined.copyWith(hostname: hostname, exitNode: exit),
             ),
             tailnetDefaultHostnameProvider.overrideWith((_) async => 'desk'),
           ],
@@ -6101,11 +6106,10 @@ void main() {
           profilesProvider.overrideWith(() => TestProfiles([profile])),
           currentProfileIdProvider.overrideWithBuild((_, _) => profile.id),
           setupStateProvider.overrideWith(
-            (_, profileId) =>
-                nullProfileSetupState.copyWith(profileId: profileId),
+            (_, profileId) => joinedProfile(profileId),
           ),
           tailscaleSettingProvider.overrideWithBuild(
-            (_, _) => const Tailscale(enable: true),
+            (_, _) => joined.copyWith(hostname: ''),
           ),
           tailnetDefaultHostnameProvider.overrideWith((_) async => 'desk'),
           coreHandlerProvider.overrideWithValue(mocks.controller),
@@ -6194,12 +6198,9 @@ void main() {
           profilesProvider.overrideWith(() => TestProfiles([profile])),
           currentProfileIdProvider.overrideWithBuild((_, _) => profile.id),
           setupStateProvider.overrideWith(
-            (_, profileId) =>
-                nullProfileSetupState.copyWith(profileId: profileId),
+            (_, profileId) => joinedProfile(profileId),
           ),
-          tailscaleSettingProvider.overrideWithBuild(
-            (_, _) => const Tailscale(enable: true, hostname: 'desk'),
-          ),
+          tailscaleSettingProvider.overrideWithBuild((_, _) => joined),
           coreHandlerProvider.overrideWithValue(mocks.controller),
           setupActionProvider.overrideWith(SetupAction.new),
         ],
@@ -6287,12 +6288,9 @@ void main() {
             profilesProvider.overrideWith(() => TestProfiles([profile])),
             currentProfileIdProvider.overrideWithBuild((_, _) => profile.id),
             setupStateProvider.overrideWith(
-              (_, profileId) =>
-                  nullProfileSetupState.copyWith(profileId: profileId),
+              (_, profileId) => joinedProfile(profileId),
             ),
-            tailscaleSettingProvider.overrideWithBuild(
-              (_, _) => const Tailscale(enable: true, hostname: 'desk'),
-            ),
+            tailscaleSettingProvider.overrideWithBuild((_, _) => joined),
             coreHandlerProvider.overrideWithValue(mocks.controller),
             setupActionProvider.overrideWith(SetupAction.new),
           ],
@@ -6808,8 +6806,7 @@ void main() {
           profilesProvider.overrideWith(() => TestProfiles([profile])),
           currentProfileIdProvider.overrideWithBuild((_, _) => profile.id),
           setupStateProvider.overrideWith(
-            (_, profileId) =>
-                nullProfileSetupState.copyWith(profileId: profileId),
+            (_, profileId) => joinedProfile(profileId),
           ),
           coreHandlerProvider.overrideWithValue(mocks.controller),
           commonActionProvider.overrideWith(TestCommonAction.new),
@@ -6823,10 +6820,7 @@ void main() {
       await setupAction.applyProfile(force: true);
       await setupAction.setRunning(true);
 
-      scoped.read(tailscaleSettingProvider.notifier).value = const Tailscale(
-        enable: true,
-        hostname: 'desk',
-      );
+      scoped.read(tailscaleSettingProvider.notifier).value = joined;
       setupAction.applyProfileDebounce(silence: true);
       await setupAction.setRunning(false);
       await setupAction.setRunning(true);

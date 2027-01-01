@@ -162,7 +162,8 @@ void writeConfig(Ref ref, Config config) {
   ref.read(patchClashConfigProvider.notifier).value = config.patchClashConfig
       .ensureControllerSecret();
   ref.read(excludeSSIDsProvider.notifier).value = config.excludeSSIDs;
-  ref.read(tailscaleSettingProvider.notifier).value = config.tailscale;
+  ref.read(tailscaleSettingProvider.notifier).value =
+      config.tailscale.localSettings;
 }
 
 List<Override> buildConfigOverrides(Config config) {
@@ -184,6 +185,8 @@ List<Override> buildConfigOverrides(Config config) {
       (_, _) => config.patchClashConfig,
     ),
     excludeSSIDsProvider.overrideWithBuild((_, _) => config.excludeSSIDs),
-    tailscaleSettingProvider.overrideWithBuild((_, _) => config.tailscale),
+    tailscaleSettingProvider.overrideWithBuild(
+      (_, _) => config.tailscale.localSettings,
+    ),
   ];
 }

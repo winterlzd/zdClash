@@ -220,6 +220,7 @@ class _Settings extends StatelessWidget {
                     widget: const AccessView(),
                   ),
                 row(_Page.studio),
+                const TailscaleEntry(),
                 row(_Page.servers),
               ]),
               group([

@@ -277,7 +277,8 @@ class SetupConfigApplier {
     ConfigInputs inputs,
     ComposeReport? report,
   ) {
-    if (!inputs.tailscale.enable || report == null) {
+    if (!inputs.tailscale.canJoin(state.overrides.tailscaleDialerProxy) ||
+        report == null) {
       return null;
     }
     return state.overrides.tailscaleDialerProxy;
@@ -286,6 +287,16 @@ class SetupConfigApplier {
   void recordConfig(AppliedConfig value) {
     globalState.appliedConfig = value;
     _ref.invalidate(tailnetAppliedProvider);
+  }
+
+  TailscaleInbound _tailnetPorts(_Build build, Tailscale settings) {
+    if (build is! _Built ||
+        !settings.canJoin(build.state.overrides.tailscaleDialerProxy)) {
+      return const TailscaleInbound();
+    }
+    return settings.openInbound(
+      developerBuild: _ref.read(isDeveloperBuildProvider),
+    );
   }
 
   /// Nothing is known until the push ends. The returned callback puts the record
@@ -407,12 +418,7 @@ class SetupConfigApplier {
         final void Function() keep;
         try {
           options = _ref.read(coreOptionsProvider);
-          tailscaleInbound = switch (build) {
-            _Built() => inputs.tailscale.openInbound(
-              developerBuild: _ref.read(isDeveloperBuildProvider),
-            ),
-            _Unbuilt() => const TailscaleInbound(),
-          };
+          tailscaleInbound = _tailnetPorts(build, inputs.tailscale);
           host = hostSettingsOf(
             _ref.read(patchClashConfigProvider),
             credential: _ref.read(hostCredentialProvider),

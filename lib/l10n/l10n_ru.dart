@@ -32,6 +32,9 @@ class AppLocalizationsRu extends AppLocalizations {
       'Разрешить zdClash читать список установленных приложений? Умный выбор определит на устройстве приложения для материкового Китая и направит их трафик в обход прокси. Вы можете изменить выбор в настройках доступа приложений.';
 
   @override
+  String get panelClients => 'Скачать клиент';
+
+  @override
   String get panelBrand => 'zdClash';
 
   @override
@@ -316,6 +319,65 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get panelResetLink => 'Сбросить ссылку';
+
+  @override
+  String get aiAsk => 'Спросить ИИ-помощника';
+
+  @override
+  String get aiEffort => 'Анализ';
+
+  @override
+  String get aiOff => 'Без анализа';
+
+  @override
+  String get aiLow => 'Низкий';
+
+  @override
+  String get aiMedium => 'Средний';
+
+  @override
+  String get aiHigh => 'Высокий';
+
+  @override
+  String get aiMax => 'Очень высокий';
+
+  @override
+  String get aiThinking => 'Думаю…';
+
+  @override
+  String get aiSummary => 'Краткое обоснование';
+
+  @override
+  String get aiImage => 'Добавить фото';
+
+  @override
+  String get aiFile => 'Загрузить файлы';
+
+  @override
+  String get aiOperation => 'Действия';
+
+  @override
+  String get aiAllow =>
+      'Разрешить менять маршрутизацию только для этого сообщения';
+
+  @override
+  String get aiAnalyzeFiles => 'Проанализируй вложения.';
+
+  @override
+  String get aiPrivacy =>
+      'Файлы будут отправлены модели с этим сообщением. Удалите ключи, ссылки на подписки и личные данные.';
+
+  @override
+  String get aiFileLimit => 'До 4 непустых файлов общим размером до 10 МиБ.';
+
+  @override
+  String get aiView => 'Посмотреть настройки';
+
+  @override
+  String get aiUndo => 'Отменить изменение маршрутизации';
+
+  @override
+  String get aiUndone => 'Отменено';
 
   @override
   String get panelAssistant => 'ИИ-помощник';
@@ -5403,6 +5465,43 @@ class AppLocalizationsRu extends AppLocalizations {
   String get enableTailscale => 'Включить Tailscale';
 
   @override
+  String get tailnetNotice =>
+      'Вы оплачиваете услуги Tailscale самостоятельно. Ключ не передаётся на серверы Zhendong.';
+
+  @override
+  String get tailnetKeys => 'Получить ключ авторизации';
+
+  @override
+  String get tailnetWebsite => 'Сайт Tailscale';
+
+  @override
+  String get tailnetRequired => 'Обязательно';
+
+  @override
+  String get tailnetAdvanced => 'Дополнительные настройки';
+
+  @override
+  String get tailnetProxyRequired =>
+      'Выберите прокси для этого профиля. Группа с прямым подключением не подходит.';
+
+  @override
+  String get tailnetPathNote =>
+      'Задержка включает прокси. При прямом соединении устройства общаются без ретранслятора.';
+
+  @override
+  String get tailnetIdlePath => 'Нет активности';
+
+  @override
+  String get tailnetEndpoint => 'Адрес прямого подключения';
+
+  @override
+  String get tailnetHost => 'Имя хоста';
+
+  @override
+  String get tailnetDevicesAdmin =>
+      'Управление устройствами на сайте Tailscale';
+
+  @override
   String get tailnetProxy => 'Вышестоящий прокси';
 
   @override
@@ -5433,9 +5532,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get tailnetLoginFailed => 'Не удалось войти';
 
   @override
-  String get tailnetNewLink => 'Получить новую ссылку';
-
-  @override
   String get tailnetStartHint =>
       'Tailscale подключится автоматически после запуска службы FlClash.';
 
@@ -5448,8 +5544,7 @@ class AppLocalizationsRu extends AppLocalizations {
       'При повторной попытке приложение проверит состояние Tailscale без переподключения.';
 
   @override
-  String get tailnetFailureHint =>
-      'Проверьте подключение к сети и адрес сервера управления.';
+  String get tailnetFailureHint => 'Проверьте прокси и ключ Tailscale.';
 
   @override
   String get tailnetWatchFailed => 'Не удалось получить состояние сети';
@@ -5513,9 +5608,6 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get tailnetOfficial => 'Tailscale';
-
-  @override
-  String get tailnetBrowser => 'Вход через браузер';
 
   @override
   String get tailnetChange => 'Изменить настройки Tailscale?';
@@ -5606,9 +5698,6 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
-  String get optionalUsesOfficialControl => 'Необязательно: иначе Tailscale';
-
-  @override
   String get ephemeralDevice => 'Временное устройство';
 
   @override
@@ -5674,10 +5763,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get tailnetSignInDesc =>
-      'Подключение начнётся после входа в браузере.';
-
-  @override
-  String get tailnetSignInPending => 'Получение ссылки для входа…';
+      'Введите ключ Tailscale, начинающийся с tskey-auth-.';
 
   @override
   String get tailnetApprovalTitle => 'Ожидается одобрение администратора';

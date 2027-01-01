@@ -147,6 +147,12 @@ abstract class AppLocalizations {
   /// **'Allow zdClash to read your installed apps? Smart selection identifies apps for mainland China on this device and lets them bypass the proxy. You can change this in app access control.'**
   String get panelAppConsent;
 
+  /// No description provided for @panelClients.
+  ///
+  /// In en, this message translates to:
+  /// **'Download clients'**
+  String get panelClients;
+
   /// No description provided for @panelBrand.
   ///
   /// In en, this message translates to:
@@ -692,6 +698,120 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Reset subscription link'**
   String get panelResetLink;
+
+  /// No description provided for @aiAsk.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask the AI assistant'**
+  String get aiAsk;
+
+  /// No description provided for @aiEffort.
+  ///
+  /// In en, this message translates to:
+  /// **'Reasoning'**
+  String get aiEffort;
+
+  /// No description provided for @aiOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get aiOff;
+
+  /// No description provided for @aiLow.
+  ///
+  /// In en, this message translates to:
+  /// **'Low'**
+  String get aiLow;
+
+  /// No description provided for @aiMedium.
+  ///
+  /// In en, this message translates to:
+  /// **'Medium'**
+  String get aiMedium;
+
+  /// No description provided for @aiHigh.
+  ///
+  /// In en, this message translates to:
+  /// **'High'**
+  String get aiHigh;
+
+  /// No description provided for @aiMax.
+  ///
+  /// In en, this message translates to:
+  /// **'Extra high'**
+  String get aiMax;
+
+  /// No description provided for @aiThinking.
+  ///
+  /// In en, this message translates to:
+  /// **'Thinking…'**
+  String get aiThinking;
+
+  /// No description provided for @aiSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Reasoning summary'**
+  String get aiSummary;
+
+  /// No description provided for @aiImage.
+  ///
+  /// In en, this message translates to:
+  /// **'Add images'**
+  String get aiImage;
+
+  /// No description provided for @aiFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Upload files'**
+  String get aiFile;
+
+  /// No description provided for @aiOperation.
+  ///
+  /// In en, this message translates to:
+  /// **'Actions'**
+  String get aiOperation;
+
+  /// No description provided for @aiAllow.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow routing changes for this message only'**
+  String get aiAllow;
+
+  /// No description provided for @aiAnalyzeFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Please analyze these attachments.'**
+  String get aiAnalyzeFiles;
+
+  /// No description provided for @aiPrivacy.
+  ///
+  /// In en, this message translates to:
+  /// **'Files go to the model with this message. Remove keys, subscription links and private data first.'**
+  String get aiPrivacy;
+
+  /// No description provided for @aiFileLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'Attach up to 4 nonempty files totaling at most 10 MiB.'**
+  String get aiFileLimit;
+
+  /// No description provided for @aiView.
+  ///
+  /// In en, this message translates to:
+  /// **'View settings'**
+  String get aiView;
+
+  /// No description provided for @aiUndo.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo routing change'**
+  String get aiUndo;
+
+  /// No description provided for @aiUndone.
+  ///
+  /// In en, this message translates to:
+  /// **'Undone'**
+  String get aiUndone;
 
   /// No description provided for @panelAssistant.
   ///
@@ -9543,6 +9663,72 @@ abstract class AppLocalizations {
   /// **'Enable Tailscale'**
   String get enableTailscale;
 
+  /// No description provided for @tailnetNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'You are responsible for any Tailscale fees. Your key is never uploaded to Zhendong servers.'**
+  String get tailnetNotice;
+
+  /// No description provided for @tailnetKeys.
+  ///
+  /// In en, this message translates to:
+  /// **'Get an auth key'**
+  String get tailnetKeys;
+
+  /// No description provided for @tailnetWebsite.
+  ///
+  /// In en, this message translates to:
+  /// **'Tailscale website'**
+  String get tailnetWebsite;
+
+  /// No description provided for @tailnetRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Required'**
+  String get tailnetRequired;
+
+  /// No description provided for @tailnetAdvanced.
+  ///
+  /// In en, this message translates to:
+  /// **'Advanced settings'**
+  String get tailnetAdvanced;
+
+  /// No description provided for @tailnetProxyRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose an upstream proxy for this profile. Tailscale cannot connect through a group set to Direct.'**
+  String get tailnetProxyRequired;
+
+  /// No description provided for @tailnetPathNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Latency includes the upstream proxy. Direct means the devices communicate without a relay.'**
+  String get tailnetPathNote;
+
+  /// No description provided for @tailnetIdlePath.
+  ///
+  /// In en, this message translates to:
+  /// **'Idle'**
+  String get tailnetIdlePath;
+
+  /// No description provided for @tailnetEndpoint.
+  ///
+  /// In en, this message translates to:
+  /// **'Direct endpoint'**
+  String get tailnetEndpoint;
+
+  /// No description provided for @tailnetHost.
+  ///
+  /// In en, this message translates to:
+  /// **'Host name'**
+  String get tailnetHost;
+
+  /// No description provided for @tailnetDevicesAdmin.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage devices on Tailscale'**
+  String get tailnetDevicesAdmin;
+
   /// No description provided for @tailnetProxy.
   ///
   /// In en, this message translates to:
@@ -9597,12 +9783,6 @@ abstract class AppLocalizations {
   /// **'Sign-in failed'**
   String get tailnetLoginFailed;
 
-  /// No description provided for @tailnetNewLink.
-  ///
-  /// In en, this message translates to:
-  /// **'Get a new link'**
-  String get tailnetNewLink;
-
   /// No description provided for @tailnetStartHint.
   ///
   /// In en, this message translates to:
@@ -9624,7 +9804,7 @@ abstract class AppLocalizations {
   /// No description provided for @tailnetFailureHint.
   ///
   /// In en, this message translates to:
-  /// **'Check your network connection and control server address.'**
+  /// **'Check the upstream proxy and your Tailscale auth key.'**
   String get tailnetFailureHint;
 
   /// No description provided for @tailnetWatchFailed.
@@ -9734,12 +9914,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Tailscale'**
   String get tailnetOfficial;
-
-  /// No description provided for @tailnetBrowser.
-  ///
-  /// In en, this message translates to:
-  /// **'Sign in with a browser'**
-  String get tailnetBrowser;
 
   /// No description provided for @tailnetChange.
   ///
@@ -9897,12 +10071,6 @@ abstract class AppLocalizations {
   /// **'Optional, empty uses {name}'**
   String optionalUsesNamed(Object name);
 
-  /// No description provided for @optionalUsesOfficialControl.
-  ///
-  /// In en, this message translates to:
-  /// **'Optional, empty uses official Tailscale'**
-  String get optionalUsesOfficialControl;
-
   /// No description provided for @ephemeralDevice.
   ///
   /// In en, this message translates to:
@@ -10008,14 +10176,8 @@ abstract class AppLocalizations {
   /// No description provided for @tailnetSignInDesc.
   ///
   /// In en, this message translates to:
-  /// **'It connects once you finish signing in in the browser.'**
+  /// **'Enter a Tailscale auth key starting with tskey-auth-.'**
   String get tailnetSignInDesc;
-
-  /// No description provided for @tailnetSignInPending.
-  ///
-  /// In en, this message translates to:
-  /// **'Getting sign-in link…'**
-  String get tailnetSignInPending;
 
   /// No description provided for @tailnetApprovalTitle.
   ///

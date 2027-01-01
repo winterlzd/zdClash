@@ -31,6 +31,9 @@ class AppLocalizationsKo extends AppLocalizations {
       'zdClash가 설치된 앱 목록을 읽도록 허용하시겠습니까? 스마트 선택은 기기에서 중국 본토용 앱을 식별하고 프록시에서 제외합니다. 앱 접근 제어에서 변경할 수 있습니다.';
 
   @override
+  String get panelClients => '클라이언트 다운로드';
+
+  @override
   String get panelBrand => 'zdClash';
 
   @override
@@ -308,6 +311,64 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get panelResetLink => '구독 링크 재설정';
+
+  @override
+  String get aiAsk => 'AI 도우미에게 질문';
+
+  @override
+  String get aiEffort => '추론';
+
+  @override
+  String get aiOff => '추론 끄기';
+
+  @override
+  String get aiLow => '낮음';
+
+  @override
+  String get aiMedium => '중간';
+
+  @override
+  String get aiHigh => '높음';
+
+  @override
+  String get aiMax => '매우 높음';
+
+  @override
+  String get aiThinking => '생각 중…';
+
+  @override
+  String get aiSummary => '추론 요약';
+
+  @override
+  String get aiImage => '이미지 추가';
+
+  @override
+  String get aiFile => '파일 첨부';
+
+  @override
+  String get aiOperation => '작업';
+
+  @override
+  String get aiAllow => '이 메시지에만 라우팅 변경 허용';
+
+  @override
+  String get aiAnalyzeFiles => '첨부 파일을 분석해 주세요.';
+
+  @override
+  String get aiPrivacy =>
+      '첨부 파일은 이 메시지와 함께 모델에 전송됩니다. 키, 구독 링크 및 개인 정보를 먼저 삭제하세요.';
+
+  @override
+  String get aiFileLimit => '비어 있지 않은 파일을 최대 4개, 총 10 MiB까지 첨부할 수 있습니다.';
+
+  @override
+  String get aiView => '설정 보기';
+
+  @override
+  String get aiUndo => '라우팅 변경 취소';
+
+  @override
+  String get aiUndone => '취소됨';
 
   @override
   String get panelAssistant => 'AI 도우미';
@@ -5250,6 +5311,41 @@ class AppLocalizationsKo extends AppLocalizations {
   String get enableTailscale => 'Tailscale 사용';
 
   @override
+  String get tailnetNotice =>
+      'Tailscale 이용 요금은 사용자가 부담합니다. 키는 Zhendong 서버에 업로드되지 않습니다.';
+
+  @override
+  String get tailnetKeys => '인증 키 받기';
+
+  @override
+  String get tailnetWebsite => 'Tailscale 공식 웹사이트';
+
+  @override
+  String get tailnetRequired => '필수';
+
+  @override
+  String get tailnetAdvanced => '고급 설정';
+
+  @override
+  String get tailnetProxyRequired =>
+      '이 프로필의 상위 프록시를 선택하세요. 직접 연결 그룹은 사용할 수 없습니다.';
+
+  @override
+  String get tailnetPathNote => '지연 시간에는 상위 프록시가 포함됩니다. 직접 연결은 중계를 거치지 않습니다.';
+
+  @override
+  String get tailnetIdlePath => '유휴';
+
+  @override
+  String get tailnetEndpoint => '직접 연결 주소';
+
+  @override
+  String get tailnetHost => '호스트 이름';
+
+  @override
+  String get tailnetDevicesAdmin => '공식 사이트에서 기기 관리';
+
+  @override
   String get tailnetProxy => '업스트림 프록시';
 
   @override
@@ -5279,9 +5375,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get tailnetLoginFailed => '로그인 실패';
 
   @override
-  String get tailnetNewLink => '새 링크 받기';
-
-  @override
   String get tailnetStartHint => 'FlClash 서비스가 시작되면 Tailscale이 자동으로 연결됩니다.';
 
   @override
@@ -5292,7 +5385,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get tailnetRetryHint => '다시 시도하면 재연결 없이 Tailscale 상태만 다시 확인합니다.';
 
   @override
-  String get tailnetFailureHint => '네트워크 연결과 제어 서버 주소를 확인하세요.';
+  String get tailnetFailureHint => '상위 프록시와 Tailscale 인증 키를 확인하세요.';
 
   @override
   String get tailnetWatchFailed => '네트워크 상태를 가져올 수 없음';
@@ -5354,9 +5447,6 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get tailnetOfficial => 'Tailscale 공식';
-
-  @override
-  String get tailnetBrowser => '브라우저로 로그인';
 
   @override
   String get tailnetChange => 'Tailscale 설정을 변경할까요?';
@@ -5444,9 +5534,6 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get optionalUsesOfficialControl => '선택 사항, 비우면 Tailscale 공식';
-
-  @override
   String get ephemeralDevice => '임시 기기';
 
   @override
@@ -5508,10 +5595,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get tailnetSignInTitle => 'Tailscale 로그인이 필요합니다';
 
   @override
-  String get tailnetSignInDesc => '브라우저에서 로그인을 마치면 자동으로 연결됩니다.';
-
-  @override
-  String get tailnetSignInPending => '로그인 링크를 가져오는 중…';
+  String get tailnetSignInDesc => 'tskey-auth-로 시작하는 Tailscale 인증 키를 입력하세요.';
 
   @override
   String get tailnetApprovalTitle => '관리자 승인을 기다리는 중';

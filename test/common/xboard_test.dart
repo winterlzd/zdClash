@@ -10,6 +10,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:passkeys/authenticator.dart';
 import 'package:passkeys/types.dart';
 
+part 'xboard_chat_cases.dart';
+
 class _Server implements HttpClientAdapter {
   _Server(this.answer);
   final FutureOr<ResponseBody> Function(RequestOptions request) answer;
@@ -72,6 +74,8 @@ class _Keys extends Fake implements PasskeyAuthenticator {
 
 void main() {
   const signedIn = PanelSession('net.zhendong.gay', 'Bearer example');
+  _chatCases(signedIn);
+  _routingEvents(signedIn);
 
   test(
     'manual host selection changes login priority without trusting other domains',
@@ -315,10 +319,11 @@ void main() {
     () async {
       final server = _Server(
         (request) => ResponseBody.fromString(
-          'event: meta\ndata: {"model":"sample"}\n\n'
+          'event: meta\ndata: {"model":"sample","reasoning_effort":"medium"}\n\n'
+          'event: reasoning\ndata: {"text":"概要"}\n\n'
           'event: delta\ndata: {"text":"第一"}\n\n'
           'event: delta\ndata: {"text":"条"}\n\n'
-          'event: done\ndata: {}\n\n',
+          'event: done\ndata: {"action_id":"123456789abcdef123456789"}\n\n',
           200,
           headers: {
             'content-type': ['text/event-stream'],
@@ -331,10 +336,36 @@ void main() {
         for (var i = 0; i < 25; i++)
           {'role': i.isEven ? 'user' : 'model', 'text': '$i'},
       ];
-      expect(await api.chat(messages).join(), '第一条');
+      final events = await api
+          .chat(
+            ChatRequest(
+              messages: messages,
+              version: '1.2.3',
+              build: '4',
+              effort: 'medium',
+              operate: true,
+            ),
+          )
+          .toList();
+      expect(events.map((e) => e.text).join(), '第一条');
+      expect(events.map((e) => e.summary).join(), '概要');
+      expect(events.first.model, 'sample');
+      expect(events.first.effort, 'medium');
+      expect(events.last.actionId, '123456789abcdef123456789');
       final request = server.requests.single;
       expect(request.headers['Accept'], 'text/event-stream');
-      expect(request.data, {'messages': messages.sublist(1)});
+      final data = panelMap(request.data);
+      expect(data['messages'], messages.sublist(1));
+      expect(data['operate'], true);
+      expect(data['reasoning_effort'], 'medium');
+      final client = panelMap(panelMap(data['network'])['client']);
+      expect(client['version'], '1.2.3');
+      expect(client['build'], '4');
+      expect(client['os'], isNotEmpty);
+      expect(
+        client.keys,
+        everyElement(isIn(['version', 'build', 'os', 'os_version'])),
+      );
     },
   );
 

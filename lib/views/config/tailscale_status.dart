@@ -4,14 +4,23 @@ void openTailnet(BuildContext context) => unawaited(
   showNestedExtend<void>(context, builder: (_) => const TailnetView()),
 );
 
-class TailnetView extends StatelessWidget {
+class TailnetView extends ConsumerWidget {
   const TailnetView({super.key, this.fromSettings = false});
 
   final bool fromSettings;
 
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context, WidgetRef ref) => Scaffold(
     title: context.appLocalizations.tailscale,
+    iconActions: [
+      if (!fromSettings && ref.watch(tailnetPhaseProvider) != TailnetPhase.off)
+        IconButtonData(
+          glyph: AppGlyphs.settings,
+          tooltip: context.appLocalizations.tailnetSettings,
+          onPressed: () =>
+              unawaited(pushNestedPage<void>(context, const TailscaleView())),
+        ),
+    ],
     body: _TailnetBody(fromSettings),
   );
 }
@@ -27,31 +36,19 @@ class _TailnetBody extends ConsumerWidget {
     if (phase != TailnetPhase.connected) {
       return Column(
         children: [
-          Expanded(child: _ConnectionPrompt(phase, fromSettings)),
+          Expanded(
+            child: phase == TailnetPhase.off
+                ? const _ConnectionSettings(home: true)
+                : _ConnectionPrompt(phase, fromSettings),
+          ),
           const _SavedExit(),
         ],
       );
     }
-    final padding = context.listInsets.page(
-      top: context.contentTopPadding,
-      bottom: context.listInsets.margin + context.bottomInset,
-    );
-    return ArrivalCacheExtentBuilder(
-      builder: (cache) => CustomScrollView(
-        scrollCacheExtent: cache,
-        slivers: [
-          SliverPadding(
-            padding: padding,
-            sliver: const SliverMainAxisGroup(
-              slivers: [
-                SliverToBoxAdapter(child: _Summary()),
-                TailnetDevices(),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
+    final status = ref.watch(tailnetStatusProvider).current;
+    return status == null
+        ? const SizedBox.shrink()
+        : _Connected(status, key: ValueKey(status.localNode));
   }
 }
 
@@ -157,59 +154,22 @@ class _ConnectionPrompt extends ConsumerWidget {
       onPressed: onPressed,
     );
 
-    if (phase == TailnetPhase.needsLogin) {
-      final pending = ref.watch(tailnetSignInProvider);
-      final link = status?.loginUrl ?? '';
-      final error = status?.loginError ?? '';
-      return _prompt(
-        context,
-        scene: error.isNotEmpty ? TailnetPhase.failed : phase,
-        label: error.isEmpty ? l.needsSignIn : l.tailnetLoginFailed,
-        description: error.isNotEmpty
-            ? error
-            : pending
-            ? l.tailnetSignInPending
-            : l.tailnetSignInDesc,
-        action: pending
-            ? const ActivityIndicator()
-            : Column(
-                mainAxisSize: MainAxisSize.min,
-                spacing: infoSectionContentGap,
-                children: [
-                  button(
-                    link.isEmpty ? l.signIn : l.tailnetNewLink,
-                    () => unawaited(
-                      ref.read(tailnetSignInProvider.notifier).signIn(),
-                    ),
-                  ),
-                  if (link.isNotEmpty)
-                    TextButton.icon(
-                      onPressed: () {
-                        if (ref.read(tailnetStatusProvider).current?.loginUrl ==
-                            link) {
-                          unawaited(dialogs.copy(link));
-                        }
-                      },
-                      icon: const GlyphIcon(AppGlyphs.copy),
-                      label: Text(l.copyLink),
-                    ),
-                ],
-              ),
-      );
-    }
-
     return switch (phase) {
-      TailnetPhase.off => _prompt(
+      TailnetPhase.needsLogin => _prompt(
         context,
         scene: phase,
-        label: l.tailnetOff,
-        description: l.tailnetEnableHint,
+        label: status?.loginError.isNotEmpty == true
+            ? l.tailnetLoginFailed
+            : l.needsSignIn,
+        description: l.tailnetSignInDesc,
         action: button(
-          l.enableTailscale,
-          () => _updateTailscale(
-            ref,
-            (s) => s.enable,
-            (s) => s.copyWith(enable: true),
+          l.authKey,
+          () => unawaited(
+            _AuthKeyItem.edit(
+              context,
+              ref,
+              ref.read(tailscaleSettingProvider).authKey,
+            ),
           ),
         ),
       ),
@@ -246,8 +206,8 @@ class _ConnectionPrompt extends ConsumerWidget {
         context,
         scene: phase,
         label: l.tailnetFailedTitle,
-        description: status != null && status.error.isNotEmpty
-            ? status.error
+        description: status == null
+            ? l.tailnetProxyRequired
             : l.tailnetFailureHint,
         action: button(l.openSettings, () => _openSettings(context)),
       ),
@@ -267,50 +227,50 @@ class _ConnectionPrompt extends ConsumerWidget {
   }
 }
 
-class _Summary extends ConsumerWidget {
-  const _Summary();
+class _Summary extends StatelessWidget {
+  const _Summary(this.status, this.samples);
+  final MeshStatus status;
+  final _TrafficSamples samples;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final status = ref.watch(tailnetStatusProvider).current;
-    if (status == null) return const SizedBox.shrink();
+  Widget build(BuildContext context) {
     final own = status.own;
     final l = context.appLocalizations;
-    Widget copy(String label, String value) => ListItem(
-      title: Text(label),
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
-        spacing: infoSectionContentGap,
-        children: [
-          Flexible(child: Text(value, style: context.listValueStyle.toTabular)),
-          const GlyphIcon(AppGlyphs.copy, size: listBadgeGlyphSize),
-        ],
-      ),
-      onTap: () => unawaited(dialogs.copy(value)),
-    );
     return Column(
       children: [
-        TailnetHero(
-          phase: TailnetPhase.connected,
-          status: status,
-          ring: context.raisedSurfaceLevel.colorOf(context.colorScheme),
-          live: true,
-          pageTitle: l.connected,
-        ),
+        _Totals(status, samples),
         generateSection(
-          footer: status.exitNode.isEmpty ? null : l.meshExitNodeNote,
-          items: [_ExitNodeItem(status)],
+          title: l.tailnetThisDevice,
+          footer: [
+            if (status.exitNode.isNotEmpty) l.meshExitNodeNote,
+            l.tailnetPathNote,
+          ].join(' '),
+          items: [
+            if (own != null)
+              ListItem(
+                leading: const GlyphIcon(AppGlyphs.computer),
+                title: Text(status.nameOf(own)),
+                subtitle: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    for (final address in own.addrs)
+                      Text(address, style: context.listCaptionStyle.toTabular),
+                  ],
+                ),
+                trailing: const GlyphIcon(AppGlyphs.chevronForward),
+                onTap: () => unawaited(
+                  showNestedSheet<void>(
+                    context,
+                    builder: (_) =>
+                        _PeerSheet(id: own.id, local: true, samples: samples),
+                  ),
+                ),
+              ),
+            if (appliedTailnetProxy case final proxy?)
+              DetailRow.text(title: l.tailnetProxy, value: proxy),
+            _ExitNodeItem(status),
+          ],
         ),
-        if (own != null)
-          generateSection(
-            title: l.tailnetThisDevice,
-            items: [
-              if (status.nameOf(own) case final name when name.isNotEmpty)
-                copy(l.deviceName, name),
-              for (final address in own.addrs)
-                copy(address.contains(':') ? 'IPv6' : 'IPv4', address),
-            ],
-          ),
       ],
     );
   }

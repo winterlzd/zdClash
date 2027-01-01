@@ -32,6 +32,9 @@ class AppLocalizationsFr extends AppLocalizations {
       'Autoriser zdClash à lire la liste des applications installées ? La sélection intelligente identifie sur cet appareil les applications de Chine continentale qui contourneront le proxy. Ce choix est modifiable dans le contrôle d’accès.';
 
   @override
+  String get panelClients => 'Télécharger les clients';
+
+  @override
   String get panelBrand => 'zdClash';
 
   @override
@@ -316,6 +319,66 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get panelResetLink => 'Réinitialiser le lien';
+
+  @override
+  String get aiAsk => 'Demander à l’assistant';
+
+  @override
+  String get aiEffort => 'Réflexion';
+
+  @override
+  String get aiOff => 'Sans réflexion';
+
+  @override
+  String get aiLow => 'Faible';
+
+  @override
+  String get aiMedium => 'Moyenne';
+
+  @override
+  String get aiHigh => 'Élevée';
+
+  @override
+  String get aiMax => 'Très élevée';
+
+  @override
+  String get aiThinking => 'Réflexion en cours…';
+
+  @override
+  String get aiSummary => 'Résumé du raisonnement';
+
+  @override
+  String get aiImage => 'Ajouter des images';
+
+  @override
+  String get aiFile => 'Joindre des fichiers';
+
+  @override
+  String get aiOperation => 'Actions';
+
+  @override
+  String get aiAllow =>
+      'Autoriser le changement de routage pour ce message uniquement';
+
+  @override
+  String get aiAnalyzeFiles => 'Analyse ces pièces jointes.';
+
+  @override
+  String get aiPrivacy =>
+      'Les fichiers seront envoyés au modèle avec ce message. Retirez les clés, liens d’abonnement et données privées.';
+
+  @override
+  String get aiFileLimit =>
+      'Joignez au plus 4 fichiers non vides pour un total de 10 Mio maximum.';
+
+  @override
+  String get aiView => 'Voir les réglages';
+
+  @override
+  String get aiUndo => 'Annuler le changement de routage';
+
+  @override
+  String get aiUndone => 'Annulé';
 
   @override
   String get panelAssistant => 'Assistant IA';
@@ -5456,6 +5519,42 @@ class AppLocalizationsFr extends AppLocalizations {
   String get enableTailscale => 'Activer Tailscale';
 
   @override
+  String get tailnetNotice =>
+      'Les frais Tailscale sont à votre charge. Votre clé ne sera pas envoyée aux serveurs de Zhendong.';
+
+  @override
+  String get tailnetKeys => 'Obtenir une clé d’authentification';
+
+  @override
+  String get tailnetWebsite => 'Site officiel de Tailscale';
+
+  @override
+  String get tailnetRequired => 'Obligatoire';
+
+  @override
+  String get tailnetAdvanced => 'Réglages avancés';
+
+  @override
+  String get tailnetProxyRequired =>
+      'Choisissez un proxy pour ce profil. Tailscale ne peut pas utiliser un groupe en connexion directe.';
+
+  @override
+  String get tailnetPathNote =>
+      'La latence inclut le proxy. Une connexion directe entre appareils ne passe pas par un relais.';
+
+  @override
+  String get tailnetIdlePath => 'Inactif';
+
+  @override
+  String get tailnetEndpoint => 'Point de terminaison direct';
+
+  @override
+  String get tailnetHost => 'Nom d’hôte';
+
+  @override
+  String get tailnetDevicesAdmin => 'Gérer les appareils sur Tailscale';
+
+  @override
   String get tailnetProxy => 'Proxy en amont';
 
   @override
@@ -5487,9 +5586,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get tailnetLoginFailed => 'Échec de la connexion';
 
   @override
-  String get tailnetNewLink => 'Obtenir un nouveau lien';
-
-  @override
   String get tailnetStartHint =>
       'Tailscale se connectera automatiquement au démarrage du service FlClash.';
 
@@ -5502,8 +5598,7 @@ class AppLocalizationsFr extends AppLocalizations {
       'Réessayer vérifie à nouveau l’état de Tailscale sans relancer la connexion.';
 
   @override
-  String get tailnetFailureHint =>
-      'Vérifiez la connexion réseau et l’adresse du serveur de contrôle.';
+  String get tailnetFailureHint => 'Vérifiez le proxy et la clé Tailscale.';
 
   @override
   String get tailnetWatchFailed => 'État du réseau indisponible';
@@ -5568,9 +5663,6 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get tailnetOfficial => 'Tailscale';
-
-  @override
-  String get tailnetBrowser => 'Connexion par navigateur';
 
   @override
   String get tailnetChange => 'Modifier les réglages de Tailscale ?';
@@ -5661,10 +5753,6 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String get optionalUsesOfficialControl =>
-      'Facultatif, sinon serveur Tailscale';
-
-  @override
   String get ephemeralDevice => 'Appareil éphémère';
 
   @override
@@ -5730,10 +5818,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get tailnetSignInDesc =>
-      'La connexion se fait après l’identification dans le navigateur.';
-
-  @override
-  String get tailnetSignInPending => 'Obtention du lien de connexion…';
+      'Saisissez une clé Tailscale commençant par tskey-auth-.';
 
   @override
   String get tailnetApprovalTitle => 'En attente de l’administrateur';

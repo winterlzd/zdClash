@@ -31,6 +31,9 @@ class AppLocalizationsJa extends AppLocalizations {
       'zdClash にインストール済みアプリの一覧の読み取りを許可しますか？スマート選択により端末上で中国本土向けアプリを判別し、プロキシの対象外にします。アプリのアクセス制御で変更できます。';
 
   @override
+  String get panelClients => 'クライアント';
+
+  @override
   String get panelBrand => 'zdClash';
 
   @override
@@ -308,6 +311,64 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get panelResetLink => '購読リンクの再発行';
+
+  @override
+  String get aiAsk => 'AI アシスタントに質問';
+
+  @override
+  String get aiEffort => '思考';
+
+  @override
+  String get aiOff => '思考なし';
+
+  @override
+  String get aiLow => '低';
+
+  @override
+  String get aiMedium => '中';
+
+  @override
+  String get aiHigh => '高';
+
+  @override
+  String get aiMax => '最高';
+
+  @override
+  String get aiThinking => '思考中…';
+
+  @override
+  String get aiSummary => '思考の要約';
+
+  @override
+  String get aiImage => '画像を追加';
+
+  @override
+  String get aiFile => 'ファイルを添付';
+
+  @override
+  String get aiOperation => '操作';
+
+  @override
+  String get aiAllow => '今回のみルーティングの変更を許可';
+
+  @override
+  String get aiAnalyzeFiles => '添付ファイルを分析してください。';
+
+  @override
+  String get aiPrivacy =>
+      'このメッセージと一緒に添付ファイルがモデルに送信されます。鍵や購読リンクなどの個人情報は先に削除してください。';
+
+  @override
+  String get aiFileLimit => '空でないファイルを合計 10 MiB まで、最大 4 件添付できます。';
+
+  @override
+  String get aiView => '設定を表示';
+
+  @override
+  String get aiUndo => 'ルーティングの変更を元に戻す';
+
+  @override
+  String get aiUndone => '元に戻しました';
 
   @override
   String get panelAssistant => 'AI アシスタント';
@@ -5166,6 +5227,41 @@ class AppLocalizationsJa extends AppLocalizations {
   String get enableTailscale => 'Tailscale を有効にする';
 
   @override
+  String get tailnetNotice =>
+      'Tailscale の利用料はお客様のご負担です。キーが Zhendong のサーバーに送信されることはありません。';
+
+  @override
+  String get tailnetKeys => '認証キーを取得';
+
+  @override
+  String get tailnetWebsite => 'Tailscale 公式サイト';
+
+  @override
+  String get tailnetRequired => '必須';
+
+  @override
+  String get tailnetAdvanced => '詳細設定';
+
+  @override
+  String get tailnetProxyRequired =>
+      'このプロファイルの上流プロキシを選択してください。直接接続のグループは使用できません。';
+
+  @override
+  String get tailnetPathNote => '遅延には上流プロキシ経由の時間が含まれます。直接接続は中継を使用しない通信です。';
+
+  @override
+  String get tailnetIdlePath => '待機中';
+
+  @override
+  String get tailnetEndpoint => '直接接続先';
+
+  @override
+  String get tailnetHost => 'ホスト名';
+
+  @override
+  String get tailnetDevicesAdmin => '公式サイトでデバイスを管理';
+
+  @override
   String get tailnetProxy => '上流プロキシ';
 
   @override
@@ -5195,9 +5291,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get tailnetLoginFailed => 'ログインできませんでした';
 
   @override
-  String get tailnetNewLink => '新しいリンクを取得';
-
-  @override
   String get tailnetStartHint => 'FlClash サービスの起動後に Tailscale が自動的に接続します。';
 
   @override
@@ -5207,7 +5300,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get tailnetRetryHint => '再試行すると、再接続せずに Tailscale の状態を再取得します。';
 
   @override
-  String get tailnetFailureHint => 'ネットワーク接続とコントロールサーバーのアドレスを確認してください。';
+  String get tailnetFailureHint => '上流プロキシと Tailscale 認証キーを確認してください。';
 
   @override
   String get tailnetWatchFailed => 'ネットワークの状態を取得できません';
@@ -5269,9 +5362,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get tailnetOfficial => 'Tailscale 公式';
-
-  @override
-  String get tailnetBrowser => 'ブラウザでログイン';
 
   @override
   String get tailnetChange => 'Tailscale の設定を変更しますか？';
@@ -5357,9 +5447,6 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get optionalUsesOfficialControl => '任意。空欄なら Tailscale 公式';
-
-  @override
   String get ephemeralDevice => '一時的なデバイス';
 
   @override
@@ -5421,10 +5508,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get tailnetSignInTitle => 'Tailscale へのログインが必要です';
 
   @override
-  String get tailnetSignInDesc => 'ブラウザでログインすると自動的に接続します。';
-
-  @override
-  String get tailnetSignInPending => 'ログインリンクを取得中…';
+  String get tailnetSignInDesc => 'tskey-auth- で始まる Tailscale 認証キーを入力してください。';
 
   @override
   String get tailnetApprovalTitle => '管理者の承認を待っています';

@@ -119,24 +119,24 @@ class PanelProfile {
         ),
       );
       final wasSelected = container.read(currentProfileIdProvider) == id;
-      if (wasSelected && !_retryApply) {
-        final file = await profile.file;
-        if (await file.exists() &&
-            listEquals(await file.readAsBytes(), bytes)) {
-          if (api.session != session) return;
-          container
-              .read(profilesProvider.notifier)
-              .updateProfile(
-                id,
-                (p) => p.copyWith(subscriptionInfo: profile.subscriptionInfo),
-              );
-          return;
-        }
+      final file = await profile.file;
+      final previous = wasSelected && await file.exists()
+          ? await file.readAsBytes()
+          : null;
+      if (wasSelected && !_retryApply && listEquals(previous, bytes)) {
+        if (api.session != session) return;
+        container
+            .read(profilesProvider.notifier)
+            .updateProfile(
+              id,
+              (p) => p.copyWith(subscriptionInfo: profile.subscriptionInfo),
+            );
+        return;
       }
       final core = container.read(coreHandlerProvider);
       final saved = await profile.saveFile(
         bytes,
-        validate: core.validateProfile,
+        validate: (path, _) => core.validateConfig(path),
         onWrite: () {
           if (api.session != session) throw const PanelExpired();
         },
@@ -156,14 +156,56 @@ class PanelProfile {
             ),
           );
       if (wasSelected) {
-        _retryApply = true;
-        if (!await container
-            .read(setupActionProvider.notifier)
-            .applyProfile(force: true)) {
-          throw const PanelFailure();
-        }
-        _retryApply = false;
+        await _apply(
+          latest,
+          previous,
+          bytes,
+          () =>
+              api.session == session &&
+              container.read(currentProfileIdProvider) == id,
+        );
       }
     });
+  }
+
+  Future<void> _apply(
+    Profile? latest,
+    List<int>? previous,
+    List<int> candidate,
+    bool Function() current,
+  ) async {
+    _retryApply = true;
+    final setup = container.read(setupActionProvider.notifier);
+    try {
+      if (!await setup.applyProfile(force: true)) {
+        throw const PanelFailure();
+      }
+      _retryApply = false;
+    } catch (_) {
+      if (latest == null ||
+          previous == null ||
+          previous.isEmpty ||
+          !current()) {
+        rethrow;
+      }
+      final file = await latest.file;
+      if (!listEquals(await file.readAsBytes(), candidate) || !current()) {
+        rethrow;
+      }
+      await file.safeWriteAsBytes(previous);
+      if (!current()) rethrow;
+      container
+          .read(profilesProvider.notifier)
+          .updateProfile(
+            latest.id,
+            (p) => p.copyWith(
+              subscriptionInfo: latest.subscriptionInfo,
+              lastUpdateDate: latest.lastUpdateDate,
+            ),
+          );
+      // A failed setup may have replaced the running profile with an empty one.
+      _retryApply = !await setup.applyProfile(force: true, silence: true);
+      rethrow;
+    }
   }
 }

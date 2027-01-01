@@ -31,6 +31,9 @@ class AppLocalizationsZh extends AppLocalizations {
       '允许 zdClash 读取已安装的应用列表？智能选择会在本机识别国内应用，让这些应用绕过代理。你可以在应用访问控制中修改。';
 
   @override
+  String get panelClients => '客户端下载';
+
+  @override
   String get panelBrand => 'zdClash';
 
   @override
@@ -306,6 +309,63 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get panelResetLink => '重置订阅链接';
+
+  @override
+  String get aiAsk => '询问 AI 助手';
+
+  @override
+  String get aiEffort => '思考';
+
+  @override
+  String get aiOff => '不思考';
+
+  @override
+  String get aiLow => '低';
+
+  @override
+  String get aiMedium => '中';
+
+  @override
+  String get aiHigh => '高';
+
+  @override
+  String get aiMax => '极高';
+
+  @override
+  String get aiThinking => '正在思考…';
+
+  @override
+  String get aiSummary => '思考摘要';
+
+  @override
+  String get aiImage => '添加图片';
+
+  @override
+  String get aiFile => '上传文件';
+
+  @override
+  String get aiOperation => '操作';
+
+  @override
+  String get aiAllow => '仅本次允许修改分流';
+
+  @override
+  String get aiAnalyzeFiles => '请分析这些附件。';
+
+  @override
+  String get aiPrivacy => '附件将随本条消息发送给模型，请先移除密钥、订阅链接等隐私信息。';
+
+  @override
+  String get aiFileLimit => '最多添加 4 个非空附件，合计不超过 10 MiB。';
+
+  @override
+  String get aiView => '查看配置';
+
+  @override
+  String get aiUndo => '撤销分流修改';
+
+  @override
+  String get aiUndone => '已撤销';
 
   @override
   String get panelAssistant => 'AI 助手';
@@ -5119,6 +5179,39 @@ class AppLocalizationsZh extends AppLocalizations {
   String get enableTailscale => '启用 Tailscale';
 
   @override
+  String get tailnetNotice => 'tailscale 服务费用需用户自行承担，密钥不会上传到 Zhendong 的服务器';
+
+  @override
+  String get tailnetKeys => '获取认证密钥';
+
+  @override
+  String get tailnetWebsite => 'Tailscale 官网';
+
+  @override
+  String get tailnetRequired => '必填';
+
+  @override
+  String get tailnetAdvanced => '高级设置';
+
+  @override
+  String get tailnetProxyRequired => '请为当前配置选择前置代理。若代理组指向直连，Tailscale 将无法连接。';
+
+  @override
+  String get tailnetPathNote => '延迟包含前置代理耗时。直连表示两台设备之间未使用中继。';
+
+  @override
+  String get tailnetIdlePath => '空闲';
+
+  @override
+  String get tailnetEndpoint => '直连端点';
+
+  @override
+  String get tailnetHost => '主机名';
+
+  @override
+  String get tailnetDevicesAdmin => '在官网管理设备';
+
+  @override
   String get tailnetProxy => '前置代理';
 
   @override
@@ -5148,9 +5241,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get tailnetLoginFailed => '未能登录';
 
   @override
-  String get tailnetNewLink => '重新获取链接';
-
-  @override
   String get tailnetStartHint => 'FlClash 服务启动后，Tailscale 会自动连接。';
 
   @override
@@ -5160,7 +5250,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get tailnetRetryHint => '重试会重新读取 Tailscale 状态，不会重新连接。';
 
   @override
-  String get tailnetFailureHint => '请检查网络连接和控制服务器地址。';
+  String get tailnetFailureHint => '请检查前置代理和 Tailscale 认证密钥。';
 
   @override
   String get tailnetWatchFailed => '无法读取网络状态';
@@ -5221,9 +5311,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get tailnetOfficial => 'Tailscale 官方';
-
-  @override
-  String get tailnetBrowser => '使用浏览器登录';
 
   @override
   String get tailnetChange => '更改 Tailscale 设置？';
@@ -5308,9 +5395,6 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get optionalUsesOfficialControl => '可选，留空用 Tailscale 官方服务器';
-
-  @override
   String get ephemeralDevice => '临时设备';
 
   @override
@@ -5372,10 +5456,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get tailnetSignInTitle => '需要登录 Tailscale';
 
   @override
-  String get tailnetSignInDesc => '在浏览器中完成登录后自动连接。';
-
-  @override
-  String get tailnetSignInPending => '正在获取登录链接…';
+  String get tailnetSignInDesc => '请输入以 tskey-auth- 开头的 Tailscale 官方认证密钥。';
 
   @override
   String get tailnetApprovalTitle => '等待管理员批准';

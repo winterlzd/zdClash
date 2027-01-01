@@ -32,6 +32,9 @@ class AppLocalizationsEs extends AppLocalizations {
       '¿Permitir a zdClash leer la lista de aplicaciones instaladas? La selección inteligente detecta en el dispositivo las aplicaciones de China continental para que omitan el proxy. Puedes cambiarlo en el control de acceso.';
 
   @override
+  String get panelClients => 'Descargar clientes';
+
+  @override
   String get panelBrand => 'zdClash';
 
   @override
@@ -316,6 +319,65 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get panelResetLink => 'Restablecer enlace';
+
+  @override
+  String get aiAsk => 'Preguntar al asistente';
+
+  @override
+  String get aiEffort => 'Razonamiento';
+
+  @override
+  String get aiOff => 'Sin razonar';
+
+  @override
+  String get aiLow => 'Bajo';
+
+  @override
+  String get aiMedium => 'Medio';
+
+  @override
+  String get aiHigh => 'Alto';
+
+  @override
+  String get aiMax => 'Muy alto';
+
+  @override
+  String get aiThinking => 'Pensando…';
+
+  @override
+  String get aiSummary => 'Resumen del razonamiento';
+
+  @override
+  String get aiImage => 'Añadir imágenes';
+
+  @override
+  String get aiFile => 'Subir archivos';
+
+  @override
+  String get aiOperation => 'Acciones';
+
+  @override
+  String get aiAllow => 'Permitir cambios de enrutamiento solo en este mensaje';
+
+  @override
+  String get aiAnalyzeFiles => 'Analiza estos archivos adjuntos.';
+
+  @override
+  String get aiPrivacy =>
+      'Los archivos se enviarán al modelo con este mensaje. Elimina las claves, enlaces de suscripción y datos privados.';
+
+  @override
+  String get aiFileLimit =>
+      'Adjunta hasta 4 archivos no vacíos con un total de 10 MiB como máximo.';
+
+  @override
+  String get aiView => 'Ver configuración';
+
+  @override
+  String get aiUndo => 'Deshacer cambio de enrutamiento';
+
+  @override
+  String get aiUndone => 'Deshecho';
 
   @override
   String get panelAssistant => 'Asistente IA';
@@ -5452,6 +5514,42 @@ class AppLocalizationsEs extends AppLocalizations {
   String get enableTailscale => 'Activar Tailscale';
 
   @override
+  String get tailnetNotice =>
+      'Los costes de Tailscale corren por tu cuenta. Tu clave no se subirá a los servidores de Zhendong.';
+
+  @override
+  String get tailnetKeys => 'Obtener clave de autenticación';
+
+  @override
+  String get tailnetWebsite => 'Sitio web de Tailscale';
+
+  @override
+  String get tailnetRequired => 'Obligatorio';
+
+  @override
+  String get tailnetAdvanced => 'Ajustes avanzados';
+
+  @override
+  String get tailnetProxyRequired =>
+      'Elige un proxy para este perfil. Tailscale no puede usar grupos con conexión directa.';
+
+  @override
+  String get tailnetPathNote =>
+      'La latencia incluye el proxy. La conexión directa entre dispositivos no usa retransmisores.';
+
+  @override
+  String get tailnetIdlePath => 'Inactivo';
+
+  @override
+  String get tailnetEndpoint => 'Extremo directo';
+
+  @override
+  String get tailnetHost => 'Nombre de host';
+
+  @override
+  String get tailnetDevicesAdmin => 'Gestionar dispositivos en Tailscale';
+
+  @override
   String get tailnetProxy => 'Proxy ascendente';
 
   @override
@@ -5483,9 +5581,6 @@ class AppLocalizationsEs extends AppLocalizations {
   String get tailnetLoginFailed => 'Error al iniciar sesión';
 
   @override
-  String get tailnetNewLink => 'Obtener otro enlace';
-
-  @override
   String get tailnetStartHint =>
       'Tailscale se conectará automáticamente cuando se inicie el servicio de FlClash.';
 
@@ -5499,7 +5594,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get tailnetFailureHint =>
-      'Comprueba la conexión de red y la dirección del servidor de control.';
+      'Comprueba el proxy y la clave de Tailscale.';
 
   @override
   String get tailnetWatchFailed => 'No se pudo obtener el estado de la red';
@@ -5563,9 +5658,6 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get tailnetOfficial => 'Tailscale';
-
-  @override
-  String get tailnetBrowser => 'Acceder con el navegador';
 
   @override
   String get tailnetChange => '¿Cambiar los ajustes de Tailscale?';
@@ -5657,10 +5749,6 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
-  String get optionalUsesOfficialControl =>
-      'Opcional, si no, Tailscale oficial';
-
-  @override
   String get ephemeralDevice => 'Dispositivo efímero';
 
   @override
@@ -5726,10 +5814,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get tailnetSignInDesc =>
-      'Se conecta al terminar de iniciar sesión en el navegador.';
-
-  @override
-  String get tailnetSignInPending => 'Obteniendo el enlace de acceso…';
+      'Introduce una clave de Tailscale que empiece por tskey-auth-.';
 
   @override
   String get tailnetApprovalTitle =>

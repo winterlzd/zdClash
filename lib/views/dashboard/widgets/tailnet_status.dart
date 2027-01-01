@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/core/core.dart';
 import 'package:fl_clash/enum/enum.dart';
@@ -57,17 +55,14 @@ final class TailnetLiveStatus extends LiveStatus {
   String _body(AppLocalizations appLocalizations) {
     final status = this.status;
     return switch (phase) {
-      TailnetPhase.needsLogin => switch (status?.loginError) {
-        final error? when error.isNotEmpty => error,
-        _ => appLocalizations.tailnetSignInDesc,
-      },
+      TailnetPhase.needsLogin => appLocalizations.tailnetSignInDesc,
       TailnetPhase.needsApproval => appLocalizations.tailnetApprovalDesc,
       TailnetPhase.connected => [
         if (status != null && status.name.isNotEmpty) status.name,
         if (status?.exitPeer case final exit?)
           appLocalizations.exitNodeNamed(status!.nameOf(exit)),
       ].join('\n'),
-      TailnetPhase.failed => status?.error ?? '',
+      TailnetPhase.failed => appLocalizations.tailnetFailureHint,
       TailnetPhase.off ||
       TailnetPhase.idle ||
       TailnetPhase.suspended ||
@@ -80,21 +75,13 @@ final class TailnetLiveStatus extends LiveStatus {
     openTailnet(context);
   }
 
-  LiveStatusAction? _action(
-    BuildContext context,
-    WidgetRef ref,
-    LiveStatusCardScope scope,
-  ) {
+  LiveStatusAction? _action(BuildContext context, LiveStatusCardScope scope) {
     final colorScheme = context.colorScheme;
     final appLocalizations = context.appLocalizations;
     return switch (phase) {
       TailnetPhase.needsLogin => (
-        label: ref.watch(tailnetSignInProvider)
-            ? appLocalizations.tailnetSignInPending
-            : appLocalizations.signIn,
-        onPressed: scope.effect(
-          () => unawaited(ref.read(tailnetSignInProvider.notifier).signIn()),
-        ),
+        label: appLocalizations.authKey,
+        onPressed: scope.effect(() => _openPage(context)),
         background: colorScheme.warningFill,
         foreground: colorScheme.onWarningFill,
       ),
@@ -141,7 +128,7 @@ final class TailnetLiveStatus extends LiveStatus {
       ),
       title: _title(context.appLocalizations),
       body: _body(context.appLocalizations),
-      action: _action(context, ref, scope),
+      action: _action(context, scope),
       ask: null,
     );
   }

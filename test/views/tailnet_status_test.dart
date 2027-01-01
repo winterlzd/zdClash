@@ -28,6 +28,11 @@ const _router = MeshPeer(
   addrs: ['100.64.0.2'],
   rx: 2048,
   tx: 1024,
+  sampledAt: 1000,
+  publicKey: 'nodekey:example',
+  user: 'owner@example.org',
+  allowedSubnets: ['10.1.0.0/16'],
+  relay: 'ord',
 );
 const _connected = MeshStatus(
   state: MeshState.running,
@@ -114,14 +119,14 @@ void main() {
         await tester.pumpAndSettle();
         expect(totals, findsNothing);
         expect(find.text('router'), findsNothing);
-        expect(find.text('Sign in').hitTestable(), findsOneWidget);
+        expect(find.text('Auth key').hitTestable(), findsOneWidget);
         final scene = find.byType(TailnetScene);
         expect(scene, findsOneWidget);
         expect(
           find.ancestor(of: scene, matching: find.byType(Card)),
           findsNothing,
         );
-        expect(find.byTooltip('Tailscale settings'), findsNothing);
+        expect(find.byTooltip('Tailscale settings'), findsOneWidget);
         snapshots.add(const MeshStatus(state: MeshState.failed, error: 'x'));
         await tester.pumpAndSettle();
         await tester.tap(find.text('Open settings'));
@@ -191,7 +196,7 @@ void main() {
     );
   }
 
-  testWidgets('the settings entry opens the settings page', (tester) async {
+  testWidgets('the settings entry opens the device page first', (tester) async {
     await pump(
       tester,
       const Size(390, 844),
@@ -206,19 +211,14 @@ void main() {
     }
     await tester.tap(find.text('Tailscale'));
     await tester.pumpAndSettle();
-    expect(find.byType(TailscaleView), findsOneWidget);
-    expect(find.byType(TailnetView), findsNothing);
-    await tester.tap(find.text('Status'));
-    await tester.pumpAndSettle();
     expect(find.byType(TailnetView), findsOneWidget);
-    expect(find.byTooltip('Tailscale settings'), findsNothing);
-    snapshots.add(const MeshStatus(state: MeshState.failed, error: 'x'));
+    snapshots.add(_connected);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Open settings'));
+    expect(find.text('router'), findsOneWidget);
+    await tester.tap(find.byTooltip('Tailscale settings'));
     await tester.pumpAndSettle();
-    expect(find.byType(TailnetView), findsNothing);
     expect(find.byType(TailscaleView), findsOneWidget);
-    expect(find.text('Error'), findsOneWidget);
+    expect(find.text('Auth key'), findsOneWidget);
   });
 
   testWidgets('the status row hides while Tailscale is off', (tester) async {
@@ -310,6 +310,86 @@ void main() {
     expect(find.textContaining('—', findRichText: true), findsNWidgets(2));
   });
 
+  testWidgets('one sample updates paths and rates, and Ping uses the peer IP', (
+    tester,
+  ) async {
+    await pump(tester, const Size(390, 1000), _connected);
+    expect(find.text('Idle'), findsOneWidget);
+    when(() => core.api.tailnetStatus()).thenAnswer(
+      (_) async => MeshStatus(
+        state: MeshState.running,
+        name: 'example.net',
+        own: _connected.own,
+        peers: [
+          MeshPeer.fromJson(const {
+            'id': 'a',
+            'name': 'router',
+            'dnsName': '',
+            'publicKey': 'nodekey:example',
+            'sampledAt': 3000,
+            'rx': 6144,
+            'tx': 3072,
+            'active': true,
+            'relay': 'ord',
+            'os': 'linux',
+            'online': true,
+            'exitOption': true,
+            'keyExpiry': 0,
+            'lastSeen': 0,
+            'addrs': ['100.64.0.2'],
+            'routes': [],
+          }),
+        ],
+      ),
+    );
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pump();
+    expect(find.text('Relayed via ord'), findsOneWidget);
+    expect(find.text('↓ 2 KB/s'), findsOneWidget);
+    expect(find.text('↑ 1 KB/s'), findsOneWidget);
+    when(
+      () =>
+          core.api.pingPeer('100.64.0.2', timeout: const Duration(seconds: 5)),
+    ).thenAnswer(
+      (_) async => const MeshPingResult(
+        latency: Duration(milliseconds: 42),
+        path: MeshPath.direct,
+      ),
+    );
+    await tester.tap(find.text('Delay test'));
+    await tester.pumpAndSettle();
+    expect(find.text('Direct 42 ms'), findsOneWidget);
+    await tester.tap(find.text('router'));
+    await tester.pumpAndSettle();
+    expect(find.text('nodekey:example'), findsOneWidget);
+    expect(find.text('owner@example.org'), findsOneWidget);
+    expect(find.text('10.1.0.0/16'), findsOneWidget);
+    when(() => core.api.tailnetStatus()).thenAnswer(
+      (_) async => const MeshStatus(
+        state: MeshState.running,
+        name: 'example.net',
+        own: MeshPeer(id: 'me', name: 'desk'),
+        peers: [
+          MeshPeer(
+            id: 'a',
+            name: 'router',
+            publicKey: 'nodekey:example',
+            sampledAt: 5000,
+            active: true,
+            curAddr: '192.0.2.1:4000',
+          ),
+        ],
+      ),
+    );
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pump();
+    expect(find.text('192.0.2.1:4000'), findsOneWidget);
+    expect(find.textContaining('KB/s'), findsNothing);
+    snapshots.add(const MeshStatus(state: MeshState.running, peers: [_router]));
+    await tester.pumpAndSettle();
+    expect(find.text('This device is no longer available.'), findsOneWidget);
+  });
+
   testWidgets('the device sheet loses Ping when the peer leaves', (
     tester,
   ) async {
@@ -369,7 +449,7 @@ void main() {
     await tester.tap(find.text('attic').last);
     await tester.pumpAndSettle();
     expect(find.text('Device name'), findsWidgets);
-    expect(find.text('OpenWrt'), findsNothing);
+    expect(find.text('OpenWrt'), findsOneWidget);
   });
 
   group('a device name', () {

@@ -32,6 +32,7 @@ class _PanelGateState extends ConsumerState<PanelGate> {
   Timer? _timer;
   bool _restoring = true;
   bool _busy = false;
+  bool _refreshPending = false;
   bool _expired = false;
   bool _volatile = false;
   PanelAccount? _account;
@@ -191,7 +192,12 @@ class _PanelGateState extends ConsumerState<PanelGate> {
     int? id,
   }) async {
     var session = _api.session;
-    if (_busy || session == null) return;
+    if (session == null) return;
+    if (_busy) {
+      if (!switching) _refreshPending = true;
+      return;
+    }
+    _refreshPending = false;
     final selected = switching ? id : session.subId;
     setState(() {
       _busy = true;
@@ -264,6 +270,7 @@ class _PanelGateState extends ConsumerState<PanelGate> {
     } finally {
       if (mounted && _api.session == session) {
         setState(() => _busy = false);
+        if (_refreshPending) await _sync();
       }
     }
   }

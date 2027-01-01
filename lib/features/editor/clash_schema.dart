@@ -1461,6 +1461,7 @@ const _mesh = YamlSchema.map({
     'exit-node': _str,
     'exit-node-allow-lan-access': _bool,
     'dialer-proxy': _outbound,
+    'proxy-only': _bool,
     'interface-name': _str,
     'routing-mark': _str,
   }, concordSection: 'mesh.tailscale'),
