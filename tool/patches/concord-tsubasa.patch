@@ -26,8 +26,20 @@ index 589fa62a..a9a8097e 100644
              | OutboundKind::Masque
              | OutboundKind::OpenVpn
              | OutboundKind::Tailscale
+diff --git a/crates/config/src/proxy/mod.rs b/crates/config/src/proxy/mod.rs
+index 8ef8c3fa..289ca452 100644
+--- a/crates/config/src/proxy/mod.rs
++++ b/crates/config/src/proxy/mod.rs
+@@ -2,6 +2,7 @@ mod easytier;
+ mod openvpn;
+ mod parse;
+ mod rematch;
++mod tsubasa;
+ mod types;
+ mod warn;
+
 diff --git a/crates/config/src/proxy/parse.rs b/crates/config/src/proxy/parse.rs
-index 1285e31d..d2eb5875 100644
+index 1285e31d..d4eec598 100644
 --- a/crates/config/src/proxy/parse.rs
 +++ b/crates/config/src/proxy/parse.rs
 @@ -40,6 +40,7 @@ pub const T0_PROXY_TYPES: &[&str] = &[
@@ -46,10 +58,36 @@ index 1285e31d..d2eb5875 100644
          "masque" => ProxyKind::Masque(Box::new(masque::parse(f)?)),
          "openvpn" => ProxyKind::OpenVpn(Box::new(super::openvpn::parse(f)?)),
          "hysteria" => ProxyKind::Hysteria(Box::new(parse_hysteria(f, caps)?)),
-@@ -287,6 +289,68 @@ fn packet_fields(f: &mut Fields<'_>) -> R<(bool, bool, String)> {
+@@ -287,6 +289,95 @@ fn packet_fields(f: &mut Fields<'_>) -> R<(bool, bool, String)> {
      ))
  }
 
++fn tsubasa_hopping(f: &mut Fields<'_>) -> R<Option<TsubasaHopping>> {
++    if !f.has("ports") && !f.has("hop-interval") {
++        return Ok(None);
++    }
++    let ports = f.string("ports")?;
++    let Some((first, last)) = ports
++        .split_once('-')
++        .and_then(|(a, b)| Some((a.parse::<u16>().ok()?, b.parse::<u16>().ok()?)))
++    else {
++        return quarantine("tsubasa ports must be an inclusive UDP range");
++    };
++    let seconds = if f.has("hop-interval") {
++        f.u64("hop-interval")?
++    } else {
++        30
++    };
++    if first == 0 || first >= last || !(5..=86400).contains(&seconds) {
++        return quarantine("invalid tsubasa ports or hop-interval");
++    }
++    Ok(Some(TsubasaHopping {
++        first,
++        last,
++        interval: std::time::Duration::from_secs(seconds),
++    }))
++}
++
 +fn parse_tsubasa(f: &mut Fields<'_>) -> R<TsubasaOpts> {
 +    let (server, port) = server_port(f)?;
 +    let ip = f.req_string("ip")?;
@@ -102,6 +140,7 @@ index 1285e31d..d2eb5875 100644
 +        dns.push(std::net::Ipv4Addr::new(1, 1, 1, 1));
 +    }
 +    Ok(TsubasaOpts {
++        hopping: tsubasa_hopping(f)?,
 +        streams,
 +        server,
 +        port,
@@ -115,10 +154,37 @@ index 1285e31d..d2eb5875 100644
  fn parse_vmess(f: &mut Fields<'_>, caps: &Capabilities) -> R<VmessOpts> {
      let (server, port) = server_port(f)?;
      let uuid = f.req_string("uuid")?;
-@@ -697,6 +761,50 @@ mod tests {
+@@ -697,6 +788,77 @@ mod tests {
          }
      }
 
++    #[test]
++    fn tsubasa_hopping_requires_an_ordered_range_and_bounded_interval() {
++        let mut node = json!({"name":"test","type":"tsubasa","server":"example.org","port":15300,
++            "ip":"10.9.0.2","password":"abc","ports":"16000-16999"});
++        let ProxyKind::Tsubasa(o) = def(node.clone()).kind else {
++            panic!()
++        };
++        let hops = o.hopping.unwrap();
++        assert_eq!(
++            (hops.first, hops.last, hops.interval.as_secs()),
++            (16000, 16999, 30)
++        );
++        for bad in ["", "1", "0-1", "9-8", "8-8", "1-65536", "1-2,3-4"] {
++            node["ports"] = json!(bad);
++            assert!(quarantined(node.clone()).contains("tsubasa"));
++        }
++        node["ports"] = json!("1-65535");
++        for bad in [0, 4, 86401] {
++            node["hop-interval"] = json!(bad);
++            assert!(quarantined(node.clone()).contains("tsubasa"));
++        }
++        node["hop-interval"] = json!("5");
++        assert!(matches!(def(node.clone()).kind, ProxyKind::Tsubasa(_)));
++        node.as_object_mut().unwrap().remove("ports");
++        assert!(quarantined(node).contains("tsubasa"));
++    }
++
 +    #[test]
 +    fn tsubasa_dns_is_tunnel_only_and_debug_omits_credentials() {
 +        let mut node = json!({"name":"test","type":"tsubasa","server":"example.org","port":15300,
@@ -166,16 +232,22 @@ index 1285e31d..d2eb5875 100644
      fn error(value: Value) -> String {
          parse(value).unwrap_err().to_string()
      }
-diff --git a/crates/config/src/proxy/types.rs b/crates/config/src/proxy/types.rs
-index ba02e1f1..e61cdd5d 100644
---- a/crates/config/src/proxy/types.rs
-+++ b/crates/config/src/proxy/types.rs
-@@ -651,6 +651,25 @@ pub struct RematchOpts {
-     pub target_sub_rule: Option<String>,
- }
-
+diff --git a/crates/config/src/proxy/tsubasa.rs b/crates/config/src/proxy/tsubasa.rs
+new file mode 100644
+index 00000000..da6ca670
+--- /dev/null
++++ b/crates/config/src/proxy/tsubasa.rs
+@@ -0,0 +1,26 @@
++#[derive(Clone, Copy, Debug, PartialEq, Eq)]
++pub struct TsubasaHopping {
++    pub first: u16,
++    pub last: u16,
++    pub interval: std::time::Duration,
++}
++
 +#[derive(Clone, PartialEq, Eq)]
 +pub struct TsubasaOpts {
++    pub hopping: Option<TsubasaHopping>,
 +    pub streams: bool,
 +    pub server: String,
 +    pub port: u16,
@@ -192,11 +264,19 @@ index ba02e1f1..e61cdd5d 100644
 +            .finish_non_exhaustive()
 +    }
 +}
+diff --git a/crates/config/src/proxy/types.rs b/crates/config/src/proxy/types.rs
+index ba02e1f1..b4bb1eb8 100644
+--- a/crates/config/src/proxy/types.rs
++++ b/crates/config/src/proxy/types.rs
+@@ -1,5 +1,7 @@
+ use indexmap::IndexMap;
+
++pub use super::tsubasa::{TsubasaHopping, TsubasaOpts};
 +
- #[derive(Clone, Debug, PartialEq, Eq)]
- pub enum ProxyKind {
-     Direct(DirectOpts),
-@@ -668,6 +687,7 @@ pub enum ProxyKind {
+ #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+ pub enum IpVersionPref {
+     #[default]
+@@ -668,6 +670,7 @@ pub enum ProxyKind {
      GostRelay(Box<GostRelayOpts>),
      Http(HttpProxyOpts),
      WireGuard(Box<WireGuardOpts>),
@@ -204,7 +284,7 @@ index ba02e1f1..e61cdd5d 100644
      Masque(Box<MasqueOpts>),
      OpenVpn(Box<super::OpenVpnOpts>),
      Hysteria(Box<HysteriaOpts>),
-@@ -698,6 +718,7 @@ impl ProxyKind {
+@@ -698,6 +701,7 @@ impl ProxyKind {
              ProxyKind::GostRelay(_) => "gost-relay",
              ProxyKind::Http(_) => "http",
              ProxyKind::WireGuard(_) => "wireguard",
@@ -212,7 +292,7 @@ index ba02e1f1..e61cdd5d 100644
              ProxyKind::Masque(_) => "masque",
              ProxyKind::OpenVpn(_) => "openvpn",
              ProxyKind::Hysteria(_) => "hysteria",
-@@ -721,6 +742,7 @@ impl ProxyKind {
+@@ -721,6 +725,7 @@ impl ProxyKind {
              | ProxyKind::EasyTier(_) => None,
              ProxyKind::Masque(o) => Some((&o.server, o.port)),
              ProxyKind::OpenVpn(o) => Some((&o.server, o.port)),
@@ -221,10 +301,10 @@ index ba02e1f1..e61cdd5d 100644
              ProxyKind::Ss(o) => Some((&o.server, o.port)),
              ProxyKind::Vmess(o) => Some((&o.server, o.port)),
 diff --git a/crates/config/src/share_link/decode.rs b/crates/config/src/share_link/decode.rs
-index d6a1ab89..dbcb9c1e 100644
+index d6a1ab89..edf2a75e 100644
 --- a/crates/config/src/share_link/decode.rs
 +++ b/crates/config/src/share_link/decode.rs
-@@ -116,6 +116,52 @@ fn decode_line(
+@@ -116,6 +116,58 @@ fn decode_line(
              decode_hysteria2(scheme, line, names, out);
          }
          "tuic" => decode_tuic(scheme, line, names, out),
@@ -241,7 +321,13 @@ index d6a1ab89..dbcb9c1e 100644
 +                        || value.is_empty()
 +                        || !matches!(
 +                            key.as_str(),
-+                            "ip" | "obfs" | "transport" | "mode" | "dns" | "udp"
++                            "ip" | "obfs"
++                                | "transport"
++                                | "mode"
++                                | "dns"
++                                | "udp"
++                                | "ports"
++                                | "hop-interval"
 +                        )
 +                })
 +                || !matches!(link.get("udp"), "" | "false" | "true")
@@ -269,7 +355,7 @@ index d6a1ab89..dbcb9c1e 100644
 +                    json!(link.get("dns").split(',').collect::<Vec<_>>()),
 +                );
 +            }
-+            for key in ["obfs", "transport", "mode"] {
++            for key in ["obfs", "transport", "mode", "ports", "hop-interval"] {
 +                insert_text(&mut map, key, link.get(key));
 +            }
 +            out.push(map);
@@ -278,16 +364,26 @@ index d6a1ab89..dbcb9c1e 100644
          "vless" => decode_vless(scheme, line, names, out),
          "vmess" => decode_vmess(scheme, body, line, names, out),
 diff --git a/crates/config/src/share_link/encode.rs b/crates/config/src/share_link/encode.rs
-index 4f0e9c62..d4712db2 100644
+index 4f0e9c62..884829e1 100644
 --- a/crates/config/src/share_link/encode.rs
 +++ b/crates/config/src/share_link/encode.rs
-@@ -102,6 +102,23 @@ pub fn encode_share_link(proxy: &Map) -> String {
+@@ -102,6 +102,33 @@ pub fn encode_share_link(proxy: &Map) -> String {
          "hysteria" => hysteria(f),
          "hysteria2" => hysteria2(f),
          "tuic" => tuic(f),
 +        "tsubasa" => {
 +            let mut query = Query::new();
-+            for key in ["ip", "obfs", "look", "transport", "via", "also", "mode"] {
++            for key in [
++                "ip",
++                "obfs",
++                "look",
++                "transport",
++                "via",
++                "also",
++                "mode",
++                "ports",
++                "hop-interval",
++            ] {
 +                set_if(&mut query, key, f.str(key));
 +            }
 +            set_if(&mut query, "dns", f.list("dns").join(","));
@@ -306,10 +402,10 @@ index 4f0e9c62..d4712db2 100644
          "http" => socks(f, if f.flag("tls") { "https" } else { "http" }),
          "anytls" => anytls(f),
 diff --git a/crates/config/src/share_link/tests.rs b/crates/config/src/share_link/tests.rs
-index 28846bfa..7e1d2e65 100644
+index 28846bfa..9349b56f 100644
 --- a/crates/config/src/share_link/tests.rs
 +++ b/crates/config/src/share_link/tests.rs
-@@ -3,6 +3,25 @@ use serde_json::{Value, json};
+@@ -3,6 +3,29 @@ use serde_json::{Value, json};
  use super::*;
  use crate::lenient::scalar_text;
 
@@ -323,8 +419,12 @@ index 28846bfa..7e1d2e65 100644
 +    assert_eq!(nodes, decode_link(&encode_link(&nodes[0])));
 +    assert!(decode_link("tsubasa://example.org:15300").is_empty());
 +    let base = "tsubasa://example@node.example:15300?ip=10.9.0.2";
-+    let custom = decode_link(&format!("{base}&udp=false&dns=10.9.0.1,1.1.1.1"));
++    let custom = decode_link(&format!(
++        "{base}&udp=false&dns=10.9.0.1,1.1.1.1&ports=16000-16999&hop-interval=5"
++    ));
 +    assert_eq!(custom[0]["dns"], json!(["10.9.0.1", "1.1.1.1"]));
++    assert_eq!(custom[0]["ports"], "16000-16999");
++    assert_eq!(custom[0]["hop-interval"], "5");
 +    assert_eq!(custom[0]["udp"], false);
 +    assert_eq!(custom, decode_link(&encode_link(&custom[0])));
 +    for suffix in ["&via=relay", "&ip=10.9.0.3", "&dns=", "&obfs=tls&obfs=none"] {
@@ -423,6 +523,171 @@ index 0efb2e85..44727bac 100644
 -    Some(answer)
 +    answer
  }
+diff --git a/crates/proxy/src/tsubasa/carrier.rs b/crates/proxy/src/tsubasa/carrier.rs
+new file mode 100644
+index 00000000..ac91e02c
+--- /dev/null
++++ b/crates/proxy/src/tsubasa/carrier.rs
+@@ -0,0 +1,159 @@
++use std::io;
++use std::net::SocketAddr;
++use std::sync::Arc;
++use std::time::Duration;
++
++use concord_common::{
++    Address, DialCx, PacketBuf, PacketSession, SockOpts, SocketFactory, recv_packet, send_packet,
++};
++use concord_config::proxy::TsubasaHopping;
++use tokio::net::UdpSocket;
++use tokio::time::{Instant, timeout_at};
++
++use super::Tsubasa;
++use super::wire::{Keys, Session};
++
++pub(super) struct Route {
++    peer: SocketAddr,
++    sockets: Arc<dyn SocketFactory>,
++    opts: SockOpts,
++    hopping: Option<TsubasaHopping>,
++}
++
++impl Route {
++    pub(super) fn new(node: &Tsubasa, mut peer: SocketAddr, cx: &DialCx<'_>) -> Self {
++        if let Some(h) = node.hopping {
++            peer.set_port(rand::random_range(h.first..=h.last));
++        }
++        Self {
++            peer,
++            sockets: cx.env.sockets.clone(),
++            opts: node.egress.sock_opts(cx.env),
++            hopping: node.hopping,
++        }
++    }
++
++    pub(super) async fn open(&self, node: &Tsubasa, cx: &DialCx<'_>) -> io::Result<Carrier> {
++        if let Some(session) = node.egress.carrier(cx, self.peer).await? {
++            return Ok(Carrier::Via(session, Address::Socket(self.peer), None));
++        }
++        self.direct().await
++    }
++
++    pub(super) async fn direct(&self) -> io::Result<Carrier> {
++        let socket = self.sockets.bind_udp(self.peer.ip(), &self.opts)?;
++        socket.connect(self.peer).await?;
++        Ok(Carrier::Socket(socket, None))
++    }
++
++    pub(super) fn next_hop(&self) -> Option<Instant> {
++        self.hopping.map(|h| Instant::now() + h.interval)
++    }
++
++    pub(super) async fn rotate(
++        &mut self,
++        primary: &mut Carrier,
++        secondary: &mut Option<Carrier>,
++    ) -> io::Result<()> {
++        let Some(h) = self.hopping else { return Ok(()) };
++        let pick = rand::random_range(h.first..h.last);
++        self.peer
++            .set_port(pick + u16::from(pick >= self.peer.port()));
++        primary.migrate(self).await?;
++        if let Some(other) = secondary
++            && other.migrate(self).await.is_err()
++        {
++            *secondary = None;
++        }
++        Ok(())
++    }
++}
++
++pub(super) enum Carrier {
++    Socket(UdpSocket, Option<UdpSocket>),
++    Via(Arc<dyn PacketSession>, Address, Option<Address>),
++}
++
++impl Carrier {
++    async fn migrate(&mut self, route: &Route) -> io::Result<()> {
++        match self {
++            Self::Socket(current, previous) => {
++                // A fresh source port keeps redirect conntrack tuples distinct across hops.
++                let next = route.sockets.bind_udp(route.peer.ip(), &route.opts)?;
++                next.connect(route.peer).await?;
++                *previous = Some(std::mem::replace(current, next));
++            }
++            Self::Via(_, current, previous) => {
++                *previous = Some(std::mem::replace(current, Address::Socket(route.peer)));
++            }
++        }
++        Ok(())
++    }
++
++    pub(super) async fn send(&self, data: &[u8]) -> io::Result<()> {
++        match self {
++            Self::Socket(socket, _) => socket.send(data).await.map(|_| ()),
++            Self::Via(session, addr, _) => {
++                send_packet(&**session, &mut PacketBuf::from_slice(data), addr).await
++            }
++        }
++    }
++
++    pub(super) async fn recv(&self, buf: &mut [u8]) -> io::Result<usize> {
++        match self {
++            Self::Socket(socket, None) => socket.recv(buf).await,
++            Self::Socket(current, Some(previous)) => loop {
++                let source = tokio::select! {
++                    ready = current.readable() => { ready?; current }
++                    Ok(()) = previous.readable() => previous,
++                };
++                match source.try_recv(buf) {
++                    Err(e) if e.kind() == io::ErrorKind::WouldBlock => {}
++                    Err(_) if std::ptr::eq(source, previous) => {}
++                    result => return result,
++                }
++            },
++            Self::Via(session, addr, previous) => loop {
++                let (packet, from) = recv_packet(&**session).await?;
++                let bytes = packet.as_slice();
++                if (&from == addr || previous.as_ref() == Some(&from))
++                    && let Some(target) = buf.get_mut(..bytes.len())
++                {
++                    target.copy_from_slice(bytes);
++                    return Ok(bytes.len());
++                }
++            },
++        }
++    }
++
++    pub(super) async fn handshake(
++        &mut self,
++        route: &mut Route,
++        keys: &Keys,
++        streams: bool,
++    ) -> io::Result<Session> {
++        let mut buf = vec![0; u16::MAX as usize];
++        let mut delay = Duration::from_millis(250);
++        let end = Instant::now() + Duration::from_secs(5);
++        while Instant::now() < end {
++            let (private, init) = keys.init(streams)?;
++            self.send(&init).await?;
++            let next = end.min(Instant::now() + delay);
++            while Instant::now() < next
++                && let Ok(received) = timeout_at(next, self.recv(&mut buf)).await
++            {
++                if let Some(packet) = buf.get_mut(..received?)
++                    && let Some(session) = keys.response(&private, packet)
++                {
++                    return Ok(session);
++                }
++            }
++            route.rotate(self, &mut None).await?;
++            delay *= 2;
++        }
++        Err(io::Error::new(
++            io::ErrorKind::TimedOut,
++            "tsubasa handshake timed out",
++        ))
++    }
++}
 diff --git a/crates/proxy/src/tsubasa/fec.rs b/crates/proxy/src/tsubasa/fec.rs
 new file mode 100644
 index 00000000..e7dee243
@@ -624,10 +889,11 @@ index 00000000..e7dee243
 +}
 diff --git a/crates/proxy/src/tsubasa/mod.rs b/crates/proxy/src/tsubasa/mod.rs
 new file mode 100644
-index 00000000..ed04b426
+index 00000000..e1c07d43
 --- /dev/null
 +++ b/crates/proxy/src/tsubasa/mod.rs
-@@ -0,0 +1,239 @@
+@@ -0,0 +1,242 @@
++mod carrier;
 +mod fec;
 +mod streams;
 +#[cfg(test)]
@@ -660,6 +926,7 @@ index 00000000..ed04b426
 +use crate::wireguard::config::{DnsServer, DnsTransport};
 +
 +struct Tsubasa {
++    hopping: Option<concord_config::proxy::TsubasaHopping>,
 +    streams: bool,
 +    info: OutboundInfo,
 +    server: Address,
@@ -720,7 +987,7 @@ index 00000000..ed04b426
 +            let tunnel = tunnel.clone();
 +            async move {
 +                if let Some(streams) = &tunnel.streams {
-+                    return streams.connect(addr);
++                    return streams.connect(addr, tunnel.clone());
 +                }
 +                let mut stream = tunnel.stack.connect_tcp(addr, Default::default())?;
 +                let ready = poll_fn(|cx| stream.poll_established(cx));
@@ -841,6 +1108,7 @@ index 00000000..ed04b426
 +        ));
 +    }
 +    Ok(Arc::new(Tsubasa {
++        hopping: opts.hopping,
 +        streams: opts.streams,
 +        info: egress.info(
 +            OutboundKind::Tsubasa,
@@ -869,10 +1137,10 @@ index 00000000..ed04b426
 +}
 diff --git a/crates/proxy/src/tsubasa/streams.rs b/crates/proxy/src/tsubasa/streams.rs
 new file mode 100644
-index 00000000..92896f37
+index 00000000..5bb5f80e
 --- /dev/null
 +++ b/crates/proxy/src/tsubasa/streams.rs
-@@ -0,0 +1,636 @@
+@@ -0,0 +1,638 @@
 +use std::collections::{BTreeMap, BTreeSet, VecDeque};
 +use std::io;
 +use std::net::SocketAddr;
@@ -934,6 +1202,7 @@ index 00000000..92896f37
 +}
 +
 +struct Client {
++    _tunnel: Arc<dyn Send + Sync>,
 +    pipe: Arc<Mutex<Pipe>>,
 +    wake: Arc<Notify>,
 +}
@@ -1090,7 +1359,7 @@ index 00000000..92896f37
 +}
 +
 +impl Streams {
-+    pub fn connect(&self, addr: SocketAddr) -> io::Result<BoxStream> {
++    pub fn connect(&self, addr: SocketAddr, tunnel: Arc<dyn Send + Sync>) -> io::Result<BoxStream> {
 +        let pipe = Arc::new(Mutex::new(Pipe::default()));
 +        let mut queue = lock(&self.opening);
 +        if queue.closed {
@@ -1102,6 +1371,7 @@ index 00000000..92896f37
 +        queue.pending.push_back((addr, pipe.clone()));
 +        self.wake.notify_one();
 +        Ok(Box::new(Client {
++            _tunnel: tunnel,
 +            pipe,
 +            wake: self.wake.clone(),
 +        }))
@@ -1511,10 +1781,10 @@ index 00000000..92896f37
 +}
 diff --git a/crates/proxy/src/tsubasa/tests.rs b/crates/proxy/src/tsubasa/tests.rs
 new file mode 100644
-index 00000000..cdd30c94
+index 00000000..674f2bb3
 --- /dev/null
 +++ b/crates/proxy/src/tsubasa/tests.rs
-@@ -0,0 +1,249 @@
+@@ -0,0 +1,314 @@
 +#![allow(
 +    clippy::disallowed_methods,
 +    clippy::unwrap_used,
@@ -1578,16 +1848,21 @@ index 00000000..cdd30c94
 +    let streams = Arc::new(streams::Streams::default());
 +    let mut mux = streams::Mux::new(streams.clone());
 +    let addr = "192.0.2.1:443".parse().unwrap();
-+    let mut pending = streams.connect(addr).unwrap();
++    let owner = Arc::new(());
++    let weak = Arc::downgrade(&owner);
++    let mut pending = streams.connect(addr, owner).unwrap();
++    assert!(weak.upgrade().is_some());
 +    let (frame, _) = mux.outgoing().await.unwrap();
 +    for n in 0..frame.len() {
 +        assert!(mux.receive(frame.split_at(n).0).is_none());
 +    }
-+    let mut queued = streams.connect(addr).unwrap();
++    let mut queued = streams.connect(addr, Arc::new(())).unwrap();
 +    drop(mux);
 +    assert!(pending.read_u8().await.is_err());
++    drop(pending);
++    assert!(weak.upgrade().is_none());
 +    assert!(queued.write_u8(42).await.is_err());
-+    assert!(streams.connect(addr).is_err());
++    assert!(streams.connect(addr, Arc::new(())).is_err());
 +}
 +
 +#[test]
@@ -1636,6 +1911,43 @@ index 00000000..cdd30c94
 +    .await
 +    .unwrap();
 +    node.reset_sessions();
++}
++
++async fn hopping_pair(peer: SocketAddr) -> (u16, tokio::sync::mpsc::UnboundedReceiver<SocketAddr>) {
++    let (left, right) = loop {
++        let first = UdpSocket::bind("127.0.0.1:0").await.unwrap();
++        let Some(port) = first.local_addr().unwrap().port().checked_add(1) else {
++            continue;
++        };
++        if let Ok(second) = UdpSocket::bind((Ipv4Addr::LOCALHOST, port)).await {
++            break (first, second);
++        }
++    };
++    let first = left.local_addr().unwrap().port();
++    let (tx, rx) = tokio::sync::mpsc::unbounded_channel();
++    for socket in [left, right] {
++        let tx = tx.clone();
++        tokio::spawn(async move {
++            let mut client = None;
++            let mut buf = [0; 4096];
++            loop {
++                let (n, from) = socket.recv_from(&mut buf).await.unwrap();
++                let dest = if from == peer {
++                    client.unwrap()
++                } else {
++                    if client != Some(from) {
++                        client = Some(from);
++                        if tx.send(socket.local_addr().unwrap()).is_err() {
++                            return;
++                        }
++                    }
++                    peer
++                };
++                socket.send_to(&buf[..n], dest).await.unwrap();
++            }
++        });
++    }
++    (first, rx)
 +}
 +
 +#[tokio::test]
@@ -1724,8 +2036,13 @@ index 00000000..cdd30c94
 +    });
 +    let env = test_env();
 +    let cx = DialCx::new(&env, Initiator::Direct, None);
++    let (first, mut seen) = hopping_pair(peer).await;
 +    for obfs in ["none", "tls", "random"] {
-+        let map = serde_json::json!({"name":"test","type":"tsubasa","server":"127.0.0.1","port":peer.port(),"ip":"10.9.0.2/24","password":"test-password","udp":true,"obfs":obfs,"dns":["10.9.0.1"]});
++        let mut map = serde_json::json!({"name":"test","type":"tsubasa","server":"127.0.0.1","port":peer.port(),"ip":"10.9.0.2/24","password":"test-password","udp":true,"obfs":obfs,"dns":["10.9.0.1"]});
++        if obfs == "tls" {
++            map["ports"] = serde_json::json!(format!("{}-{}", first, first + 1));
++            map["hop-interval"] = serde_json::json!(5);
++        }
 +        let ProxyParse::Ok(def) =
 +            parse_proxy(map.as_object().unwrap(), &Capabilities::full()).unwrap()
 +        else {
@@ -1756,6 +2073,24 @@ index 00000000..cdd30c94
 +            stream.write_all(&[42; 4096]).await.unwrap();
 +            stream.read_exact(&mut buf).await.unwrap();
 +            assert_eq!(buf, [42; 4096]);
++            if obfs == "tls" {
++                let initial = seen.recv().await.unwrap();
++                let mut other = initial;
++                while other == initial {
++                    other = seen.recv().await.unwrap();
++                }
++                tokio::time::sleep(Duration::from_millis(80)).await;
++                stream.write_all(&[57; 4096]).await.unwrap();
++                stream.read_exact(&mut buf).await.unwrap();
++                assert_eq!(buf, [57; 4096]);
++                send_packet(&*udp, &mut PacketBuf::from_slice(b"still here"), &addr)
++                    .await
++                    .unwrap();
++                assert_eq!(
++                    recv_packet(&*udp).await.unwrap().0.as_slice(),
++                    b"still here"
++                );
++            }
 +            node.reset_sessions();
 +        })
 +        .await
@@ -1766,85 +2101,28 @@ index 00000000..cdd30c94
 +}
 diff --git a/crates/proxy/src/tsubasa/tunnel.rs b/crates/proxy/src/tsubasa/tunnel.rs
 new file mode 100644
-index 00000000..f1b7c960
+index 00000000..6eb0fd9d
 --- /dev/null
 +++ b/crates/proxy/src/tsubasa/tunnel.rs
-@@ -0,0 +1,492 @@
+@@ -0,0 +1,425 @@
 +use std::io;
 +use std::net::Ipv4Addr;
 +use std::sync::Arc;
 +use std::time::Duration;
 +
 +use bytes::BytesMut;
-+use concord_common::{Address, DialCx, PacketBuf, PacketSession, recv_packet, send_packet};
++use concord_common::DialCx;
 +use gotatun::packet::Packet;
-+use tokio::net::UdpSocket;
-+use tokio::time::{Instant, timeout, timeout_at};
++use tokio::time::{Instant, timeout};
 +use tokio_util::sync::CancellationToken;
 +
 +use super::Tsubasa;
++use super::carrier::{Carrier, Route};
 +use super::streams::{Mux, Streams};
 +use super::wire::{Keys, Session};
 +use crate::node::resolve_server;
 +use crate::stack::{Stack, StackConfig, StackDriver, StackRecv, StackSend};
 +use crate::wireguard::dns::RemoteDns;
-+
-+pub(super) enum Carrier {
-+    Socket(UdpSocket),
-+    Via(Arc<dyn PacketSession>, Address),
-+}
-+
-+impl Carrier {
-+    async fn send(&self, data: &[u8]) -> io::Result<()> {
-+        match self {
-+            Self::Socket(socket) => socket.send(data).await.map(|_| ()),
-+            Self::Via(session, addr) => {
-+                send_packet(&**session, &mut PacketBuf::from_slice(data), addr).await
-+            }
-+        }
-+    }
-+
-+    async fn recv(&self, buf: &mut [u8]) -> io::Result<usize> {
-+        match self {
-+            Self::Socket(socket) => socket.recv(buf).await,
-+            Self::Via(session, addr) => loop {
-+                let (packet, from) = recv_packet(&**session).await?;
-+                let bytes = packet.as_slice();
-+                if &from == addr
-+                    && let Some(target) = buf.get_mut(..bytes.len())
-+                {
-+                    target.copy_from_slice(bytes);
-+                    return Ok(bytes.len());
-+                }
-+            },
-+        }
-+    }
-+
-+    async fn handshake(&self, keys: &Keys, streams: bool) -> io::Result<Session> {
-+        let mut buf = vec![0; u16::MAX as usize];
-+        let mut delay = Duration::from_millis(250);
-+        let end = Instant::now() + Duration::from_secs(5);
-+        while Instant::now() < end {
-+            let (private, init) = keys.init(streams)?;
-+            self.send(&init).await?;
-+            let next = end.min(Instant::now() + delay);
-+            while Instant::now() < next
-+                && let Ok(received) = timeout_at(next, self.recv(&mut buf)).await
-+            {
-+                if let Some(packet) = buf.get_mut(..received?)
-+                    && let Some(session) = keys.response(&private, packet)
-+                {
-+                    return Ok(session);
-+                }
-+            }
-+            delay *= 2;
-+        }
-+        Err(io::Error::new(
-+            io::ErrorKind::TimedOut,
-+            "tsubasa handshake timed out",
-+        ))
-+    }
-+}
 +
 +pub(super) struct Tunnel {
 +    pub(super) streams: Option<Arc<Streams>>,
@@ -1875,17 +2153,9 @@ index 00000000..f1b7c960
 +        cx: &DialCx<'_>,
 +    ) -> io::Result<Arc<Self>> {
 +        let peer = resolve_server(cx, &node.server, node.egress.version()).await?;
-+        let carrier = if let Some(session) = node.egress.carrier(cx, peer).await? {
-+            Carrier::Via(session, Address::Socket(peer))
-+        } else {
-+            let socket = cx
-+                .env
-+                .sockets
-+                .bind_udp(peer.ip(), &node.egress.sock_opts(cx.env))?;
-+            socket.connect(peer).await?;
-+            Carrier::Socket(socket)
-+        };
-+        let handshake = carrier.handshake(&keys, node.streams);
++        let mut route = Route::new(node, peer, cx);
++        let mut carrier = route.open(node, cx).await?;
++        let handshake = carrier.handshake(&mut route, &keys, node.streams);
 +        let session = if let Some(wait) = cx.remaining() {
 +            timeout(wait, handshake)
 +                .await
@@ -1894,17 +2164,8 @@ index 00000000..f1b7c960
 +            handshake.await?
 +        };
 +        let streams = (node.streams && session.streams).then(|| Arc::new(Streams::default()));
-+        let alternate = if streams.is_some() && matches!(carrier, Carrier::Socket(_)) {
-+            async {
-+                let socket = cx
-+                    .env
-+                    .sockets
-+                    .bind_udp(peer.ip(), &node.egress.sock_opts(cx.env))?;
-+                socket.connect(peer).await?;
-+                Ok::<_, io::Error>(Carrier::Socket(socket))
-+            }
-+            .await
-+            .ok()
++        let alternate = if streams.is_some() && matches!(carrier, Carrier::Socket(..)) {
++            route.direct().await.ok()
 +        } else {
 +            None
 +        };
@@ -1930,6 +2191,7 @@ index 00000000..f1b7c960
 +        let ip = node.ip;
 +        node.tasks.spawn_detached(async move {
 +            let mut io = Transport {
++                route,
 +                alternate,
 +                carrier,
 +                keys,
@@ -1959,6 +2221,7 @@ index 00000000..f1b7c960
 +}
 +
 +struct Transport {
++    route: Route,
 +    carrier: Carrier,
 +    alternate: Option<Carrier>,
 +    keys: Arc<Keys>,
@@ -2038,6 +2301,7 @@ index 00000000..f1b7c960
 +        let mut last = start;
 +        let mut active = start;
 +        let mut ping = start;
++        let mut hop = self.route.next_hop();
 +        loop {
 +            tokio::select! {
 +                result = async {
@@ -2093,10 +2357,14 @@ index 00000000..f1b7c960
 +                        self.transmit(&mut tx, &reply, path).await?;
 +                    }
 +                },
-+                () = tokio::time::sleep_until(ping) => {
++                () = tokio::time::sleep_until(hop.map_or(ping, |at| at.min(ping))) => {
 +                    if last.elapsed() >= Duration::from_secs(54)
 +                        || (stack.active() == 0 && !mux.as_ref().is_some_and(Mux::active) && active.elapsed() >= Duration::from_secs(120)) {
 +                        return Ok(());
++                    }
++                    if hop.is_some_and(|at| at <= Instant::now()) {
++                        self.route.rotate(&mut self.carrier, &mut self.alternate).await?;
++                        hop = self.route.next_hop();
 +                    }
 +                    tx.clear();
 +                    tx.push(0x43);
@@ -2588,10 +2856,10 @@ index b6b737f5..58b6d273 100644
      }
      Ok(done)
 diff --git a/docs/compatibility.md b/docs/compatibility.md
-index 098bca89..f164fa04 100644
+index 098bca89..5baac8f7 100644
 --- a/docs/compatibility.md
 +++ b/docs/compatibility.md
-@@ -856,6 +856,16 @@ and `mux.version: 1` when multiplexing is enabled.
+@@ -856,6 +856,18 @@ and `mux.version: 1` when multiplexing is enabled.
 
  ## Outbounds mihomo Does Not Have
 
@@ -2603,7 +2871,9 @@ index 098bca89..f164fa04 100644
 +one to four IPv4 `dns` servers inside the tunnel (default `1.1.1.1`) without local fallback. A server hostname
 +still requires bootstrap resolution. TCP negotiates streams by default, with receive-side FEC,
 +retransmission and an optional second direct UDP path. Legacy servers and `mode: packet` use
-+the IPv4 stack. Relay chains, fake TCP and QUIC look are unsupported.
++the IPv4 stack. To enable UDP port hopping, set `ports: 16000-16999` (one inclusive range)
++and optionally `hop-interval` in seconds (5–86400, default 30). Every port must reach the
++same server and session. The fixed `port` is used when hopping is disabled. Relay chains, fake TCP and QUIC look are unsupported.
 +
  ### NaiveProxy (`type: naive`)
 

@@ -1137,7 +1137,7 @@ void main() {
       'hysteria2': ['parse_hysteria2', ...tls],
       'tuic': ['parse_tuic', ...tls],
       'wireguard': ['parse_wireguard'],
-      'tsubasa': ['parse_tsubasa'],
+      'tsubasa': ['parse_tsubasa', 'tsubasa_hopping'],
       'shadowquic': ['parse_shadowquic'],
       'gost-relay': ['gost_relay_opts'],
       'ssh': ['parse_ssh'],

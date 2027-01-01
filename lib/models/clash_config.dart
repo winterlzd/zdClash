@@ -866,8 +866,11 @@ extension CustomProxyExt on CustomProxy {
     ProxyField.insecureConcurrency => type == 'naive',
     ProxyField.quicCongestionControl || ProxyField.quicSessionReceiveWindow =>
       type == 'naive' && valueOf(ProxyField.quic) == true,
-    ProxyField.ports ||
-    ProxyField.hopInterval => type == 'hysteria' || type == 'hysteria2',
+    ProxyField.ports || ProxyField.hopInterval => const {
+      'hysteria',
+      'hysteria2',
+      'tsubasa',
+    }.contains(type),
     ProxyField.congestionController => const {
       'tuic',
       'shadowquic',

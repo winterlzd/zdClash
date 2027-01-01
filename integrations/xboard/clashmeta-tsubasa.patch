@@ -15,7 +15,7 @@
      public function handle()
      {
          $servers = $this->servers;
-@@ -154,6 +162,19 @@
+@@ -154,6 +162,23 @@
          $proxies = [];
 
          foreach ($servers as $item) {
@@ -25,6 +25,10 @@
 +                    'type' => 'tsubasa',
 +                    'server' => $item['host'],
 +                    'port' => (int) $item['port'],
++                    ...(!empty($item['ports']) ? [
++                        'ports' => $item['ports'],
++                        'hop-interval' => (int) ($item['protocol_settings']['hop_interval'] ?? 30),
++                    ] : []),
 +                    'password' => $item['password'],
 +                    'ip' => $item['tun_ip'],
 +                    'obfs' => 'tls',

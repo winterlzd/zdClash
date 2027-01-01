@@ -1,6 +1,8 @@
 import 'dart:io';
 
+import 'package:fl_clash/enum/enum.dart' show ProxyField;
 import 'package:fl_clash/features/editor/clash_schema.dart';
+import 'package:fl_clash/models/models.dart' show CustomProxy, CustomProxyExt;
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../tool/generate_concord_tiers.dart';
@@ -40,6 +42,16 @@ void main() {
       expect(concordKeys(section), containsAll(schema.listedFields));
     });
   }
+
+  test('Tsubasa exposes the UDP range and interval in both editors', () {
+    const node = CustomProxy(id: 0, definition: {'type': 'tsubasa'});
+    final fields = [ProxyField.ports, ProxyField.hopInterval];
+    expect(node.options, containsAll(fields));
+    expect(
+      proxy.variants['tsubasa']!.keys,
+      containsAll(fields.map((f) => f.path.single)),
+    );
+  });
 
   test('completes only the rule types Concord applies', () {
     expect(concordSupportedKeys('rule-types'), containsAll(ruleTypes.keys));

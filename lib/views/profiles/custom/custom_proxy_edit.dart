@@ -364,8 +364,10 @@ class _EditCustomProxyViewState extends ConsumerState<EditCustomProxyView> {
         key: key,
         value: value?.toString(),
         maxLength: field.maxLength,
-        hintText: field.hintText ?? hintText,
-        digitsOnly: field.kind == ProxyFieldKind.number,
+        hintText: field.hintFor(proxy.type) ?? hintText,
+        digitsOnly:
+            field.kind == ProxyFieldKind.number ||
+            (proxy.type == 'tsubasa' && field == ProxyField.hopInterval),
         leading: leading,
         onChanged: update,
       ),

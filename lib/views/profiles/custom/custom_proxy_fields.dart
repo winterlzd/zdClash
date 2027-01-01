@@ -374,9 +374,10 @@ extension CustomProxyFieldPresentation on ProxyField {
     },
   };
 
-  String? get hintText => switch (this) {
+  String? hintFor(String type) => switch (this) {
     ProxyField.up || ProxyField.down => '100 Mbps',
-    ProxyField.ports => '443,8000-9000',
+    ProxyField.ports => type == 'tsubasa' ? '16000-16999' : '443,8000-9000',
+    ProxyField.hopInterval when type == 'tsubasa' => '30',
     ProxyField.httpMethod => 'GET',
     _ => null,
   };
