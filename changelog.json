@@ -2,6 +2,24 @@
   "schemaVersion": 2,
   "versions": [
     {
+      "version": "0.9.13",
+      "tag": "v0.9.13",
+      "date": "2026-12-31",
+      "prerelease": false,
+      "groups": [
+        {
+          "type": "feat",
+          "entries": [
+            {
+              "id": "ca88ab6",
+              "scope": "zdclash",
+              "text": "Connect to Tailscale with an official auth key and an upstream proxy. Check device latency, paths and live traffic. Send chat attachments, approve routing changes per message and recover the previous subscription if an update fails."
+            }
+          ]
+        }
+      ]
+    },
+    {
       "version": "0.9.12",
       "tag": "v0.9.12",
       "date": "2026-12-31",

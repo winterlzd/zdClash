@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.9.13 (2026-12-31)
+
+**Features**
+
+- **zdclash** Connect to Tailscale with an official auth key and an upstream proxy. Check device latency, paths and live traffic. Send chat attachments, approve routing changes per message and recover the previous subscription if an update fails. (ca88ab6)
+
 ## v0.9.12 (2026-12-31)
 
 **Features**
