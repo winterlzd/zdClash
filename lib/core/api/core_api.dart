@@ -235,6 +235,14 @@ abstract interface class CoreApi {
 
   Stream<MeshStatus> watchTailnet();
 
+  Future<ManagedDevices> managedDevices({
+    required String proxy,
+    required String panelHost,
+    required String authorization,
+    String? marker,
+    required JsonMap operation,
+  });
+
   Future<void> logoutTailnet();
 
   /// Asks for a new login link, which arrives through [watchTailnet].

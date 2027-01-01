@@ -21,7 +21,13 @@
 
 在插件管理中禁用插件即可停止扩展节点列表。插件不更改订阅、节点配置或绑定关系。
 
+## Headscale 设备网络
+
+`ZdHeadscale` 插件需要独立的 Headscale、受限的控制网关和带认证计费的 DERP。部署顺序、密钥权限、节点倍率与验收步骤见 [Headscale 与 DERP](../derp/README.md)。登录同域名管理后台后，打开 `/api/v1/zd-headscale/console` 查看设备、启停账号、轮换密钥或检查两个中继的上报状态。
+
 ## Tsubasa 订阅
+
+[V2bX-rust 0.4.0 的原生扩展](https://github.com/winterlzd/V2bX-rust/tree/rust-nodes/xboard/native) 支持端口跳跃。先在节点本地设置 `AllowedHopPorts`、`HopInterface` 并放行该段 UDP，再在面板设置端口范围、固定的 `server_port` 和 `hop_interval` 秒数。`ServerService` 下发固定的 `port` 和可选的 `ports`，订阅把间隔写入 `hop-interval`。单端口配置不要求跳跃字段。升级工具会同步更新已识别的旧版订阅补丁。若 `ClashMeta.php` 已含 Tsubasa 的 `ports` 与 `hop-interval`，无需重复打补丁。
 
 已经安装 V2bX 原生 Tsubasa 扩展的 Xboard 可在面板根目录用 `patch -p1` 应用 `clashmeta-tsubasa.patch`。扩展需提供 `Server::TYPE_TSUBASA`，并由 `ServerService` 为有权限的用户分配 `tun_ip` 和 `password`。新客户端请求 `flag=clashmeta&zdclash=1` 时，面板将 Tsubasa 加入 YAML 和模板匹配的策略组。普通 ClashMeta 请求沿用原协议列表。
 

@@ -150,16 +150,18 @@ class BackupAction extends _$BackupAction {
     final accessControlProps = config.vpnProps.accessControlProps.hasPackages
         ? config.vpnProps.accessControlProps
         : ref.read(vpnSettingProvider).accessControlProps;
+    final local = ref.read(tailscaleSettingProvider);
     writeConfig(
       ref,
       config.copyWith(
         davProps: config.davProps ?? ref.read(davSettingProvider),
-        // A backup carries no auth key, and another device's inbound ports
-        // grant nothing on this one.
-        tailscale: config.tailscale.copyWith(
-          authKey: ref.read(tailscaleSettingProvider).authKey,
-          inbound: ref.read(tailscaleSettingProvider).inbound,
-        ),
+        // Restoring another device must not enroll this one or move a key between services.
+        tailscale: local.official && config.tailscale.official
+            ? config.tailscale.copyWith(
+                authKey: local.authKey,
+                inbound: local.inbound,
+              )
+            : local,
         vpnProps: config.vpnProps.copyWith(
           accessControlProps: accessControlProps,
         ),

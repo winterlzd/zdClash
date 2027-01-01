@@ -67,6 +67,13 @@ final Map<String, _Call> _calls = {
   'mesh.watch': (api) => _first(api.watchTailnet()),
   'mesh.logout': (api) => api.logoutTailnet(),
   'mesh.login': (api) => api.loginTailnet(),
+  'mesh.devices': (api) => api.managedDevices(
+    proxy: 'edge',
+    panelHost: 'net.zhendong.gay',
+    authorization: 'session',
+    marker: 'marker',
+    operation: const {'action': 'rename', 'device': 1, 'name': 'home'},
+  ),
   'mesh.ping': (api) =>
       api.pingPeer('100.64.0.1', timeout: const Duration(seconds: 5)),
   'engine.stop': (api) => api.stopEngine(),

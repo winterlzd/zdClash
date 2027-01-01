@@ -1,0 +1,35 @@
+[Unit]
+Description=Zhendong authenticated DERP relay
+After=network-online.target
+Wants=network-online.target
+[Service]
+User=zd-derp
+Group=zd-derp
+ExecStart=/usr/local/bin/zd-derp
+LoadCredential=cert.pem:/etc/letsencrypt/live/speedtest.zdk.cool/fullchain.pem
+LoadCredential=key.pem:/etc/letsencrypt/live/speedtest.zdk.cool/privkey.pem
+LoadCredential=token:/etc/zd-derp/token
+StateDirectory=zd-derp
+StateDirectoryMode=0700
+Environment=GOMEMLIMIT=160MiB
+Environment=GOMAXPROCS=2
+Restart=on-failure
+RestartSec=8
+TimeoutStopSec=20
+UMask=0077
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectHome=yes
+ProtectSystem=strict
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+[Install]
+WantedBy=multi-user.target

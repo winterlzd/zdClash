@@ -13,6 +13,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 const _origin = 'https://net.zhendong.gay';
 
+int panelProfileId(String email) {
+  final digest = sha256.convert(utf8.encode('$_origin/$email'));
+  return int.parse(digest.toString().substring(0, 15), radix: 16);
+}
+
 bool isPanelProfile(Profile p) =>
     p.type == ProfileType.url &&
     p.url.isEmpty &&
@@ -68,6 +73,12 @@ class PanelProfile {
   Future<void> _clear() async {
     final setup = container.read(setupActionProvider.notifier);
     _retryApply = false;
+    container.read(managedSessionProvider.notifier).clear();
+    final settings = container.read(tailscaleSettingProvider);
+    if (settings.managed && settings.enable) {
+      container.read(tailscaleSettingProvider.notifier).value = settings
+          .copyWith(enable: false, exitNode: '');
+    }
     container.read(currentProfileIdProvider.notifier).value = null;
     try {
       await setup.setRunning(false);
@@ -84,8 +95,7 @@ class PanelProfile {
   Future<void> synchronize(Xboard api, String email, PanelData sub) async {
     final session = api.session;
     if (session == null) throw const PanelExpired();
-    final digest = sha256.convert(utf8.encode('$_origin/$email'));
-    final id = int.parse(digest.toString().substring(0, 15), radix: 16);
+    final id = panelProfileId(email);
     if (container.read(profilesProvider).any((p) => p.id != id)) {
       await clear();
       if (api.session != session) return;
@@ -150,6 +160,7 @@ class PanelProfile {
           .read(profilesActionProvider.notifier)
           .putProfile(
             saved.copyWith(
+              overrides: latest?.overrides ?? saved.overrides,
               currentGroupName: latest?.currentGroupName,
               selectedMap: latest?.selectedMap ?? const {},
               unfoldSet: latest?.unfoldSet ?? const {},

@@ -3764,7 +3764,7 @@ final class TailnetTargetsProvider
   }
 }
 
-String _$tailnetTargetsHash() => r'ef2942e7df2dee559ab9388c3e523f16b00d64e4';
+String _$tailnetTargetsHash() => r'041deff4e8d89de768d561c27b316b4a0444a034';
 
 final class TailnetTargetsFamily extends $Family
     with $FunctionalFamilyOverride<FutureOr<TailnetProxies>, int> {

@@ -643,6 +643,8 @@ jobs:
           test/views/panel_test.dart test/views/panel_navigation_test.dart
           test/views/panel_settings_test.dart test/common/panel_profile_test.dart
           test/common/xboard_test.dart test/providers/panel_network_test.dart
+          test/providers/managed_tailnet_test.dart test/views/managed_tailnet_test.dart
+          test/views/tailnet_sign_in_test.dart test/views/tailscale_view_test.dart
 
   desktop-preview:
     name: Desktop (${{ matrix.platform }}, ${{ matrix.arch }})
@@ -671,7 +673,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          sparse-checkout: integrations/xboard/ZdMachineBindings
+          sparse-checkout: integrations/xboard
       - name: Check the Xboard plugin
         working-directory: integrations/xboard/ZdMachineBindings
         run: |
@@ -681,6 +683,52 @@ jobs:
         with:
           name: ZdMachineBindings
           path: integrations/xboard/ZdMachineBindings/
+          if-no-files-found: error
+          overwrite: true
+      - name: Check the Headscale plugin
+        working-directory: integrations/xboard
+        run: |
+          find ZdHeadscale -name '*.php' -print0 | xargs -0 -n1 php -l
+          jq -e '.code == "zd_headscale" and .type == "feature"' ZdHeadscale/config.json
+          php tests/headscale.php
+          sed -n '/^<script>$/,/^<\/script>$/p' ZdHeadscale/console.html | sed '1d;$d' | node --check
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ZdHeadscale
+          path: integrations/xboard/ZdHeadscale/
+          if-no-files-found: error
+          overwrite: true
+
+  derp:
+    name: Authenticated DERP
+    if: *zd_packages
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: integrations/derp
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: integrations/derp
+      - uses: actions/setup-go@v7
+        with:
+          go-version: '1.27.5'
+          cache-dependency-path: integrations/derp/go.sum
+      - name: Verify relay admission and usage reporting
+        run: |
+          go mod verify
+          test -z "$(gofmt -l *.go)"
+          go vet ./...
+          go test -race ./...
+      - name: Package Linux relays
+        run: |
+          for arch in amd64 arm64; do
+            CGO_ENABLED=0 GOARCH="$arch" go build -trimpath -buildvcs=false -ldflags="-s -w" -o dist/zd-derp-linux-"$arch" .
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: zd-derp
+          path: integrations/derp/dist/
           if-no-files-found: error
           overwrite: true
 

@@ -18,6 +18,21 @@ part 'tailscale_devices.dart';
 part 'tailscale_traffic.dart';
 part 'tailscale_inbound.dart';
 part 'tailscale_status.dart';
+part 'tailscale_managed.dart';
+
+class _TailnetPane extends StatelessWidget {
+  const _TailnetPane({required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Align(
+    alignment: Alignment.topCenter,
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 840),
+      child: child,
+    ),
+  );
+}
 
 Future<void> _updateTailscale(
   WidgetRef ref,
@@ -104,7 +119,7 @@ class TailscaleView extends StatelessWidget {
     final l = context.appLocalizations;
     return Scaffold(
       title: l.tailnetSettings,
-      body: _ConnectionSettings(isAndroid: isAndroid),
+      body: _TailnetPane(child: _ConnectionSettings(isAndroid: isAndroid)),
     );
   }
 }
@@ -116,15 +131,9 @@ class _ConnectionSettings extends ConsumerWidget {
 
   Future<void> _toggle(WidgetRef ref, bool enable) async {
     final context = ref.context;
+    final settings = ref.read(tailscaleSettingProvider);
+    var key = settings.authKey;
     if (enable) {
-      final settings = ref.read(tailscaleSettingProvider);
-      if (!isTailnetKey(settings.authKey)) {
-        await _AuthKeyItem.edit(context, ref, settings.authKey);
-        if (!context.mounted ||
-            !isTailnetKey(ref.read(tailscaleSettingProvider).authKey)) {
-          return;
-        }
-      }
       final profile = ref.read(currentProfileProvider);
       if (profile == null) {
         dialogs.showBanner(
@@ -149,7 +158,7 @@ class _ConnectionSettings extends ConsumerWidget {
         final current = ref.read(currentProfileProvider);
         if (current?.id != profile.id ||
             !names.contains(current?.overrides.tailscaleDialerProxy ?? '') ||
-            !isTailnetKey(ref.read(tailscaleSettingProvider).authKey)) {
+            settings != ref.read(tailscaleSettingProvider)) {
           return;
         }
       } catch (_) {
@@ -163,12 +172,22 @@ class _ConnectionSettings extends ConsumerWidget {
       } finally {
         hold.close();
       }
+      if (settings.official && !isTailnetKey(key)) {
+        final input = await _AuthKeyItem.request(context);
+        if (!context.mounted ||
+            input == null ||
+            ref.read(currentProfileProvider)?.id != profile.id ||
+            settings != ref.read(tailscaleSettingProvider)) {
+          return;
+        }
+        key = input;
+      }
     }
     if (context.mounted) {
       await _updateTailscale(
         ref,
-        (s) => (s.enable, s.authKey),
-        (s) => s.copyWith(enable: enable, controlUrl: ''),
+        (s) => (s.enable, s.registration),
+        (s) => s.copyWith(enable: enable, authKey: s.managed ? '' : key),
       );
     }
   }
@@ -176,6 +195,9 @@ class _ConnectionSettings extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l = context.appLocalizations;
+    final managed = ref.watch(
+      tailscaleSettingProvider.select((s) => s.managed),
+    );
     final tun = (isAndroid ?? system.isAndroid)
         ? ref.watch(vpnSettingProvider.select((s) => s.enable))
         : ref.watch(patchClashConfigProvider.select((s) => s.tun.enable));
@@ -185,6 +207,7 @@ class _ConnectionSettings extends ConsumerWidget {
         generateSection(
           footer: tun ? null : l.meshTunOffNote,
           items: [
+            _ServiceItem(managed),
             ConfigToggleItem(
               leading: const GlyphIcon(AppGlyphs.computer),
               title: (l) => l.enableTailscale,
@@ -194,35 +217,42 @@ class _ConnectionSettings extends ConsumerWidget {
             if (!home && ref.watch(tailnetLiveProvider)) const _StatusItem(),
           ],
         ),
-        generateSection(
-          title: l.tailnetOfficial,
-          footer: l.tailnetNotice,
-          items: [
-            const _AuthKeyItem(),
-            ListItem(
-              title: Text(l.tailnetKeys),
-              trailing: const GlyphIcon(AppGlyphs.link),
-              onTap: () => dialogs.openUrl(
-                'https://login.tailscale.com/admin/settings/keys',
+        if (managed)
+          generateSection(
+            footer: l.tailnetManagedNote,
+            items: [const _ManageDevicesItem()],
+          )
+        else
+          generateSection(
+            title: l.tailnetOfficial,
+            footer: l.tailnetNotice,
+            items: [
+              const _AuthKeyItem(),
+              ListItem(
+                title: Text(l.tailnetKeys),
+                trailing: const GlyphIcon(AppGlyphs.link),
+                onTap: () => dialogs.openUrl(
+                  'https://login.tailscale.com/admin/settings/keys',
+                ),
               ),
-            ),
-            ListItem(
-              title: Text(l.tailnetWebsite),
-              trailing: const GlyphIcon(AppGlyphs.link),
-              onTap: () => dialogs.openUrl('https://tailscale.com/'),
-            ),
-          ],
-        ),
+              ListItem(
+                title: Text(l.tailnetWebsite),
+                trailing: const GlyphIcon(AppGlyphs.link),
+                onTap: () => dialogs.openUrl('https://tailscale.com/'),
+              ),
+            ],
+          ),
         const _TailnetProxy(),
-        const _SignOutSection(),
-        const _AdvancedSettings(),
+        if (!managed) const _SignOutSection(),
+        _AdvancedSettings(managed),
       ],
     );
   }
 }
 
 class _AdvancedSettings extends StatefulWidget {
-  const _AdvancedSettings();
+  const _AdvancedSettings(this.managed);
+  final bool managed;
   @override
   State<_AdvancedSettings> createState() => _AdvancedSettingsState();
 }
@@ -250,11 +280,12 @@ class _AdvancedSettingsState extends State<_AdvancedSettings> {
             title: l.tailnetThisDevice,
             items: [
               const _DeviceName(),
-              _tailscaleToggle(
-                title: (l) => l.ephemeralDevice,
-                select: (s) => s.ephemeral,
-                update: (s, value) => s.copyWith(ephemeral: value),
-              ),
+              if (!widget.managed)
+                _tailscaleToggle(
+                  title: (l) => l.ephemeralDevice,
+                  select: (s) => s.ephemeral,
+                  update: (s, value) => s.copyWith(ephemeral: value),
+                ),
             ],
           ),
           generateSection(
@@ -310,15 +341,20 @@ class _StatusItem extends ConsumerWidget {
 }
 
 class _TailnetProxy extends ConsumerWidget {
-  const _TailnetProxy();
+  const _TailnetProxy({this.inline = false});
+  final bool inline;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l = context.appLocalizations;
     final id = ref.watch(currentProfileIdProvider);
     final profile = id == null ? null : ref.watch(profileProvider(id));
-    final name = profile?.overrides.tailscaleDialerProxy;
-    final data = name == null ? null : ref.watch(tailnetTargetsProvider(id!));
+    final name =
+        profile?.overrides.tailscaleDialerProxy ??
+        (inline ? appliedTailnetProxy : null);
+    final data = name == null || id == null
+        ? null
+        : ref.watch(tailnetTargetsProvider(id));
     final missing =
         name != null &&
         (data?.hasError == true || data?.value?.contains(name) == false);
@@ -337,11 +373,17 @@ class _TailnetProxy extends ConsumerWidget {
         ],
       ),
     );
+    if (inline) return row;
+    final managed = ref.watch(
+      tailscaleSettingProvider.select((s) => s.managed),
+    );
     return generateSection(
       footer: profile == null
           ? l.tailnetProxyNoProfile
           : missing || name == null
-          ? l.tailnetProxyRequired
+          ? managed
+                ? l.tailnetManagedProxy
+                : l.tailnetProxyRequired
           : l.tailnetProxyNote(profile.realLabel),
       items: [profile == null ? Opacity(opacity: 0.38, child: row) : row],
     );
@@ -371,7 +413,9 @@ class _TailnetProxy extends ConsumerWidget {
             final names = data.value;
             return SelectionSheet<String>(
               title: l.tailnetProxy,
-              emptyLabel: l.tailnetProxyRequired,
+              emptyLabel: ref.watch(tailscaleSettingProvider).managed
+                  ? l.tailnetManagedProxy
+                  : l.tailnetProxyRequired,
               loadingStatus: data.isLoading
                   ? const NullStatus(
                       illustration: NullStatusIllustration.proxies,
@@ -383,11 +427,12 @@ class _TailnetProxy extends ConsumerWidget {
                     (l.proxyGroup, names.groups),
                     (l.proxies, names.nodes),
                   ])
-                    SelectionSection(
-                      label: label,
-                      items: items.keys.toList(),
-                      subtitleBuilder: (_, key) => items[key],
-                    ),
+                    if (items.isNotEmpty)
+                      SelectionSection(
+                        label: label,
+                        items: items.keys.toList(),
+                        subtitleBuilder: (_, key) => items[key],
+                      ),
               ],
               labelBuilder: (value) => value,
               selectedOf: (_) => name,
@@ -549,11 +594,7 @@ class _SignOutSection extends ConsumerWidget {
 class _AuthKeyItem extends ConsumerWidget {
   const _AuthKeyItem();
 
-  static Future<void> edit(
-    BuildContext context,
-    WidgetRef ref,
-    String value,
-  ) async {
+  static Future<String?> request(BuildContext context) async {
     final result = await dialogs.showCommonDialog<String>(
       child: InputDialog(
         title: context.appLocalizations.authKey,
@@ -565,15 +606,25 @@ class _AuthKeyItem extends ConsumerWidget {
         obscureText: true,
       ),
     );
+    return result?.trim();
+  }
+
+  static Future<void> edit(
+    BuildContext context,
+    WidgetRef ref,
+    String value,
+  ) async {
+    final result = await request(context);
     if (result == null ||
         !context.mounted ||
+        !ref.read(tailscaleSettingProvider).official ||
         ref.read(tailscaleSettingProvider).authKey != value) {
       return;
     }
     await _updateTailscale(
       ref,
       (s) => s.authKey,
-      (state) => state.copyWith(authKey: result.trim(), controlUrl: ''),
+      (state) => state.copyWith(authKey: result),
     );
   }
 

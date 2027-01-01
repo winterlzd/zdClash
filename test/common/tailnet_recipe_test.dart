@@ -43,6 +43,45 @@ void main() {
           tailscale: tailscale,
         );
 
+    test(
+      'managed joins require an eligible profile and never export a key',
+      () {
+        const stale = Tailscale(
+          authKey: 'tskey-auth-secret',
+          enable: true,
+          ephemeral: true,
+          controlUrl: zhendongControl,
+        );
+        expect(stale.localSettings.authKey, isEmpty);
+        expect(stale.localSettings.ephemeral, isFalse);
+        expect(const Tailscale().localSettings.managed, isTrue);
+        const existing = Tailscale(authKey: 'tskey-auth-test', enable: true);
+        expect(existing.localSettings, existing);
+        expect(stale.canJoin('DIRECT'), isFalse);
+        Recipe recipe(int? id) => const Recipe(source: 'test').withPatch(
+          recipePatchOf(
+            PatchInputs(
+              patchConfig: const PatchClashConfig(),
+              defaultUA: 'test',
+              appendSystemDns: false,
+              overrides: const ProfileOverrides(tailscaleDialerProxy: 'edge'),
+              managedProfileId: id,
+              tailscale: stale,
+            ),
+          ),
+          hostEffects: false,
+        );
+        expect(recipe(null).joinsManagedTailnet, isFalse);
+        expect(recipe(7).joinsManagedTailnet, isTrue);
+        final document = jsonEncode(recipe(7).toJson());
+        expect(document, contains('tailscale/zhendong-7'));
+        expect(document, isNot(contains('tskey-auth-')));
+        expect(document, isNot(contains('auth-key')));
+        expect(document, contains('"proxy-only":true'));
+        expect(document, contains('"dialer-proxy":"edge"'));
+      },
+    );
+
     test('Tailscale upstream only accepts static targets by category', () {
       const excluded = [
         '',

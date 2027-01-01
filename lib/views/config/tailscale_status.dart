@@ -21,7 +21,7 @@ class TailnetView extends ConsumerWidget {
               unawaited(pushNestedPage<void>(context, const TailscaleView())),
         ),
     ],
-    body: _TailnetBody(fromSettings),
+    body: _TailnetPane(child: _TailnetBody(fromSettings)),
   );
 }
 
@@ -154,6 +154,30 @@ class _ConnectionPrompt extends ConsumerWidget {
       onPressed: onPressed,
     );
 
+    final managed = ref.watch(
+      tailscaleSettingProvider.select((s) => s.managed),
+    );
+    if (managed &&
+        phase == TailnetPhase.failed &&
+        status?.state == MeshState.needsLogin) {
+      final code = ref.watch(tailnetRegistrationProvider).value;
+      return _prompt(
+        context,
+        scene: phase,
+        label: l.tailnetLoginFailed,
+        description: _managedError(l, code),
+        action: Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          alignment: WrapAlignment.center,
+          children: [
+            if (code == 409)
+              button(l.tailnetManage, () => _openDevices(context)),
+            button(l.retry, () => unawaited(_retryRegistration(ref))),
+          ],
+        ),
+      );
+    }
     return switch (phase) {
       TailnetPhase.needsLogin => _prompt(
         context,
@@ -206,7 +230,11 @@ class _ConnectionPrompt extends ConsumerWidget {
         context,
         scene: phase,
         label: l.tailnetFailedTitle,
-        description: status == null
+        description: managed
+            ? status == null
+                  ? l.tailnetManagedProxy
+                  : l.tailnetManagedFailure
+            : status == null
             ? l.tailnetProxyRequired
             : l.tailnetFailureHint,
         action: button(l.openSettings, () => _openSettings(context)),
@@ -228,7 +256,8 @@ class _ConnectionPrompt extends ConsumerWidget {
 }
 
 class _Summary extends StatelessWidget {
-  const _Summary(this.status, this.samples);
+  const _Summary(this.status, this.samples, {required this.managed});
+  final bool managed;
   final MeshStatus status;
   final _TrafficSamples samples;
 
@@ -243,7 +272,7 @@ class _Summary extends StatelessWidget {
           title: l.tailnetThisDevice,
           footer: [
             if (status.exitNode.isNotEmpty) l.meshExitNodeNote,
-            l.tailnetPathNote,
+            managed ? l.tailnetManagedPathNote : l.tailnetPathNote,
           ].join(' '),
           items: [
             if (own != null)
@@ -266,8 +295,7 @@ class _Summary extends StatelessWidget {
                   ),
                 ),
               ),
-            if (appliedTailnetProxy case final proxy?)
-              DetailRow.text(title: l.tailnetProxy, value: proxy),
+            const _TailnetProxy(inline: true),
             _ExitNodeItem(status),
           ],
         ),

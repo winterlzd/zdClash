@@ -65,10 +65,22 @@ class SetupProfileBuilder {
                 _ref.read(profileProvider(profileId))?.scriptId,
           )
         : Recipe(source: await _writeSource(setupState));
+    final profile = profileId == null
+        ? null
+        : _ref.read(profileProvider(profileId));
+    final panel = profile != null && isPanelProfile(profile)
+        ? await _ref.read(sourcePreviewProvider(profile.id).future)
+        : null;
+    final proxy = setupState.overrides.tailscaleDialerProxy;
+    final managed =
+        inputs.tailscale.managed &&
+        panel != null &&
+        panel.proxies.any((p) => p.managedTailnet && p.name == proxy);
     final patch = recipePatchOf(
       PatchInputs(
         patchConfig: inputs.patchConfig,
         overrides: setupState.overrides,
+        managedProfileId: managed ? profileId : null,
         bypassPrivateRoute: inputs.bypassPrivateRoute,
         appendSystemDns: inputs.appendSystemDns,
         addedRules: setupState.addedRules,
@@ -81,15 +93,7 @@ class SetupProfileBuilder {
         ),
       ),
     );
-    if (profileId != null && type == ProfileType.url) {
-      final profile = _ref.read(profileProvider(profileId));
-      if (profile != null && isPanelProfile(profile)) {
-        final preview = await _ref.read(
-          sourcePreviewProvider(profileId).future,
-        );
-        if (preview != null) patch.addAll(panelNetworkPatch(preview));
-      }
-    }
+    if (panel != null) patch.addAll(panelNetworkPatch(panel));
     return source.withPatch(
       patch,
       hostEffects: !_ref.read(isDeveloperBuildProvider),

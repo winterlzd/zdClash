@@ -1,5 +1,53 @@
 part of 'dto.dart';
 
+@immutable
+class ManagedDevice {
+  const ManagedDevice({
+    required this.id,
+    required this.name,
+    required this.addresses,
+    required this.online,
+    required this.expired,
+    this.lastSeen,
+  });
+  final int id;
+  final String name;
+  final List<String> addresses;
+  final bool online;
+  final bool expired;
+  final DateTime? lastSeen;
+
+  factory ManagedDevice.fromJson(JsonMap json) => ManagedDevice(
+    id: json['id'] as int,
+    name: json['name'] as String,
+    addresses: _strings(json['addresses']),
+    online: json['online'] as bool,
+    expired: json['expired'] as bool,
+    lastSeen: DateTime.tryParse(json['lastSeen'] as String? ?? ''),
+  );
+}
+
+@immutable
+class ManagedDevices {
+  const ManagedDevices({
+    required this.status,
+    this.enabled = false,
+    this.limit = 0,
+    this.devices = const [],
+  });
+  final int status;
+  final bool enabled;
+  final int limit;
+  final List<ManagedDevice> devices;
+
+  factory ManagedDevices.fromJson(JsonMap json) => ManagedDevices(
+    status: json['status'] as int? ?? 0,
+    enabled: json['enabled'] as bool,
+    limit: json['limit'] as int,
+    devices: _list(json['devices'], ManagedDevice.fromJson),
+  );
+}
+
 enum MeshState {
   starting,
   needsLogin,

@@ -1,0 +1,5 @@
+#!/bin/sh
+set -eu
+if [ "${RENEWED_LINEAGE:-}" = /etc/letsencrypt/live/speedtest.zdk.cool ]; then
+    systemctl try-restart zd-derp.service
+fi

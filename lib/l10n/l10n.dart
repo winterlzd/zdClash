@@ -9663,6 +9663,72 @@ abstract class AppLocalizations {
   /// **'Enable Tailscale'**
   String get enableTailscale;
 
+  /// No description provided for @tailnetService.
+  ///
+  /// In en, this message translates to:
+  /// **'Service'**
+  String get tailnetService;
+
+  /// No description provided for @tailnetManagedNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to zdClash and select an upstream proxy to register this device automatically. Sign-in and DERP relays use that proxy. Relay traffic costs twice its rate. Devices can connect directly.'**
+  String get tailnetManagedNote;
+
+  /// No description provided for @tailnetManage.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage devices'**
+  String get tailnetManage;
+
+  /// No description provided for @tailnetDeviceLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'Device limit reached. Remove a device, then retry.'**
+  String get tailnetDeviceLimit;
+
+  /// No description provided for @tailnetAccountUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'This service is unavailable for your account. Check your subscription or contact the administrator.'**
+  String get tailnetAccountUnavailable;
+
+  /// No description provided for @tailnetManagedFailure.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not reach the device service. Check your upstream proxy and try again.'**
+  String get tailnetManagedFailure;
+
+  /// No description provided for @tailnetDeviceDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove this device from the network? It will need to register again.'**
+  String get tailnetDeviceDelete;
+
+  /// No description provided for @tailnetDeviceNameHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Use 1–63 lowercase letters, digits or hyphens. Start and end with a letter or digit.'**
+  String get tailnetDeviceNameHint;
+
+  /// No description provided for @tailnetExpired.
+  ///
+  /// In en, this message translates to:
+  /// **'Expired'**
+  String get tailnetExpired;
+
+  /// No description provided for @tailnetManagedProxy.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose an upstream proxy on the Tailscale page. Direct connections and proxy groups are unavailable for Zhendong Proxy.'**
+  String get tailnetManagedProxy;
+
+  /// No description provided for @tailnetManageHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Start the proxy service and choose an upstream proxy on the Tailscale page to manage devices.'**
+  String get tailnetManageHint;
+
   /// No description provided for @tailnetNotice.
   ///
   /// In en, this message translates to:
@@ -9698,6 +9764,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Choose an upstream proxy for this profile. Tailscale cannot connect through a group set to Direct.'**
   String get tailnetProxyRequired;
+
+  /// No description provided for @tailnetManagedPathNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Direct connections bypass the upstream proxy. DERP uses it and is billed at twice its rate.'**
+  String get tailnetManagedPathNote;
 
   /// No description provided for @tailnetPathNote.
   ///

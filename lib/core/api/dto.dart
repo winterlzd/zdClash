@@ -484,10 +484,19 @@ class OutboundRef {
   final String name;
   final String type;
 
-  const OutboundRef({required this.name, required this.type});
+  final bool managedTailnet;
 
-  factory OutboundRef.fromJson(JsonMap json) =>
-      OutboundRef(name: json['name'] as String, type: json['type'] as String);
+  const OutboundRef({
+    required this.name,
+    required this.type,
+    this.managedTailnet = false,
+  });
+
+  factory OutboundRef.fromJson(JsonMap json) => OutboundRef(
+    name: json['name'] as String,
+    type: json['type'] as String,
+    managedTailnet: json['managedTailnet'] == true,
+  );
 }
 
 /// Each entry is a JSON Pointer into the profile the recipe made.

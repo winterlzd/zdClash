@@ -126,6 +126,26 @@ final class RpcCoreApi implements CoreApi {
   }
 
   @override
+  Future<ManagedDevices> managedDevices({
+    required String proxy,
+    required String panelHost,
+    required String authorization,
+    String? marker,
+    required JsonMap operation,
+  }) => _call(
+    'mesh.devices',
+    (r) => ManagedDevices.fromJson(_object(r)),
+    params: {
+      'proxy': proxy,
+      'panelHost': panelHost,
+      'authorization': authorization,
+      'marker': ?marker,
+      'operation': operation,
+    },
+    timeout: const Duration(seconds: 20),
+  );
+
+  @override
   Future<void> logoutTailnet() => _command('mesh.logout', params: _tailnet);
 
   @override

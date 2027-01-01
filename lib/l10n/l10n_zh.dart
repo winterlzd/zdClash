@@ -5179,6 +5179,41 @@ class AppLocalizationsZh extends AppLocalizations {
   String get enableTailscale => '启用 Tailscale';
 
   @override
+  String get tailnetService => '服务';
+
+  @override
+  String get tailnetManagedNote =>
+      '登录后，选择前置代理并开启 Tailscale 即可自动注册。鉴权和 DERP 中继经过该代理，中继流量按其倍率的两倍计费。';
+
+  @override
+  String get tailnetManage => '管理设备';
+
+  @override
+  String get tailnetDeviceLimit => '设备数量已达上限，请移除一台设备后重试。';
+
+  @override
+  String get tailnetAccountUnavailable => '当前账号无法使用此服务，请检查订阅或联系管理员。';
+
+  @override
+  String get tailnetManagedFailure => '无法连接设备服务，请检查前置代理后重试。';
+
+  @override
+  String get tailnetDeviceDelete => '要从网络中移除此设备吗？重新加入时需要再次注册。';
+
+  @override
+  String get tailnetDeviceNameHint => '请输入 1–63 个小写字母、数字或连字符，首尾不能是连字符。';
+
+  @override
+  String get tailnetExpired => '已过期';
+
+  @override
+  String get tailnetManagedProxy =>
+      '请在 Tailscale 页面选择前置代理。Zhendong 代理服务仅支持具体节点，不支持直连或代理组。';
+
+  @override
+  String get tailnetManageHint => '请先启动代理服务，并在 Tailscale 页面选择前置代理，再管理设备。';
+
+  @override
   String get tailnetNotice => 'tailscale 服务费用需用户自行承担，密钥不会上传到 Zhendong 的服务器';
 
   @override
@@ -5195,6 +5230,10 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get tailnetProxyRequired => '请为当前配置选择前置代理。若代理组指向直连，Tailscale 将无法连接。';
+
+  @override
+  String get tailnetManagedPathNote =>
+      '设备直连时不经过前置代理。DERP 中继使用所选代理，流量按该代理倍率的两倍计费。';
 
   @override
   String get tailnetPathNote => '延迟包含前置代理耗时。直连表示两台设备之间未使用中继。';

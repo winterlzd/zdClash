@@ -5311,6 +5311,45 @@ class AppLocalizationsKo extends AppLocalizations {
   String get enableTailscale => 'Tailscale 사용';
 
   @override
+  String get tailnetService => '서비스';
+
+  @override
+  String get tailnetManagedNote =>
+      'zdClash에 로그인한 뒤 상위 프록시를 선택하면 이 기기가 자동 등록됩니다. 인증과 DERP 릴레이에는 선택한 프록시를 사용합니다. 릴레이 트래픽에는 해당 요율의 두 배가 적용됩니다. 기기 간 직접 연결도 가능합니다.';
+
+  @override
+  String get tailnetManage => '기기 관리';
+
+  @override
+  String get tailnetDeviceLimit => '기기 수 제한에 도달했습니다. 기기를 하나 삭제한 뒤 다시 시도하세요.';
+
+  @override
+  String get tailnetAccountUnavailable =>
+      '이 계정으로 서비스를 이용할 수 없습니다. 구독을 확인하거나 관리자에게 문의하세요.';
+
+  @override
+  String get tailnetManagedFailure =>
+      '기기 서비스에 연결할 수 없습니다. 상위 프록시를 확인하고 다시 시도하세요.';
+
+  @override
+  String get tailnetDeviceDelete => '네트워크에서 이 기기를 삭제할까요? 다시 연결하려면 등록이 필요합니다.';
+
+  @override
+  String get tailnetDeviceNameHint =>
+      '영문 소문자, 숫자 또는 하이픈을 1~63자로 입력하세요. 처음과 끝에는 하이픈을 쓸 수 없습니다.';
+
+  @override
+  String get tailnetExpired => '만료됨';
+
+  @override
+  String get tailnetManagedProxy =>
+      'Tailscale 페이지에서 상위 프록시를 선택하세요. Zhendong 프록시에서는 직접 연결이나 프록시 그룹을 지정할 수 없습니다.';
+
+  @override
+  String get tailnetManageHint =>
+      '기기를 관리하려면 프록시 서비스를 시작하고 Tailscale 페이지에서 상위 프록시를 선택하세요.';
+
+  @override
   String get tailnetNotice =>
       'Tailscale 이용 요금은 사용자가 부담합니다. 키는 Zhendong 서버에 업로드되지 않습니다.';
 
@@ -5329,6 +5368,10 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String get tailnetProxyRequired =>
       '이 프로필의 상위 프록시를 선택하세요. 직접 연결 그룹은 사용할 수 없습니다.';
+
+  @override
+  String get tailnetManagedPathNote =>
+      '기기 간 직접 연결에는 상위 프록시를 사용하지 않습니다. DERP 릴레이 트래픽은 선택한 프록시를 거치며 해당 요율의 두 배가 적용됩니다.';
 
   @override
   String get tailnetPathNote => '지연 시간에는 상위 프록시가 포함됩니다. 직접 연결은 중계를 거치지 않습니다.';

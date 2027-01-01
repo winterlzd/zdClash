@@ -184,9 +184,21 @@ void main() {
         120,
       );
       expect(setup.applies, 0);
+      container
+          .read(profilesProvider.notifier)
+          .updateProfile(
+            first.id,
+            (p) => p.copyWith(
+              overrides: p.overrides.copyWith(tailscaleDialerProxy: 'Gateway'),
+            ),
+          );
       api.config = 'proxies: []\nmode: rule';
       await profiles.synchronize(api, email, subscription);
       expect(setup.applies, 1);
+      expect(
+        container.read(currentProfileProvider)!.overrides.tailscaleDialerProxy,
+        'Gateway',
+      );
       expect(
         container.read(currentProfileProvider)!.selectedMap['group'],
         'Tokyo',

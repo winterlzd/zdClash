@@ -133,6 +133,7 @@ const _keptAsText = {
   'Network',
   'MeshState',
   'MeshPath',
+  'MeshDeviceAction',
   'MitmIssueKind',
   'MitmUrlAction',
   'MitmPhase',

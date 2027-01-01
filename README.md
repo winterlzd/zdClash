@@ -23,6 +23,14 @@ The app starts with your valid cached subscription. It refreshes the subscriptio
 
 The first manual refresh requests notification permission where needed. Each new version triggers one notification. In About, you can check for updates and download the package for your platform and architecture. The app checks it against `SHA256SUMS` before offering installation or saving the file.
 
+## Tailscale
+
+Open **Settings → Tailscale**. New configurations select **Zhendong Proxy** and leave the connection off. Sign in, start the proxy service, choose an upstream node on the Tailscale page and enable the connection. Your device registers automatically. Registration, control connections and DERP traffic require that node. Devices can exchange traffic directly when a peer connection succeeds.
+
+A relay costs twice the selected node's traffic multiplier. For example, a 1.25× upstream costs 2.5× on a relayed path. Use **Manage devices** to rename or remove a device on your account. Offline devices still count toward the plan limit until they expire or are removed.
+
+Existing official Tailscale keys keep their service. Select **Tailscale** to use an official auth key and manage devices on the official site. Switching services turns off the connection and clears the key and exit node. See [Headscale and DERP deployment](integrations/derp/README.md) for server configuration.
+
 ## Tsubasa
 
 The shared core implements [Tsubasa v2](https://github.com/AFK-in-RL/tsubasa/blob/main/PROTOCOL.md) independently. TCP negotiates Stream Mode by default, with receive-side FEC and retransmission. A direct connection can use a second UDP path. Legacy servers fall back to packet mode. Set `mode: packet` to force that mode. UDP and tunneled DNS still require a server that forwards IPv4 packets.
@@ -41,6 +49,8 @@ proxies:
     obfs: tls
     udp: true
 ```
+
+If your server supports port hopping, add `ports: 16000-16999` and `hop-interval: 30` to the node, or append `&ports=16000-16999&hop-interval=30` before the fragment in a share link. Use one inclusive UDP range and an interval of 5 to 86400 seconds (default 30). Keep the fixed port in `port`. Omit both hopping fields for a single-port server.
 
 Equivalent subscription entry
 

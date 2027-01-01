@@ -270,14 +270,14 @@ class SetupConfigApplier {
     }
   }
 
-  /// The group the tailnet dials through; the Core refuses a profile that
-  /// lacks it.
   String? _tailnetDialerOf(
     SetupState state,
     ConfigInputs inputs,
     ComposeReport? report,
+    Recipe recipe,
   ) {
-    if (!inputs.tailscale.canJoin(state.overrides.tailscaleDialerProxy) ||
+    if (inputs.tailscale.managed && !recipe.joinsManagedTailnet ||
+        !inputs.tailscale.canJoin(state.overrides.tailscaleDialerProxy) ||
         report == null) {
       return null;
     }
@@ -291,6 +291,7 @@ class SetupConfigApplier {
 
   TailscaleInbound _tailnetPorts(_Build build, Tailscale settings) {
     if (build is! _Built ||
+        settings.managed && !build.profile.recipe.joinsManagedTailnet ||
         !settings.canJoin(build.state.overrides.tailscaleDialerProxy)) {
       return const TailscaleInbound();
     }
@@ -376,7 +377,7 @@ class SetupConfigApplier {
           options: key.options,
         ),
         built,
-        _tailnetDialerOf(state, inputs, result.compose),
+        _tailnetDialerOf(state, inputs, result.compose, key.recipe),
       ),
     _ => applied,
   };

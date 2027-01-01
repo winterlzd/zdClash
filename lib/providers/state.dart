@@ -17,6 +17,7 @@ import 'package:freezed_annotation/freezed_annotation.dart'
     show EqualUnmodifiableListView;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
+import 'actions/panel_profile.dart' show isPanelProfile;
 import 'app.dart';
 import 'config.dart';
 import 'core.dart';

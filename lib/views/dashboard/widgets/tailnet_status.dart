@@ -2,6 +2,7 @@ import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/core/core.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/l10n/l10n.dart';
+import 'package:fl_clash/models/models.dart' show TailscaleExt;
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/views/config/tailscale.dart';
@@ -16,7 +17,14 @@ import 'tailnet_hero.dart';
 export 'tailnet_hero.dart' show TailnetBadge;
 
 final class TailnetLiveStatus extends LiveStatus {
-  const TailnetLiveStatus(this.phase, {this.status, super.preview});
+  const TailnetLiveStatus(
+    this.phase, {
+    this.status,
+    this.managed = false,
+    super.preview,
+  });
+
+  final bool managed;
 
   final TailnetPhase phase;
   final MeshStatus? status;
@@ -62,7 +70,10 @@ final class TailnetLiveStatus extends LiveStatus {
         if (status?.exitPeer case final exit?)
           appLocalizations.exitNodeNamed(status!.nameOf(exit)),
       ].join('\n'),
-      TailnetPhase.failed => appLocalizations.tailnetFailureHint,
+      TailnetPhase.failed =>
+        managed
+            ? appLocalizations.tailnetManagedFailure
+            : appLocalizations.tailnetFailureHint,
       TailnetPhase.off ||
       TailnetPhase.idle ||
       TailnetPhase.suspended ||
@@ -139,7 +150,11 @@ List<LiveStatus> watchTailnetStatuses(WidgetRef ref) {
   final phase = ref.watch(tailnetPhaseProvider);
   if (phase == TailnetPhase.suspended) return const [];
   return [
-    TailnetLiveStatus(phase, status: ref.watch(tailnetStatusProvider).current),
+    TailnetLiveStatus(
+      phase,
+      status: ref.watch(tailnetStatusProvider).current,
+      managed: ref.watch(tailscaleSettingProvider.select((s) => s.managed)),
+    ),
   ];
 }
 

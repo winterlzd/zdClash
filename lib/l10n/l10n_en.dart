@@ -5464,6 +5464,47 @@ class AppLocalizationsEn extends AppLocalizations {
   String get enableTailscale => 'Enable Tailscale';
 
   @override
+  String get tailnetService => 'Service';
+
+  @override
+  String get tailnetManagedNote =>
+      'Sign in to zdClash and select an upstream proxy to register this device automatically. Sign-in and DERP relays use that proxy. Relay traffic costs twice its rate. Devices can connect directly.';
+
+  @override
+  String get tailnetManage => 'Manage devices';
+
+  @override
+  String get tailnetDeviceLimit =>
+      'Device limit reached. Remove a device, then retry.';
+
+  @override
+  String get tailnetAccountUnavailable =>
+      'This service is unavailable for your account. Check your subscription or contact the administrator.';
+
+  @override
+  String get tailnetManagedFailure =>
+      'Could not reach the device service. Check your upstream proxy and try again.';
+
+  @override
+  String get tailnetDeviceDelete =>
+      'Remove this device from the network? It will need to register again.';
+
+  @override
+  String get tailnetDeviceNameHint =>
+      'Use 1–63 lowercase letters, digits or hyphens. Start and end with a letter or digit.';
+
+  @override
+  String get tailnetExpired => 'Expired';
+
+  @override
+  String get tailnetManagedProxy =>
+      'Choose an upstream proxy on the Tailscale page. Direct connections and proxy groups are unavailable for Zhendong Proxy.';
+
+  @override
+  String get tailnetManageHint =>
+      'Start the proxy service and choose an upstream proxy on the Tailscale page to manage devices.';
+
+  @override
   String get tailnetNotice =>
       'You are responsible for any Tailscale fees. Your key is never uploaded to Zhendong servers.';
 
@@ -5482,6 +5523,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get tailnetProxyRequired =>
       'Choose an upstream proxy for this profile. Tailscale cannot connect through a group set to Direct.';
+
+  @override
+  String get tailnetManagedPathNote =>
+      'Direct connections bypass the upstream proxy. DERP uses it and is billed at twice its rate.';
 
   @override
   String get tailnetPathNote =>

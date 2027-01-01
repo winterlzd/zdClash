@@ -1,0 +1,8 @@
+{
+  "name": "Zhendong 设备网络",
+  "code": "zd_headscale",
+  "type": "feature",
+  "version": "1.0.0",
+  "description": "按账号隔离 Headscale 网络、设备配额和 DERP 用量。登录管理后台后在同域名打开 /api/v1/zd-headscale/console。",
+  "author": "zdClash"
+}

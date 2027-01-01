@@ -88,7 +88,7 @@ void main() {
     container.read(coreStatusProvider.notifier).value = CoreStatus.connected;
     container
         .read(tailscaleSettingProvider.notifier)
-        .update((state) => state.copyWith(enable: true));
+        .update((state) => state.copyWith(enable: true, controlUrl: ''));
     container
         .read(viewSizeProvider.notifier)
         .update((_) => const Size(800, 1600));
@@ -109,6 +109,23 @@ void main() {
     await settle(tester);
     return container;
   }
+
+  testWidgets('a stored official key stays in progress until checked', (
+    tester,
+  ) async {
+    final container = await pump(tester, const TailnetView());
+    container
+        .read(tailscaleSettingProvider.notifier)
+        .update((s) => s.copyWith(authKey: 'tskey-auth-example'));
+    for (final login in [const MeshLoginIdle(), const MeshLoginFetching()]) {
+      await report(tester, _needsLogin(login));
+      expect(find.text('Auth key'), findsNothing);
+      expect(container.read(tailnetPhaseProvider), TailnetPhase.connecting);
+    }
+    await report(tester, _needsLogin(const MeshLoginFailed('invalid key')));
+    expect(find.text('Auth key'), findsOneWidget);
+    expect(opened, isEmpty);
+  });
 
   testWidgets('a login challenge accepts only a masked auth key', (
     tester,

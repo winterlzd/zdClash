@@ -5227,6 +5227,44 @@ class AppLocalizationsJa extends AppLocalizations {
   String get enableTailscale => 'Tailscale を有効にする';
 
   @override
+  String get tailnetService => 'サービス';
+
+  @override
+  String get tailnetManagedNote =>
+      'zdClash にログインして前段プロキシを選ぶと、このデバイスが自動登録されます。認証と DERP 中継にはこのプロキシを使用します。中継通信はその倍率の 2 倍で計算されます。デバイス同士は直接接続できます。';
+
+  @override
+  String get tailnetManage => 'デバイスを管理';
+
+  @override
+  String get tailnetDeviceLimit => 'デバイス数の上限です。1 台削除して再試行してください。';
+
+  @override
+  String get tailnetAccountUnavailable =>
+      'このアカウントではサービスを利用できません。契約を確認するか、管理者にお問い合わせください。';
+
+  @override
+  String get tailnetManagedFailure => 'デバイスサービスに接続できません。前段プロキシを確認して再試行してください。';
+
+  @override
+  String get tailnetDeviceDelete => 'ネットワークからこのデバイスを削除しますか？再接続には再登録が必要です。';
+
+  @override
+  String get tailnetDeviceNameHint =>
+      '半角英小文字、数字、ハイフンで 1〜63 文字入力してください。先頭と末尾にハイフンは使えません。';
+
+  @override
+  String get tailnetExpired => '期限切れ';
+
+  @override
+  String get tailnetManagedProxy =>
+      'Tailscale ページで前段プロキシを選択してください。Zhendong プロキシでは直接接続やプロキシグループを指定できません。';
+
+  @override
+  String get tailnetManageHint =>
+      'デバイスを管理するには、プロキシサービスを開始し、Tailscale ページで前段プロキシを選択してください。';
+
+  @override
   String get tailnetNotice =>
       'Tailscale の利用料はお客様のご負担です。キーが Zhendong のサーバーに送信されることはありません。';
 
@@ -5245,6 +5283,10 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get tailnetProxyRequired =>
       'このプロファイルの上流プロキシを選択してください。直接接続のグループは使用できません。';
+
+  @override
+  String get tailnetManagedPathNote =>
+      '直接接続では前段プロキシを経由しません。DERP 中継には選択したプロキシを使用し、その倍率の 2 倍で通信量を計算します。';
 
   @override
   String get tailnetPathNote => '遅延には上流プロキシ経由の時間が含まれます。直接接続は中継を使用しない通信です。';

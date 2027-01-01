@@ -1,0 +1,7 @@
+[Unit]
+Description=Watch the DERP certificate and private key
+[Path]
+PathChanged=/etc/v2bx/cert/speedtest2.zdk.cool.crt
+PathChanged=/etc/v2bx/cert/speedtest2.zdk.cool.key
+[Install]
+WantedBy=multi-user.target

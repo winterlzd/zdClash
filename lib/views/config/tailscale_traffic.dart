@@ -112,6 +112,9 @@ class _ConnectedState extends ConsumerState<_Connected>
   @override
   Widget build(BuildContext context) {
     final status = widget.status;
+    final managed = ref.watch(
+      tailscaleSettingProvider.select((s) => s.managed),
+    );
     return ListTextScope(
       scale: ListTextScale.compact,
       child: ArrivalCacheExtentBuilder(
@@ -125,20 +128,25 @@ class _ConnectedState extends ConsumerState<_Connected>
               ),
               sliver: SliverMainAxisGroup(
                 slivers: [
-                  SliverToBoxAdapter(child: _Summary(status, _samples)),
+                  SliverToBoxAdapter(
+                    child: _Summary(status, _samples, managed: managed),
+                  ),
                   _TailnetDevices(status, _samples),
                   SliverToBoxAdapter(
                     child: generateSection(
                       items: [
-                        ListItem(
-                          title: Text(
-                            context.appLocalizations.tailnetDevicesAdmin,
+                        if (managed)
+                          const _ManageDevicesItem()
+                        else
+                          ListItem(
+                            title: Text(
+                              context.appLocalizations.tailnetDevicesAdmin,
+                            ),
+                            trailing: const GlyphIcon(AppGlyphs.link),
+                            onTap: () => dialogs.openUrl(
+                              'https://login.tailscale.com/admin/machines',
+                            ),
                           ),
-                          trailing: const GlyphIcon(AppGlyphs.link),
-                          onTap: () => dialogs.openUrl(
-                            'https://login.tailscale.com/admin/machines',
-                          ),
-                        ),
                       ],
                     ),
                   ),

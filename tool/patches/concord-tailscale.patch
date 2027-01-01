@@ -11,6 +11,65 @@ index 683cc4c5..fb9fb071 100644
  | Tailscale inbound | language-neutral | sing-box `v1.15.0-beta.1` hands every connection a peer opens to the node's own address to its router with the destination rewritten to loopback on the same port, TCP and UDP, whatever the port (`protocol/tailscale/endpoint.go:880` `NewConnectionEx`, `:904` `NewPacketConnectionEx`); mihomo `3f27ef39` accepts no inbound connections (`adapter/outbound/tailscale.go:35` `type Tailscale` is an outbound). Concord admits only the TCP and UDP ports a table lists, empty by default: `mesh.tailscale.inbound` for a core that owns its profile, `tailscaleInbound` on `config.apply` for one a host drives, so a subscription cannot open a port of the device (`crates/engine/src/engine/peer_ports.rs`). An admitted flow is dialed to loopback from a device socket and recorded as `DIRECT`: rules, the mode, `hosts`, sniffing and MITM do not see it (`crates/tunnel/src/fixed.rs`), since under `MATCH,<proxy>` or `global` a routed `127.0.0.1` would be the proxy server's loopback. A port the core's own listeners, `dns.listen` or the external controller hold is refused when the config is applied. Removing a port, stopping the node or logging out ends what was admitted (`crates/mesh/src/slot_inbound.rs`). Source filtering is left to the tailnet ACL, as in sing-box. `only_the_listed_port_and_protocol_of_the_stacks_own_address_is_admitted`, `a_hosts_core_takes_the_ports_from_the_request_alone` and `global_mode_does_not_carry_the_connection_away` hold the behaviour. | None (behaviour, no performance effect) |
  | Tailscale node's own connections to tailnet addresses | runtime-bound | mihomo `3f27ef39` runs `tailscale 20260821153257` with gVisor netstack, which dials a split DNS resolver or a peer's PeerAPI inside the tailnet (`tsnet/tsnet.go` `NetstackDialTCP`/`NetstackDialUDP`, `net/dns/resolver/forwarder.go` `dialUDP`). Concord already runs its own userspace stack on the node's addresses for all traffic into the tailnet (`crates/mesh/src/tunnel.rs` (`Tunnel`)), so the library is built with `ts_omit_netstack` and those dials come back through `conn_open` with `CTS_CONN_TAILNET` to that stack (`crates/tsnet/go/via.go` (`dialTailnet`), `crates/mesh/src/via/dial.rs` (`Carry::Tailnet`)), with the vendored `tsnet.Server.TailnetDial`. Inbound, the same stack listens on the PeerAPI port netstack would have intercepted and hands each connection to the library (`crates/mesh/src/via/peerapi.rs` (`Via::carry_on`), `cts_serve_peerapi`, vendored `tsnet.Server.ServePeerAPI`) with no limit of their own, as netstack sets none. No conn callback waits: a dial, read or write Concord cannot serve yet parks only its goroutine until Concord wakes it with `cts_conn_ready`, and ends with its context, deadline or `Close` (`crates/tsnet/go/via.go` (`viaEnd.wait`)), as netstack's `gonet` parks one per idle connection (`pkg/tcpip/adapters/gonet/gonet.go` `commonRead`, `DialContextTCP`). A peer's PeerAPI connection carries up to 250 HTTP/2 streams (Go's `defaultMaxStreams`, `net/http/internal/http2/server.go`), each of whose DNS queries dials each resolver over UDP and may over TCP, and all of these share the stack's `MAX_CONNECTIONS` (`crates/netstack/src/engine.rs`, 16,384 per stack) with the node's traffic into the tailnet. The node answers at most 256 peers' DNS queries at once and fails the rest at once (vendored `net/dns/resolver/tsdns.go` `maxActivePeerQueries`, upstream's `maxActiveQueries` for local queries), which bounds what a peer's streams hold: 8800 queries in flight had held 2.28 GB. The library then always advertises port 1, where mihomo advertises a kernel listener's port if it got one. Netstack also answered the service addresses 100.100.100.100 and fd7a:115c:a1e0::53 inside the node; no stack does now, so `crates/mesh/src/outbound.rs` (`judge`) refuses them and never hands them to an exit node, which would drop them (with no exit node they were refused before as well). `tsnet`'s `Dial` still works, through `TailnetDial`; its TCP `Listen` and `ListenPacket` fail, and Concord calls none of the three. | Library size, release flags: macOS arm64 17,383,184 to 14,389,696 B, Android arm64 19,497,704 to 16,093,416 B. |
  | Tailscale mesh name claims, remembered suffixes and handover | language-neutral | mihomo `3f27ef39` exposes Tailscale as a proxy outbound (`adapter/outbound/tailscale.go:35` `type Tailscale`, `:114` `NewTailscale`) and an explicit DNS server entry (`dns/tailscale.go:55`), so connections and queries reach tsnet only when a connection selects that proxy or a DNS upstream names it, without automatic name claiming, remembered-suffix waiting across restarts, or generation handover. Concord lifts Tailscale to a first-class mesh network: the node claims its MagicDNS and split-DNS names before routing rules and profile DNS (`crates/common/src/mesh.rs` (`resolve_name_claim`), `crates/dns/src/mesh.rs` (`holder`), `crates/tunnel/src/route.rs` (`route_mesh_name`)), remembers prior suffixes across restarts and waits for the netmap digest to settle (`crates/mesh/src/remembered.rs` (`SuffixStore`), `crates/mesh/src/slot_view.rs` (`PublishedView::judge_name`)), snapshots remembered suffixes in each published view revision until Stage 2 `drain()` completes, freezes prior-generation claims as `Guarded` during handover so a withdrawn claim fails closed (`Withdrawn`) instead of leaking to profile DNS, and keeps an unsettled or guarded name claimed on routing timeout (fail-closed) while DNS returns `TimedOut`. A name routing sends to `TAILSCALE` on its claim keeps that claim through the dial, including a route saved for a pooled request and the address a datagram to it is sent to: withdrawn by then, the dial fails rather than asking profile DNS (`crates/tunnel/src/route.rs` (`MeshClaim`), `crates/mesh/src/outbound.rs` (`DialClaims::routed`)). The claim is on the name as the network tells names apart, so a sniffed name in another case or with a trailing dot is the same name (`concord_common::mesh::same_name`); a hosts entry for that name does not turn the dial into one to its address (`Decision::claimed_target`); and a connection MITM routed there that the network refused is closed, not handed back to the tunnel to be routed again (`concord_common::mesh::Refused`, `crates/mitm/src/engine.rs` `offer_tls`). A held name whose network has no stack up yet is judged again at every view while a dial or a DNS query waits, so a withdrawal of the same generation ends that wait refused instead of after a stack comes up or at its deadline (`crates/mesh/src/slot_names.rs` (`TailnetSlot::ask_name`)). A single label the network holds is asked as each of the names its search domains make of it, in turn, until one answers other than NXDOMAIN, and never bare while it has any, for a dial and a DNS query alike (`crates/common/src/mesh.rs` (`ask_completed`)), as sing-box's tailscale transport asks it (`v1.15.0-alpha.13` `protocol/tailscale/dns_transport.go:416-455`). mihomo `3f27ef39` hands the name to tsnet as written (`adapter/outbound/tailscale.go:429-455`), so a MagicDNS short name resolves in Concord and not there. Accepted subnet routes are matched only against addresses a connection carries or a lookup made anyway gives: a connection with only a name outside the tailnet is not resolved for them ahead of the rules, as mihomo `3c0d10a5` resolves a name only when a rule asks for its IP (`tunnel/tunnel.go:343-357`, `RuleMatchHelper.ResolveIP`) and its `DIRECT` resolves the name again as it dials (`adapter/outbound/direct.go:29-30`). When the node has accepted routes, Concord judges the one address an IP rule's lookup picks, as that callback writes one IP (`tunnel/tunnel.go:348-355`), and takes the connection only when an accepted route holds it, not for a peer's own address; and, for every attempt through `DIRECT` (including `direct` mode and a smart group's later member), the answer that attempt is sent to: the name is looked up once on the servers and IP version its dial uses, the dial is handed that answer rather than asking again, and any address of it the dial may try that falls in an accepted route takes the attempt to `TAILSCALE`, since the dial falls back through all of them (`crates/tunnel/src/target.rs` (`prepare`)). A datagram through `DIRECT` goes to one address, with or without accepted routes: the rules' when they asked the servers `DIRECT` asks, else `DIRECT`'s own answer, as mihomo's `ResolveUDP` does (`adapter/outbound/direct.go:52-60`); only that address is judged, and a session the core opens for itself sends the datagrams for the target it was opened for (a name, or that name's fake address) to it. A connection whose inbound names its proxy is not judged for the routes, as mihomo returns `SpecialProxy` before anything else (`tunnel/tunnel.go:324-332`); when that proxy is `DIRECT` and the target is already an address the node holds, the `DIRECT` dial still goes through `TAILSCALE` (`crates/proxy/src/direct.rs` (`connect`)), the same check the core's own connections and a `dialer-proxy` take, and so does the datagram: the tunnel picks a session's exit from where its target came from before it looks for a session to reuse, and keys the session on that exit, so one client's datagrams to a name and to a held address do not share one (`crates/tunnel/src/target.rs` (`Prepared::via`)); the one address a datagram to a name was looked up to is not taken there, as a stream to that name is not. The connection record reports the address a `DIRECT` attempt reached, as the dialer that reached it says: the address it was handed, for a name the one that answered or the one the node chose for it, and none when a proxy beyond the device resolved the name, rather than an address the flow carried before (such as one a redir-host name was restored from). A name a rule sends to a remote proxy is not resolved for the routes; a UDP datagram to it is resolved locally after routing and sent to that proxy, as mihomo's `ResolveUDP` does. Queries are counted per name, server group and record type: the `DIRECT` lookup is its own, so it asks again after the rules' lookup failed, as mihomo's `DIRECT` does, and a zero-TTL answer is not cached between flows. Non-covered boundaries: a proxy whose `server` is a domain outside the tailnet resolving into an accepted subnet route still dials from a local socket, for TCP and UDP alike, and UDP through `DIRECT` as another proxy's `dialer-proxy` is sent from the device (route the target to `TAILSCALE` with a rule or set `dialer-proxy: TAILSCALE`). `waited_guarded_name_withdrawn_on_settle_fails_while_cold_start_unsettled_falls_through`, `waited_handover_name_withdrawn_on_confirm_fails_without_profile_dns_or_match_v5_2`, `unsettled_name_past_dns_timeout_remains_claimed_t4`, `a_saved_plan_for_a_claimed_name_fails_after_withdrawal_without_profile_dns`, `a_claimed_name_spelled_otherwise_for_the_dial_stays_the_networks`, `a_hosts_entry_does_not_carry_a_withdrawn_claimed_name_to_its_peer`, `mitm_closes_a_connection_the_network_refused_instead_of_routing_it_again`, `a_claimed_name_awaiting_the_first_stack_ends_at_its_withdrawal`, `a_dial_asks_a_single_label_as_a_query_does`, `short_name_misses_first_search_domain_hits_second_without_concord_leak`, `a_saved_plan_awaiting_the_first_stack_is_refused_when_the_name_is_withdrawn`, `a_dial_awaiting_the_first_stack_goes_on_once_it_is_up`, `a_name_the_route_claimed_reaches_the_network_as_its_own_after_withdrawal`, `a_name_the_route_claimed_fails_without_profile_dns_once_withdrawn`, `concurrent_three_stage_apply_never_publishes_undrained_newer_rev_f254`, `undrained_netmap_does_not_leak_remembered_suffix_before_stage2_drain_f254`, `a_name_a_rule_sends_to_a_node_is_not_looked_up_for_the_subnets`, `a_name_the_rules_resolve_into_a_subnet_goes_to_the_network`, `a_direct_name_that_resolves_into_a_subnet_goes_to_the_network`, `a_direct_name_is_sent_to_the_answer_it_was_judged_on`, `a_smart_group_that_falls_back_to_direct_takes_a_subnet_name_into_the_network`, `a_subnet_route_elsewhere_does_not_move_a_direct_datagram`, `an_inbound_that_names_direct_keeps_a_name_the_network_would_take`, `the_rules_lookup_of_a_peers_address_does_not_take_a_flow`, `a_direct_streams_record_names_the_address_that_answered`, `an_inbound_that_names_direct_records_the_held_address_it_was_carried_to`, `the_cores_own_datagrams_to_a_fake_address_go_where_its_name_was_prepared_for`, `an_inbound_that_names_direct_sends_a_datagram_to_a_held_address_through_the_network`, `one_client_of_an_inbound_that_names_direct_sends_to_a_name_then_a_held_address_apart`, `one_client_of_an_inbound_that_names_direct_sends_to_a_held_address_then_a_name_apart`, `an_inbound_that_names_direct_to_a_held_name_records_no_address_for_a_remote_answer`, `an_inbound_that_names_direct_records_no_address_a_restored_name_came_with`, `a_datagram_to_a_name_answered_with_a_peers_address_stays_on_the_device`, `a_direct_node_with_smux_leaves_a_name_to_its_mux`, `a_datagram_whose_session_fails_lists_no_address_it_looked_up`, `the_cores_own_datagrams_through_direct_to_a_held_address_go_through_the_network`, `the_cores_own_datagrams_to_a_name_inside_a_subnet_go_through_the_network` and `the_cores_own_datagrams_to_a_name_go_where_their_session_was_made_for` hold it. | None (behaviour, no performance effect) |
+diff --git a/.agents/reference-choices/tunables/engine.md b/.agents/reference-choices/tunables/engine.md
+index 60c1fbf3..6247ae6a 100644
+--- a/.agents/reference-choices/tunables/engine.md
++++ b/.agents/reference-choices/tunables/engine.md
+@@ -8,6 +8,8 @@
+ | `engine::dns_server::STREAM_IDLE` | 8 s | B | mihomo's DNS listener is a miekg/dns Server (`dns/server.go:126`) whose TCP idle timeout defaults to tcpIdleTimeout = 8 s (`miekg/dns@v1.1.63/client.go:17`, used at `server.go:572`); Concord 8 s matches. |
+ | `engine::dns_server::STREAM_WRITE_TIMEOUT` | 2 s | B | Analogue: mihomo's DNS listener is a miekg/dns Server (`dns/server.go:126`) whose `Server.WriteTimeout` field documents a default of 2 s (`miekg/dns@v1.1.63/server.go:218-219`, matching `dnsTimeout` at `client.go:16`) though miekg's TCP write path (`server.go:781-789`) does not call `SetWriteDeadline`; Concord actually enforces this 2 s write deadline (see Deliberate Differences). |
+ | `engine::engine::SHUTDOWN_GRACE` | 5 s | B | How long shutdown waits for the background tasks it stopped before it logs how many still run and returns: sing-box's `StopTimeout` = 5 s (`824dbcf` `constant/timeout.go:17`), after which it warns about a service still closing (`adapter/lifecycle.go:104`, `common/taskmonitor/monitor.go:25`); its process gives up at `FatalStopTimeout` = 10 s (`cmd/sing-box/cmd_run.go:226`). Concord stops waiting at the first bound because the engine is restarted in place. What a stop leaves running is within it (C): a QUIC connection drains for 3 PTO after its close (RFC 9000 §10.2), PTO = smoothed RTT + 4 × RTT variance + 25 ms max ack delay (RFC 9002 §6.2.1), about 1 s at the 100 ms initial RTT `quic::transport_config` sets and under 5 s while RTT plus four variances stays below 1.6 s; gotatun 0.10.2's `Device::stop` aborts and joins its tasks (`device/mod.rs:279`). |
++| `engine::engine::devices::MAX_BODY` | 512 KiB | O | A response contains one account's devices (`crates/proto/src/types/mesh.rs:81-95`). A 512 KiB bound allows 1,024 devices at 512 bytes each including both IP addresses and a 63-byte name, and limits buffering before JSON decoding. |
++| `engine::engine::devices::TIMEOUT` | 16 s | O | The host allows 20 s per device command (`lib/core/api/rpc_core_api.dart:145`). Reserving 4 s for the RPC and returning the result leaves 16 s for proxy setup, TLS, the panel request and the reply. |
+ | `engine::engine::mitm::store::DOWNLOAD_CONCURRENCY` | 4 | O | Product judgement for MITM modules, whose references leave it open (`.agents/reference-choices.md:107`): a slow or hung source must not make every other module wait out its fetch timeout, so a few download side by side, and the cap bounds the requests a profile with many modules, or `mitm.fetchModule` for all of them, has open at once. |
+ | `engine::engine::proxies::DEFAULT_DELAY_TIMEOUT` | 5 s | B | Delay test timeout when none is given: mihomo's health check defaults timeout to 5000 ms (`adapter/provider/healthcheck.go:200-201`); Concord 5 s matches. |
+ | `engine::host::DNS_CAPACITY` | 1024 | B | Analogue: mihomo has no DNS event stream; a client watching resolutions reads them as log lines (`tunnel/tunnel.go:345`) through the same per-client /logs queue of 1024 that drops when full (`hub/route/server.go:515`, `:521-525`). |
+diff --git a/crates/api/src/control/mesh.rs b/crates/api/src/control/mesh.rs
+index 98e750d0..fce011f7 100644
+--- a/crates/api/src/control/mesh.rs
++++ b/crates/api/src/control/mesh.rs
+@@ -92,6 +92,41 @@ impl Control {
+         Ok(Empty {})
+     }
+
++    pub(super) async fn mesh_devices(
++        &self,
++        params: MeshDevicesParams,
++    ) -> Result<MeshDevicesResult, ApiError> {
++        const TARGET: &str = "mesh.devices";
++        let body = serde_json::to_vec(&params.operation)
++            .map_err(|_| ApiError::invalid_field("operation", "invalid device operation"))?;
++        let (status, data) = self
++            .engine
++            .managed_devices(
++                &params.proxy,
++                &params.panel_host,
++                &params.authorization,
++                params.marker.as_deref(),
++                body,
++            )
++            .await
++            .map_err(|_| {
++                ApiError::unavailable(TARGET, "device service unavailable through proxy")
++            })?;
++        let mut result = if status == 200 {
++            serde_json::from_slice::<MeshDevicesResult>(&data)
++                .map_err(|_| ApiError::unavailable(TARGET, "invalid device service response"))?
++        } else {
++            MeshDevicesResult {
++                status,
++                enabled: false,
++                limit: 0,
++                devices: Vec::new(),
++            }
++        };
++        result.status = status;
++        Ok(result)
++    }
++
+     pub(super) async fn mesh_ping(
+         &self,
+         params: MeshPingParams,
 diff --git a/crates/api/src/convert/mesh.rs b/crates/api/src/convert/mesh.rs
 index b2f9c336..d2d08238 100644
 --- a/crates/api/src/convert/mesh.rs
@@ -37,11 +96,54 @@ index b2f9c336..d2d08238 100644
          rx: peer.rx,
          tx: peer.tx,
      }
+diff --git a/crates/api/src/convert/profile.rs b/crates/api/src/convert/profile.rs
+index 8b38ef82..6cce1fbe 100644
+--- a/crates/api/src/convert/profile.rs
++++ b/crates/api/src/convert/profile.rs
+@@ -30,8 +30,16 @@ pub fn profile_inspect(base: ProfileBase) -> ProfileInspect {
+ }
+
+ fn outbound_ref(outbound: ProfileOutbound) -> OutboundRef {
+-    let ProfileOutbound { name, kind } = outbound;
+-    OutboundRef { name, kind }
++    let ProfileOutbound {
++        name,
++        kind,
++        managed_tailnet,
++    } = outbound;
++    OutboundRef {
++        name,
++        kind,
++        managed_tailnet: managed_tailnet.then_some(true),
++    }
+ }
+
+ pub fn compose_report(report: EngineReport) -> ComposeReport {
 diff --git a/crates/common/src/mesh.rs b/crates/common/src/mesh.rs
-index eefa44d2..c4ba84e5 100644
+index eefa44d2..45ab3ea2 100644
 --- a/crates/common/src/mesh.rs
 +++ b/crates/common/src/mesh.rs
-@@ -225,6 +225,13 @@ mod control {
+@@ -7,6 +7,19 @@ use std::{fmt, io};
+ /// The built-in policy that sends traffic out through the tailnet.
+ pub const TAILSCALE: &str = "TAILSCALE";
+
++pub fn managed_egress(kind: &str, host: &str) -> bool {
++    matches!(
++        host,
++        "23.254.248.242"
++            | "154.9.224.14"
++            | "144.225.7.9"
++            | "speedtest2.zdk.cool"
++            | "speedtest.zdk.cool"
++    ) && ["vless", "hysteria", "hysteria2", "tsubasa"]
++        .iter()
++        .any(|name| name.eq_ignore_ascii_case(kind))
++}
++
+ /// A name as the network tells names apart: ASCII case and a trailing dot do not count.
+ pub fn name_key(host: &str) -> Cow<'_, str> {
+     let host = host.trim_end_matches('.');
+@@ -225,6 +238,13 @@ mod control {
          pub id: String,
          pub name: String,
          pub dns_name: String,
@@ -55,7 +157,7 @@ index eefa44d2..c4ba84e5 100644
          pub addrs: Vec<IpAddr>,
          pub os: String,
          pub online: bool,
-@@ -234,6 +241,7 @@ mod control {
+@@ -234,6 +254,7 @@ mod control {
          /// Unix milliseconds, zero when the key does not expire.
          pub key_expiry: i64,
          pub routes: Vec<String>,
@@ -91,6 +193,44 @@ index a9a8097e..c372d93d 100644
              trace: self.trace,
              found: None,
              mesh_name: self.mesh_name,
+diff --git a/crates/config/src/base.rs b/crates/config/src/base.rs
+index b8fa363c..cf7e1770 100644
+--- a/crates/config/src/base.rs
++++ b/crates/config/src/base.rs
+@@ -18,6 +18,7 @@ pub struct ProfileBase {
+ pub struct ProfileOutbound {
+     pub name: String,
+     pub kind: String,
++    pub managed_tailnet: bool,
+ }
+
+ pub fn is_match_rule(rule: &str) -> bool {
+diff --git a/crates/config/src/compose/project.rs b/crates/config/src/compose/project.rs
+index 6647eb1b..0aaa1bf5 100644
+--- a/crates/config/src/compose/project.rs
++++ b/crates/config/src/compose/project.rs
+@@ -58,9 +58,20 @@ fn outbounds(root: &Map, key: &str) -> Vec<ProfileOutbound> {
+                     .unwrap_or_default()
+                     .to_string()
+             };
++            let kind = text("type");
++            let managed_tailnet = key == "proxies"
++                && item
++                    .get("dialer-proxy")
++                    .and_then(Value::as_str)
++                    .is_none_or(str::is_empty)
++                && item
++                    .get("server")
++                    .and_then(Value::as_str)
++                    .is_some_and(|host| concord_common::mesh::managed_egress(&kind, host));
+             ProfileOutbound {
+                 name: text("name"),
+-                kind: text("type"),
++                kind,
++                managed_tailnet,
+             }
+         })
+         .collect()
 diff --git a/crates/config/src/keys.rs b/crates/config/src/keys.rs
 index 50a21cad..d8853aff 100644
 --- a/crates/config/src/keys.rs
@@ -135,6 +275,80 @@ index 1df6ae44..21f16176 100644
          if mesh.dialer_proxy == TAILSCALE {
              return Err(ConfigError::new(
                  "'mesh.tailscale.dialer-proxy' cannot be TAILSCALE: the tailnet cannot carry itself",
+diff --git a/crates/config/src/profile.rs b/crates/config/src/profile.rs
+index 35a2e6a3..55b7d664 100644
+--- a/crates/config/src/profile.rs
++++ b/crates/config/src/profile.rs
+@@ -190,7 +190,7 @@ impl Names {
+     }
+ }
+
+-fn validate_mesh_dialer(mesh: &MeshConfig, names: &Names) -> Result<()> {
++fn validate_mesh_dialer(mesh: &MeshConfig, names: &Names, proxies: &[ProxyDef]) -> Result<()> {
+     if let Some(ts) = &mesh.tailscale
+         && !ts.dialer_proxy.is_empty()
+         && !names.resolves(&ts.dialer_proxy)
+@@ -200,6 +200,23 @@ fn validate_mesh_dialer(mesh: &MeshConfig, names: &Names) -> Result<()> {
+             ts.dialer_proxy
+         )));
+     }
++    if let Some(ts) = &mesh.tailscale
++        && ts.control_url == "https://net.zhendong.gay:18443"
++        && (!ts.proxy_only
++            || !ts.auth_key.is_empty()
++            || ts.ephemeral
++            || !proxies.iter().any(|p| {
++                p.name == ts.dialer_proxy
++                    && p.common.dialer_proxy.is_empty()
++                    && p.kind.server().is_some_and(|(host, _)| {
++                        concord_common::mesh::managed_egress(p.kind.type_name(), host)
++                    })
++            }))
++    {
++        return Err(ConfigError::new(
++            "managed Tailscale requires a dedicated upstream node and device registration",
++        ));
++    }
+     Ok(())
+ }
+
+@@ -621,7 +638,7 @@ pub fn load_raw(mut raw: RawConfig, options: &LoadOptions) -> Result<Profile> {
+         &mut referenced_quarantined,
+     )?;
+     validate_dialers(&proxies, &names)?;
+-    validate_mesh_dialer(&mesh, &names)?;
++    validate_mesh_dialer(&mesh, &names, &proxies)?;
+     if !names.groups.contains("GLOBAL") {
+         let extra: &[&str] = if mesh.tailscale.is_some() {
+             &[concord_common::mesh::TAILSCALE]
+@@ -723,6 +740,27 @@ rules:
+         load_text(text).unwrap_err().to_string()
+     }
+
++    #[test]
++    fn managed_tailnet_never_uses_an_indirect_or_foreign_route() {
++        let good = "proxies:
++  - {name: edge, type: vless, server: 144.225.7.9, port: 443, uuid: 11111111-1111-1111-1111-111111111111}
++proxy-groups:
++  - {name: choice, type: select, proxies: [edge, DIRECT]}
++mesh:
++  tailscale: {enable: true, control-url: 'https://net.zhendong.gay:18443', proxy-only: true, dialer-proxy: edge}
++";
++        load_text(good).unwrap();
++        for (before, after) in [
++            ("144.225.7.9", "example.org"),
++            ("dialer-proxy: edge", "dialer-proxy: choice"),
++            ("proxy-only: true", "proxy-only: false"),
++            ("proxy-only: true", "proxy-only: true, auth-key: private"),
++            ("port: 443", "port: 443, dialer-proxy: DIRECT"),
++        ] {
++            assert!(error(&good.replace(before, after)).contains("dedicated upstream"));
++        }
++    }
++
+     #[test]
+     fn a_plain_profile_loads() {
+         let profile = load_text(BASE).unwrap();
 diff --git a/crates/config/tests/tiers.rs b/crates/config/tests/tiers.rs
 index 0f05a330..11ebe93c 100644
 --- a/crates/config/tests/tiers.rs
@@ -150,6 +364,174 @@ index 0f05a330..11ebe93c 100644
      (
          "mesh.tailscale.interface-name",
          "mesh: {tailscale: {enable: true, interface-name: en9}}",
+diff --git a/crates/engine/src/engine.rs b/crates/engine/src/engine.rs
+index b4510e47..6c094f17 100644
+--- a/crates/engine/src/engine.rs
++++ b/crates/engine/src/engine.rs
+@@ -41,6 +41,7 @@ mod commit;
+ #[cfg(test)]
+ pub(crate) mod commit_tests;
+ mod connections;
++mod devices;
+ #[cfg(test)]
+ mod dns_reload_tests;
+ mod events;
+diff --git a/crates/engine/src/engine/devices.rs b/crates/engine/src/engine/devices.rs
+new file mode 100644
+index 00000000..a1b9c388
+--- /dev/null
++++ b/crates/engine/src/engine/devices.rs
+@@ -0,0 +1,150 @@
++use std::io;
++use std::sync::{Arc, LazyLock};
++use std::time::Duration;
++
++use bytes::Bytes;
++use concord_common::{Address, DialCx, Initiator, OutboundKind, mesh::TAILSCALE};
++use concord_group::Node;
++use concord_tls::{TlsConnector, TlsOptions, TrustStore};
++use http::{Request, header};
++use http_body_util::{BodyExt, Full, Limited};
++use hyper::client::conn::http1;
++use hyper_util::rt::TokioIo;
++
++use super::Engine;
++
++const HOST: &str = "net.zhendong.gay";
++const GATEWAY: &str = "net.zhendong.gay:18443";
++const ORIGIN: &str = "23.254.248.242";
++const TIMEOUT: Duration = Duration::from_secs(16);
++const MAX_BODY: usize = 512 * 1024;
++
++static ROOTS: LazyLock<Arc<TrustStore>> = LazyLock::new(|| {
++    TrustStore::new(
++        include_bytes!("../../../../assets/ca-certificates.crt"),
++        Vec::new(),
++    )
++});
++
++fn allowed(kind: OutboundKind, addr: &str) -> bool {
++    addr.rsplit_once(':')
++        .is_some_and(|(host, _)| concord_common::mesh::managed_egress(kind.wire_name(), host))
++}
++
++fn request(
++    panel: &str,
++    auth: &str,
++    marker: Option<&str>,
++    body: Vec<u8>,
++) -> io::Result<Request<Full<Bytes>>> {
++    if !matches!(panel, HOST | "net.zdk.cool" | "net.math-academy.top")
++        || auth.is_empty()
++        || auth.len() > 8192
++        || marker.is_some_and(|m| m.is_empty() || m.len() > 1024)
++        || body.len() > 2048
++    {
++        return Err(io::ErrorKind::InvalidInput.into());
++    }
++    let mut req = Request::post("/api/v1/zd-headscale/device")
++        .header(header::HOST, GATEWAY)
++        .header(header::CONTENT_TYPE, "application/json")
++        .header(header::ACCEPT, "application/json")
++        .header(header::CONNECTION, "close");
++    req = if let Some(m) = marker {
++        req.header(header::ORIGIN, format!("https://{panel}"))
++            .header("x-xb-client", "LiquidGlass")
++            .header("x-xb-session", m)
++            .header(header::COOKIE, auth)
++    } else {
++        req.header(header::AUTHORIZATION, auth)
++    };
++    let mut request = req
++        .body(Full::new(Bytes::from(body)))
++        .map_err(|_| io::ErrorKind::InvalidInput)?;
++    for key in ["authorization", "cookie", "x-xb-session"] {
++        if let Some(h) = request.headers_mut().get_mut(key) {
++            h.set_sensitive(true)
++        }
++    }
++    Ok(request)
++}
++
++impl Engine {
++    pub async fn managed_devices(
++        &self,
++        proxy: &str,
++        panel: &str,
++        auth: &str,
++        marker: Option<&str>,
++        body: Vec<u8>,
++    ) -> io::Result<(u16, Bytes)> {
++        let req = request(panel, auth, marker, body)?;
++        let outbounds = self.outbounds().ok_or(io::ErrorKind::NotConnected)?;
++        let Some(Node::Leaf(leaf)) = outbounds.node(proxy) else {
++            return Err(io::ErrorKind::PermissionDenied.into());
++        };
++        if !allowed(leaf.info().kind, &leaf.info().addr) {
++            return Err(io::ErrorKind::PermissionDenied.into());
++        }
++        tokio::time::timeout(TIMEOUT, async {
++            let env = outbounds.env();
++            let mut cx = DialCx::new(&env, Initiator::Proxy, None).barring(TAILSCALE);
++            cx.require_proxy = true;
++            let stream = env
++                .nodes
++                .dial_via(proxy, &cx, &Address::new(ORIGIN, 18443))
++                .await?;
++            let connector = TlsConnector::new(
++                TlsOptions {
++                    alpn: vec!["http/1.1".to_owned()],
++                    ..Default::default()
++                },
++                ROOTS.clone(),
++            )
++            .map_err(io::Error::other)?;
++            let tls = connector.connect(stream, HOST).await?;
++            let (mut sender, conn) = http1::handshake(TokioIo::new(tls))
++                .await
++                .map_err(io::Error::other)?;
++            self.tasks().spawn(async move {
++                let _ = conn.await;
++            });
++            let response = sender.send_request(req).await.map_err(io::Error::other)?;
++            let status = response.status().as_u16();
++            if status != 200 {
++                return Ok((status, Bytes::new()));
++            }
++            let data = Limited::new(response.into_body(), MAX_BODY)
++                .collect()
++                .await
++                .map_err(io::Error::other)?
++                .to_bytes();
++            Ok((status, data))
++        })
++        .await
++        .map_err(|_| io::ErrorKind::TimedOut)?
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++    #[test]
++    fn device_authorization_is_bound_to_the_panel_and_the_proxy() {
++        assert!(!allowed(OutboundKind::Direct, "23.254.248.242:80"));
++        assert!(!allowed(
++            OutboundKind::Vless,
++            "speedtest2.zdk.cool.example.com:443"
++        ));
++        assert!(allowed(OutboundKind::Tsubasa, "144.225.7.9:15300"));
++        assert!(request("example.com", "bearer", None, vec![]).is_err());
++        assert!(request(HOST, "a\r\nx: y", None, vec![]).is_err());
++        let req = request(HOST, "Bearer secret", None, vec![]).unwrap();
++        assert!(req.headers()[header::AUTHORIZATION].is_sensitive());
++        assert!(!format!("{req:?}").contains("secret"));
++        let cookies = request("net.zdk.cool", "a=secret", Some("mark"), vec![]).unwrap();
++        assert_eq!(cookies.headers()[header::ORIGIN], "https://net.zdk.cool");
++        assert!(cookies.headers()[header::COOKIE].is_sensitive());
++        assert!(cookies.headers()["x-xb-session"].is_sensitive());
++    }
++}
 diff --git a/crates/group/src/outbounds.rs b/crates/group/src/outbounds.rs
 index 0b650742..f8751bf8 100644
 --- a/crates/group/src/outbounds.rs
@@ -568,11 +950,91 @@ index 8a514c05..a612fc0f 100644
      /// The next filled buffer to send; `None` once the pipe ended and all is sent.
      pub(super) async fn next_outbound(&self) -> Option<Slot> {
          loop {
+diff --git a/crates/proto/src/registry.rs b/crates/proto/src/registry.rs
+index b3bd3269..3bc6041c 100644
+--- a/crates/proto/src/registry.rs
++++ b/crates/proto/src/registry.rs
+@@ -197,6 +197,7 @@ macro_rules! with_methods {
+             { kind: unary, fun: mesh_set_exit_node, name: "mesh.setExitNode", exec: Serial, params: $crate::types::MeshExitNodeParams, result: $crate::types::Empty, event: (), policy: None, cap: None }
+             { kind: unary, fun: mesh_logout, name: "mesh.logout", exec: Serial, params: $crate::types::MeshParams, result: $crate::types::Empty, event: (), policy: None, cap: None }
+             { kind: unary, fun: mesh_login, name: "mesh.login", exec: Serial, params: $crate::types::MeshParams, result: $crate::types::Empty, event: (), policy: None, cap: None }
++            { kind: unary, fun: mesh_devices, name: "mesh.devices", exec: Concurrent, params: $crate::types::MeshDevicesParams, result: $crate::types::MeshDevicesResult, event: (), policy: None, cap: None }
+             { kind: unary, fun: mesh_ping, name: "mesh.ping", exec: Concurrent, params: $crate::types::MeshPingParams, result: $crate::types::MeshPingResult, event: (), policy: None, cap: None }
+
+             { kind: unary, fun: probe_outbound_ip, name: "probe.outboundIp", exec: Concurrent, params: $crate::types::OutboundIpParams, result: $crate::types::OutboundIp, event: (), policy: None, cap: None }
+diff --git a/crates/proto/src/types/config.rs b/crates/proto/src/types/config.rs
+index 69cd7b83..06b8afc6 100644
+--- a/crates/proto/src/types/config.rs
++++ b/crates/proto/src/types/config.rs
+@@ -357,6 +357,8 @@ dto! {
+
+     pub struct OutboundRef {
+         pub name: String,
++        #[serde(default, skip_serializing_if = "Option::is_none")]
++        pub managed_tailnet: Option<bool>,
+         #[serde(rename = "type")]
+         pub kind: String,
+     }
 diff --git a/crates/proto/src/types/mesh.rs b/crates/proto/src/types/mesh.rs
-index 47adb3d9..48959cbd 100644
+index 47adb3d9..161ee559 100644
 --- a/crates/proto/src/types/mesh.rs
 +++ b/crates/proto/src/types/mesh.rs
-@@ -62,6 +62,21 @@ dto! {
+@@ -47,7 +47,54 @@ pub enum MeshPath {
+     Peer,
+ }
+
++#[derive(Clone, Serialize, Deserialize, JsonSchema)]
++#[serde(
++    tag = "action",
++    rename_all = "camelCase",
++    rename_all_fields = "camelCase",
++    deny_unknown_fields
++)]
++pub enum MeshDeviceAction {
++    List,
++    Register { auth_id: String },
++    Rename { device: u64, name: String },
++    Delete { device: u64 },
++}
++
++#[derive(Clone, Serialize, Deserialize, JsonSchema)]
++#[serde(rename_all = "camelCase", deny_unknown_fields)]
++pub struct MeshDevicesParams {
++    pub proxy: String,
++    pub panel_host: String,
++    pub authorization: String,
++    pub marker: Option<String>,
++    pub operation: MeshDeviceAction,
++}
++
++impl std::fmt::Debug for MeshDevicesParams {
++    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
++        f.debug_struct("MeshDevicesParams").finish_non_exhaustive()
++    }
++}
++
+ dto! {
++    pub struct ManagedDevice {
++        pub id: u64,
++        pub name: String,
++        pub addresses: Vec<String>,
++        pub online: bool,
++        pub expired: bool,
++        pub last_seen: Option<String>,
++    }
++
++    pub struct MeshDevicesResult {
++        #[serde(default)]
++        pub status: u16,
++        pub enabled: bool,
++        pub limit: u32,
++        pub devices: Vec<ManagedDevice>,
++    }
++
+     pub struct MeshParams {
+         pub network: MeshNetwork,
+     }
+@@ -62,6 +109,21 @@ dto! {
          pub id: String,
          pub name: String,
          pub dns_name: String,
@@ -594,7 +1056,7 @@ index 47adb3d9..48959cbd 100644
          pub addrs: Vec<String>,
          pub os: String,
          pub online: bool,
-@@ -75,6 +90,9 @@ dto! {
+@@ -75,6 +137,9 @@ dto! {
          /// the peer's own addresses. A route that overlaps the device's own network is listed
          /// but not taken.
          pub routes: Vec<String>,
@@ -604,6 +1066,20 @@ index 47adb3d9..48959cbd 100644
          /// The node's byte counts for this peer as of the last sample; a status read asks for
          /// the next one. Zero before a sample arrives and after one fails. They change without
          /// a `mesh.watch` delivery.
+diff --git a/crates/tsnet/go/authkey.go b/crates/tsnet/go/authkey.go
+index 42684da7..7ffaa35e 100644
+--- a/crates/tsnet/go/authkey.go
++++ b/crates/tsnet/go/authkey.go
+@@ -23,6 +23,9 @@ func hashAuthKey(key string) []byte {
+ }
+
+ func (n *node) withholdAuthKey(store ipn.StateStore, key string) bool {
++	if n.cfg.ControlURL == managedURL {
++		return true
++	}
+ 	n.authKey = key
+ 	retired, err := store.ReadState(retiredAuthKey)
+ 	return err == nil && bytes.Equal(retired, hashAuthKey(key))
 diff --git a/crates/tsnet/go/control.go b/crates/tsnet/go/control.go
 index 51cc1f4a..03f7264c 100644
 --- a/crates/tsnet/go/control.go
@@ -766,8 +1242,101 @@ index e4a89500..8c886771 100644
  		t.Errorf("UDP sessions asked of the dialer-proxy: %v", sessions)
  	}
  	if n := direct.Load(); n != 0 {
+diff --git a/crates/tsnet/go/login.go b/crates/tsnet/go/login.go
+index 67168489..b0470b24 100644
+--- a/crates/tsnet/go/login.go
++++ b/crates/tsnet/go/login.go
+@@ -48,8 +48,10 @@ type loginTracker struct {
+ 	publish   func(loginEvent)
+
+ 	// mu is held across publish, so the host sees the phases in the order they were taken.
+-	mu      sync.Mutex
+-	current loginEvent
++	mu               sync.Mutex
++	current          loginEvent
++	confirmRejoin    bool
++	recordEnrollment func()
+ 	// settle cancels the latest request. A refusal or a link must not: either can arrive while the
+ 	// backend is still restarting for it.
+ 	settle context.CancelFunc
+@@ -71,10 +73,16 @@ func (t *loginTracker) onState(state ipn.State) {
+ 	defer t.mu.Unlock()
+ 	switch state {
+ 	case ipn.NeedsLogin:
+-		if t.current.Phase == loginIdle {
++		if t.confirmRejoin {
++			t.setLocked(loginEvent{Phase: loginFailed, Error: managedRemoved})
++		} else if t.current.Phase == loginIdle {
+ 			t.fetchLocked(false)
+ 		}
+ 	case ipn.Starting, ipn.Running, ipn.NeedsMachineAuth, ipn.Stopped:
++		if state == ipn.Running && t.recordEnrollment != nil && !t.confirmRejoin {
++			t.confirmRejoin = true
++			t.recordEnrollment()
++		}
+ 		if t.current.Phase != loginIdle {
+ 			t.setLocked(loginEvent{Phase: loginIdle})
+ 		}
+@@ -84,6 +92,10 @@ func (t *loginTracker) onState(state ipn.State) {
+ func (t *loginTracker) onURL(url string) {
+ 	t.mu.Lock()
+ 	defer t.mu.Unlock()
++	if t.confirmRejoin {
++		t.setLocked(loginEvent{Phase: loginFailed, Error: managedRemoved})
++		return
++	}
+ 	t.setLocked(loginEvent{Phase: loginReady, URL: url})
+ }
+
+@@ -107,6 +119,7 @@ func (t *loginTracker) login() error {
+ 		return errNoLoginNeeded
+ 	}
+ 	if t.current.Phase != loginFetching {
++		t.confirmRejoin = false
+ 		t.fetchLocked(true)
+ 	}
+ 	return nil
+diff --git a/crates/tsnet/go/login_test.go b/crates/tsnet/go/login_test.go
+index 219669d0..67c76945 100644
+--- a/crates/tsnet/go/login_test.go
++++ b/crates/tsnet/go/login_test.go
+@@ -412,3 +412,34 @@ func TestANodeThatNeedsALoginSaysItIsAskingForOne(t *testing.T) {
+ 		t.Fatalf("login: %q %q", reply, why)
+ 	}
+ }
++
++func TestRemovedManagedDeviceWaitsForExplicitRejoin(t *testing.T) {
++	dir := t.TempDir()
++	track := func() *trackedLogin {
++		tr := trackLogin(t)
++		tr.trackEnrollment(openNodeStore(t, dir), func(err error) { t.Error(err) })
++		return tr
++	}
++	first := track()
++	first.onState(ipn.NeedsLogin)
++	first.wantRequests(t, 1)
++	first.onURL("https://login.test/a")
++	first.onState(ipn.Running)
++	first.onState(ipn.NeedsLogin)
++	first.wantPhase(t, failed(managedRemoved))
++	first.wantRequests(t, 1)
++	restarted := track()
++	restarted.onURL("https://login.test/stale")
++	restarted.onState(ipn.NeedsLogin)
++	restarted.wantPhase(t, failed(managedRemoved))
++	restarted.wantRequests(t, 0)
++	if err := restarted.login(); err != nil {
++		t.Fatal(err)
++	}
++	restarted.wantRequests(t, 1)
++	restarted.onURL("https://login.test/new")
++	restarted.wantPhase(t, ready("https://login.test/new"))
++	restarted.onState(ipn.Running)
++	restarted.onURL("https://login.test/stale")
++	restarted.wantPhase(t, failed(managedRemoved))
++}
 diff --git a/crates/tsnet/go/main.go b/crates/tsnet/go/main.go
-index a0ba02f6..e1676b97 100644
+index a0ba02f6..42faf5a2 100644
 --- a/crates/tsnet/go/main.go
 +++ b/crates/tsnet/go/main.go
 @@ -51,9 +51,8 @@ type nodeConfig struct {
@@ -804,7 +1373,7 @@ index a0ba02f6..e1676b97 100644
  }
 
  func (n *node) listenPacket(ctx context.Context, network, address string) (nettype.PacketConn, error) {
-+	if n.cfg.ProxyOnly {
++	if n.cfg.ProxyOnly && n.cfg.ControlURL != managedURL {
 +		local := &net.UDPAddr{IP: net.IPv4zero}
 +		if network == "udp6" {
 +			local.IP = net.IPv6zero
@@ -818,7 +1387,46 @@ index a0ba02f6..e1676b97 100644
  	lc := net.ListenConfig{Control: n.control(true)}
  	pc, err := lc.ListenPacket(ctx, network, address)
  	if err != nil {
-@@ -563,9 +580,12 @@ func cts_start(config *C.char, length C.size_t, cb *C.cts_callbacks, why *C.char
+@@ -304,6 +321,13 @@ func (b serverBackend) setExitNodeIP(ctx context.Context, exitNode string) error
+
+ // lookupAddrs is mihomo's LookupHook: control and DERP hosts resolve as a proxy server's do.
+ func (n *node) lookupAddrs(_ context.Context, host string) ([]netip.Addr, error) {
++	if n.cfg.ControlURL == managedURL {
++		target, ok := managedEndpoint(host)
++		if !ok {
++			return nil, errManagedRoute
++		}
++		return []netip.Addr{target.Addr()}, nil
++	}
+ 	return n.lookupFamily(host, 0)
+ }
+
+@@ -427,6 +451,11 @@ func (n *node) run() {
+ 	}
+ 	err := n.server.Start()
+ 	if err == nil {
++		if n.cfg.ControlURL == managedURL {
++			n.logins.trackEnrollment(n.server.Store, func(err error) {
++				n.emit(C.CTS_EVENT_LOG, "tailscale: saving enrollment: "+err.Error())
++			})
++		}
+ 		if manager, ok := n.server.Sys().DNSManager.GetOK(); ok {
+ 			n.attachDNSConfigHook(manager)
+ 		}
+@@ -545,6 +574,12 @@ func cts_start(config *C.char, length C.size_t, cb *C.cts_callbacks, why *C.char
+ 	if err := json.Unmarshal(C.GoBytes(unsafe.Pointer(config), C.int(length)), &cfg); err != nil {
+ 		return refuse("node configuration: "+err.Error(), why, whyLen)
+ 	}
++	if cfg.ControlURL == managedURL {
++		if !cfg.Via || !cfg.ProxyOnly || cfg.AuthKey != "" {
++			return refuse(errManagedRoute.Error(), why, whyLen)
++		}
++		cfg.ExtraRootCAs = nil
++	}
+ 	roots, err := rootCAs(cfg.ExtraRootCAs)
+ 	if err != nil {
+ 		return refuse(err.Error(), why, whyLen)
+@@ -563,9 +598,15 @@ func cts_start(config *C.char, length C.size_t, cb *C.cts_callbacks, why *C.char
  	n.via = newVia(cb, g)
  	dial := n.dial
  	var portMapDial func(context.Context, string, string) (net.Conn, error)
@@ -829,9 +1437,121 @@ index a0ba02f6..e1676b97 100644
 +	if cfg.ProxyOnly {
 +		portMapDial = func(context.Context, string, string) (net.Conn, error) { return nil, errors.ErrUnsupported }
 +	}
++	if cfg.ControlURL == managedURL {
++		dial = n.managedDial
++	}
  	n.logins = n.newLogins()
  	n.server = &tsnet.Server{
  		HostLogin:        true,
+diff --git a/crates/tsnet/go/managed.go b/crates/tsnet/go/managed.go
+new file mode 100644
+index 00000000..0db5673f
+--- /dev/null
++++ b/crates/tsnet/go/managed.go
+@@ -0,0 +1,56 @@
++package main
++
++import (
++	"context"
++	"errors"
++	"net"
++	"net/netip"
++	"strings"
++
++	"github.com/sagernet/tailscale/ipn"
++)
++
++const managedURL = "https://net.zhendong.gay:18443"
++
++func managedEndpoint(host string) (netip.AddrPort, bool) {
++	switch strings.TrimSuffix(strings.ToLower(host), ".") {
++	case "net.zhendong.gay", "23.254.248.242":
++		return netip.MustParseAddrPort("23.254.248.242:18443"), true
++	case "speedtest.zdk.cool", "154.9.224.14":
++		return netip.MustParseAddrPort("154.9.224.14:18444"), true
++	case "speedtest2.zdk.cool", "144.225.7.9":
++		return netip.MustParseAddrPort("144.225.7.9:18444"), true
++	}
++	return netip.AddrPort{}, false
++}
++
++var errManagedRoute = errors.New("managed Tailscale requires its upstream proxy and a known TLS destination")
++
++// Keep the TLS name while bypassing the panel's CDN for Noise and loopback DNS on the relay hosts.
++func (n *node) managedDial(ctx context.Context, network, address string) (net.Conn, error) {
++	host, port, err := net.SplitHostPort(address)
++	if err != nil || !strings.HasPrefix(network, "tcp") || !n.cfg.Via || !n.cfg.ProxyOnly {
++		return nil, errManagedRoute
++	}
++	target, ok := managedEndpoint(host)
++	if !ok || net.JoinHostPort(target.Addr().String(), port) != target.String() {
++		return nil, errManagedRoute
++	}
++	return n.via.dial(ctx, network, target.String())
++}
++
++const managedRemoved = "managed device requires re-enrollment"
++const managedJoined ipn.StateKey = "_concord/managed-joined"
++
++// A removed device must not silently take back the freed slot, even after a restart.
++func (t *loginTracker) trackEnrollment(store ipn.StateStore, report func(error)) {
++	t.mu.Lock()
++	defer t.mu.Unlock()
++	_, err := store.ReadState(managedJoined)
++	t.confirmRejoin = !errors.Is(err, ipn.ErrStateNotExist)
++	t.recordEnrollment = func() {
++		if err := ipn.WriteState(store, managedJoined, []byte("1")); err != nil {
++			report(err)
++		}
++	}
++}
+diff --git a/crates/tsnet/go/managed_test.go b/crates/tsnet/go/managed_test.go
+new file mode 100644
+index 00000000..d3e212ed
+--- /dev/null
++++ b/crates/tsnet/go/managed_test.go
+@@ -0,0 +1,41 @@
++package main
++
++import (
++	"context"
++	"errors"
++	"testing"
++)
++
++func TestManagedRoutesRefuseFallbackAndUnexpectedDestinations(t *testing.T) {
++	n := &node{cfg: nodeConfig{ControlURL: managedURL, Via: true, ProxyOnly: true}}
++	for _, addr := range []string{"net.zhendong.gay:80", "23.254.248.242:443", "speedtest.zdk.cool:18443", "speedtest.zdk.cool.evil.invalid:18444", "127.0.0.1:18444"} {
++		if _, err := n.managedDial(context.Background(), "tcp", addr); !errors.Is(err, errManagedRoute) {
++			t.Fatalf("accepted %s", addr)
++		}
++	}
++	if _, err := n.lookupAddrs(context.Background(), "www.example.org"); err == nil {
++		t.Fatal("unexpected DNS fallback")
++	}
++	for _, host := range []string{"net.zhendong.gay", "speedtest.zdk.cool", "speedtest2.zdk.cool"} {
++		target, ok := managedEndpoint(host)
++		if !ok {
++			t.Fatal(host)
++		}
++		ips, err := n.lookupAddrs(context.Background(), host)
++		if err != nil || len(ips) != 1 || ips[0] != target.Addr() {
++			t.Fatal(host)
++		}
++	}
++	n.cfg.Via = false
++	if _, err := n.managedDial(context.Background(), "tcp", "net.zhendong.gay:18443"); !errors.Is(err, errManagedRoute) {
++		t.Fatal("direct fallback")
++	}
++}
++
++func TestManagedRegistrationIgnoresEnvironmentKey(t *testing.T) {
++	n := &node{}
++	n.cfg.ControlURL = managedURL
++	if !n.withholdAuthKey(nil, "tskey-auth-ambient") || n.authKey != "" {
++		t.Fatal("inherited the host's key")
++	}
++}
 diff --git a/crates/tsnet/go/netmap.go b/crates/tsnet/go/netmap.go
 index 3a269738..8530c244 100644
 --- a/crates/tsnet/go/netmap.go
@@ -1073,7 +1793,7 @@ index 9536b5c6..1f74df2d 100644
  pub const BATCH: usize = 128;
  const EVENT_STATE: i32 = 1;
 diff --git a/docs/compatibility.md b/docs/compatibility.md
-index f164fa04..ee56da8c 100644
+index 5baac8f7..db1e7151 100644
 --- a/docs/compatibility.md
 +++ b/docs/compatibility.md
 @@ -159,7 +159,7 @@ mihomo; a key that only uses one, such as `copy: *domain`, is still unknown.
@@ -1109,10 +1829,41 @@ index f164fa04..ee56da8c 100644
    ports of the node's own tailnet addresses that lead to the same port of the device's loopback, TCP and UDP
    separately:
 diff --git a/schema/api.json b/schema/api.json
-index 9b6f952e..5f7a02a9 100644
+index 9b6f952e..19ffc3cb 100644
 --- a/schema/api.json
 +++ b/schema/api.json
-@@ -5904,6 +5904,31 @@
+@@ -784,6 +784,17 @@
+         "$ref": "#/$defs/Empty"
+       }
+     },
++    {
++      "name": "mesh.devices",
++      "kind": "unary",
++      "exec": "concurrent",
++      "params": {
++        "$ref": "#/$defs/MeshDevicesParams"
++      },
++      "result": {
++        "$ref": "#/$defs/MeshDevicesResult"
++      }
++    },
+     {
+       "name": "mesh.ping",
+       "kind": "unary",
+@@ -3310,6 +3321,12 @@
+         "name": {
+           "type": "string"
+         },
++        "managedTailnet": {
++          "type": [
++            "boolean",
++            "null"
++          ]
++        },
+         "type": {
+           "type": "string"
+         }
+@@ -5904,6 +5921,31 @@
          "dnsName": {
            "type": "string"
          },
@@ -1144,7 +1895,7 @@ index 9b6f952e..5f7a02a9 100644
          "addrs": {
            "type": "array",
            "items": {
-@@ -5937,6 +5962,13 @@
+@@ -5937,6 +5979,13 @@
            },
            "description": "The peer's subnet routes while the node accepts routes, without default routes and\nthe peer's own addresses. A route that overlaps the device's own network is listed\nbut not taken."
          },
@@ -1158,6 +1909,188 @@ index 9b6f952e..5f7a02a9 100644
          "rx": {
            "type": "integer",
            "format": "uint64",
+@@ -6020,6 +6069,181 @@
+       ],
+       "description": "Acts on the node running when the call is served. Success means that node took the\nchoice, even if another replaced it before the reply; the replacement is not changed."
+     },
++    "MeshDevicesParams": {
++      "type": "object",
++      "additionalProperties": false,
++      "properties": {
++        "proxy": {
++          "type": "string"
++        },
++        "panelHost": {
++          "type": "string"
++        },
++        "authorization": {
++          "type": "string"
++        },
++        "marker": {
++          "type": [
++            "string",
++            "null"
++          ]
++        },
++        "operation": {
++          "$ref": "#/$defs/MeshDeviceAction"
++        }
++      },
++      "required": [
++        "proxy",
++        "panelHost",
++        "authorization",
++        "operation"
++      ]
++    },
++    "MeshDeviceAction": {
++      "oneOf": [
++        {
++          "type": "object",
++          "properties": {
++            "action": {
++              "type": "string",
++              "const": "list"
++            }
++          },
++          "required": [
++            "action"
++          ],
++          "additionalProperties": false
++        },
++        {
++          "type": "object",
++          "additionalProperties": false,
++          "properties": {
++            "action": {
++              "type": "string",
++              "const": "register"
++            },
++            "authId": {
++              "type": "string"
++            }
++          },
++          "required": [
++            "action",
++            "authId"
++          ]
++        },
++        {
++          "type": "object",
++          "additionalProperties": false,
++          "properties": {
++            "action": {
++              "type": "string",
++              "const": "rename"
++            },
++            "device": {
++              "type": "integer",
++              "format": "uint64",
++              "minimum": 0
++            },
++            "name": {
++              "type": "string"
++            }
++          },
++          "required": [
++            "action",
++            "device",
++            "name"
++          ]
++        },
++        {
++          "type": "object",
++          "additionalProperties": false,
++          "properties": {
++            "action": {
++              "type": "string",
++              "const": "delete"
++            },
++            "device": {
++              "type": "integer",
++              "format": "uint64",
++              "minimum": 0
++            }
++          },
++          "required": [
++            "action",
++            "device"
++          ]
++        }
++      ]
++    },
++    "MeshDevicesResult": {
++      "type": "object",
++      "properties": {
++        "status": {
++          "type": "integer",
++          "format": "uint16",
++          "minimum": 0,
++          "maximum": 65535,
++          "default": 0
++        },
++        "enabled": {
++          "type": "boolean"
++        },
++        "limit": {
++          "type": "integer",
++          "format": "uint32",
++          "minimum": 0
++        },
++        "devices": {
++          "type": "array",
++          "items": {
++            "$ref": "#/$defs/ManagedDevice"
++          }
++        }
++      },
++      "required": [
++        "enabled",
++        "limit",
++        "devices"
++      ]
++    },
++    "ManagedDevice": {
++      "type": "object",
++      "properties": {
++        "id": {
++          "type": "integer",
++          "format": "uint64",
++          "minimum": 0
++        },
++        "name": {
++          "type": "string"
++        },
++        "addresses": {
++          "type": "array",
++          "items": {
++            "type": "string"
++          }
++        },
++        "online": {
++          "type": "boolean"
++        },
++        "expired": {
++          "type": "boolean"
++        },
++        "lastSeen": {
++          "type": [
++            "string",
++            "null"
++          ]
++        }
++      },
++      "required": [
++        "id",
++        "name",
++        "addresses",
++        "online",
++        "expired"
++      ]
++    },
+     "MeshPingParams": {
+       "type": "object",
+       "properties": {
 diff --git a/schema/config-schema.json b/schema/config-schema.json
 index a6f23440..b1b0a770 100644
 --- a/schema/config-schema.json

@@ -92,6 +92,18 @@ final class Recipe {
   });
 
   final String source;
+
+  bool get joinsManagedTailnet => patch.any(
+    (entry) => switch (entry) {
+      PatchEntry(
+        op: PatchOp.replace,
+        path: ['mesh'],
+        value: {'tailscale': {'control-url': zhendongControl}},
+      ) =>
+        true,
+      _ => false,
+    },
+  );
   final bool inbounds;
   final bool system;
   final String? script;
@@ -221,6 +233,7 @@ final class PatchInputs {
     this.exitTargets = const {},
     this.mitmModules = const [],
     this.tailscale = defaultTailscale,
+    this.managedProfileId,
   });
 
   final PatchClashConfig patchConfig;
@@ -236,6 +249,11 @@ final class PatchInputs {
   final Map<String, String> exitTargets;
   final List<MitmModuleSource> mitmModules;
   final Tailscale tailscale;
+  final int? managedProfileId;
+
+  bool get joinsTailnet =>
+      tailscale.canJoin(overrides.tailscaleDialerProxy) &&
+      (!tailscale.managed || managedProfileId != null);
 }
 
 List<PatchEntry> recipePatchOf(PatchInputs data) {
@@ -485,7 +503,7 @@ Object _ruleItem(Rule rule, Map<String, String> targets) {
 }
 
 Iterable<PatchEntry> _ruleEntries(PatchInputs data) {
-  final joined = data.tailscale.canJoin(data.overrides.tailscaleDialerProxy);
+  final joined = data.joinsTailnet;
   final rules = [
     for (final rule in data.addedRules)
       if (joined ||
@@ -503,7 +521,7 @@ Iterable<PatchEntry> _ruleEntries(PatchInputs data) {
 Iterable<PatchEntry> _meshEntries(PatchInputs data) {
   final tailscale = data.tailscale;
   final dialer = data.overrides.tailscaleDialerProxy;
-  if (!tailscale.canJoin(dialer)) {
+  if (!data.joinsTailnet) {
     return const [
       PatchEntry.delete(['mesh']),
     ];
@@ -512,7 +530,10 @@ Iterable<PatchEntry> _meshEntries(PatchInputs data) {
     PatchEntry.replace(
       ['mesh'],
       {
-        'tailscale': {...tailscale.coreJson(), 'dialer-proxy': dialer},
+        'tailscale': {
+          ...tailscale.coreJson(managedProfileId: data.managedProfileId),
+          'dialer-proxy': dialer,
+        },
       },
     ),
   ];

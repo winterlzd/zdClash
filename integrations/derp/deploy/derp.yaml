@@ -1,0 +1,25 @@
+regions:
+  901:
+    regionid: 901
+    regioncode: us-cu
+    regionname: 美国优化联通
+    nodes:
+      - name: 901a
+        regionid: 901
+        hostname: speedtest.zdk.cool
+        ipv4: 154.9.224.14
+        ipv6: none
+        stunport: 3478
+        derpport: 18444
+  902:
+    regionid: 902
+    regioncode: us-direct
+    regionname: 美国直连
+    nodes:
+      - name: 902a
+        regionid: 902
+        hostname: speedtest2.zdk.cool
+        ipv4: 144.225.7.9
+        ipv6: none
+        stunport: 3478
+        derpport: 18444

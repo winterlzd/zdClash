@@ -1,0 +1,12 @@
+#!/bin/sh
+set -eu
+cert=/etc/v2bx/cert/speedtest2.zdk.cool.crt
+key=/etc/v2bx/cert/speedtest2.zdk.cool.key
+public=$(openssl x509 -in "$cert" -pubkey -noout)
+test -n "$public"
+test "$public" = "$(openssl pkey -in "$key" -pubout)"
+openssl x509 -in "$cert" -noout -checkend 0 >/dev/null
+openssl verify -verify_hostname speedtest2.zdk.cool -untrusted "$cert" "$cert" >/dev/null
+if [ "${1:-}" != --check ]; then
+    systemctl try-restart zd-derp.service
+fi

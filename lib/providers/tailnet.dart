@@ -1,4 +1,5 @@
 import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/common/xboard.dart';
 import 'package:fl_clash/core/core.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
@@ -15,6 +16,7 @@ import 'core.dart';
 import 'state.dart';
 
 part 'generated/tailnet.g.dart';
+part 'managed_tailnet.dart';
 
 @riverpod
 bool tailnetEnabled(Ref ref) {
@@ -69,6 +71,12 @@ bool tailnetApplied(Ref ref) {
   final applied = globalState.appliedConfig;
   if (applied is! AppliedRunning) return false;
   final (profile, settings, _) = applied.built.inputs;
+  if (wanted.managed &&
+      (applied.via == null ||
+          applied.via != profile.overrides.tailscaleDialerProxy ||
+          profile.profileId != ref.watch(currentProfileIdProvider))) {
+    return false;
+  }
   return wanted.canJoin(profile.overrides.tailscaleDialerProxy) &&
       settings.tailscale.nodeSettings == wanted;
 }
@@ -129,7 +137,13 @@ TailnetPhase tailnetPhase(Ref ref) {
     final proxy = ref.watch(
       currentProfileProvider.select((p) => p?.overrides.tailscaleDialerProxy),
     );
-    if (!ref.watch(tailscaleSettingProvider).canJoin(proxy)) {
+    final settings = ref.watch(tailscaleSettingProvider);
+    if (!settings.canJoin(proxy) ||
+        settings.managed &&
+            !ref.watch(tailnetAppliedProvider) &&
+            ref.watch(coreStatusProvider) == CoreStatus.connected &&
+            appliedTailnet?.managed == true &&
+            appliedTailnet?.enable == true) {
       return TailnetPhase.failed;
     }
   }
@@ -138,6 +152,16 @@ TailnetPhase tailnetPhase(Ref ref) {
       ref.watch(servicePausedProvider)
           ? TailnetPhase.suspended
           : TailnetPhase.connecting,
+    MeshState.needsLogin when ref.watch(tailscaleSettingProvider).managed =>
+      switch (ref.watch(tailnetRegistrationProvider).value) {
+        null || 200 => TailnetPhase.connecting,
+        _ => TailnetPhase.failed,
+      },
+    MeshState.needsLogin
+        when isTailnetKey(ref.watch(tailscaleSettingProvider).authKey) &&
+            (status.current?.login is MeshLoginIdle ||
+                status.current?.login is MeshLoginFetching) =>
+      TailnetPhase.connecting,
     MeshState.needsLogin => TailnetPhase.needsLogin,
     MeshState.needsApproval => TailnetPhase.needsApproval,
     MeshState.running => TailnetPhase.connected,

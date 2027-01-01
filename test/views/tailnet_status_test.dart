@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:fl_clash/core/core.dart';
 import 'package:fl_clash/common/common.dart' show TailnetPhaseL10n;
 import 'package:fl_clash/enum/enum.dart' show CoreStatus, TailnetPhase;
-import 'package:fl_clash/models/models.dart' show Tailscale;
+import 'package:fl_clash/models/models.dart' show Tailscale, defaultTailscale;
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/views/config/tailscale.dart';
@@ -54,6 +54,7 @@ void main() {
     MeshStatus status, {
     Widget view = const TailnetView(),
     bool paused = false,
+    bool managed = false,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -70,7 +71,9 @@ void main() {
         servicePausedProvider.overrideWithValue(paused),
         coreStatusProvider.overrideWithBuild((_, _) => CoreStatus.connected),
         tailscaleSettingProvider.overrideWithBuild(
-          (_, _) => const Tailscale(enable: true),
+          (_, _) => managed
+              ? defaultTailscale.copyWith(enable: true)
+              : const Tailscale(enable: true),
         ),
         tailnetStatusProvider.overrideWith((_) => snapshots.stream),
       ],
@@ -221,6 +224,23 @@ void main() {
     expect(find.text('Auth key'), findsOneWidget);
   });
 
+  testWidgets('a connected desktop keeps traffic and device rows together', (
+    tester,
+  ) async {
+    const size = Size(2048, 1246);
+    await pump(tester, size, _connected, managed: true);
+    expect(find.textContaining('bypass the upstream proxy'), findsOneWidget);
+    expect(find.textContaining('twice its rate'), findsOneWidget);
+    final traffic = tester.getRect(find.widgetWithText(Card, 'example.net'));
+    expect(traffic.width, inInclusiveRange(640, 840));
+    expect(traffic.center.dx, closeTo(size.width / 2, 1));
+    for (final label in ['Upstream proxy', 'Exit node', 'router']) {
+      final row = tester.getRect(find.text(label));
+      expect(row.left, inInclusiveRange(traffic.left, traffic.right));
+      expect(row.right, lessThanOrEqualTo(traffic.right));
+    }
+  });
+
   testWidgets('the status row hides while Tailscale is off', (tester) async {
     await pump(
       tester,
@@ -239,13 +259,13 @@ void main() {
         )
         .position;
     expect(find.text('Status'), findsOneWidget);
-    expect(toggle(), ItemPosition.start);
+    expect(toggle(), ItemPosition.middle);
     globalState.container
         .read(tailscaleSettingProvider.notifier)
         .update((s) => s.copyWith(enable: false));
     await tester.pumpAndSettle();
     expect(find.text('Status'), findsNothing);
-    expect(toggle(), ItemPosition.startAndEnd);
+    expect(toggle(), ItemPosition.end);
   });
 
   testWidgets('peer totals sit side by side and stop sampling when hidden', (

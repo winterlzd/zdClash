@@ -248,7 +248,7 @@ final class TailscaleSettingProvider
   }
 }
 
-String _$tailscaleSettingHash() => r'fa77d5ca833e50c8614f8f29f689560ac210106f';
+String _$tailscaleSettingHash() => r'a5f888052f74033fe2eceff1875bed919faee97f';
 
 abstract class _$TailscaleSetting extends $Notifier<Tailscale> {
   Tailscale build();

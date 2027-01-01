@@ -77,8 +77,11 @@ Future<ClashConfig> clashConfig(Ref ref, int profileId) async {
 
 @Riverpod(retry: _noRetry)
 Future<TailnetProxies> tailnetTargets(Ref ref, int id) async {
-  final type = ref.watch(profileProvider(id).select((p) => p?.type));
-  if (type == ProfileType.custom) {
+  final managed = ref.watch(tailscaleSettingProvider.select((s) => s.managed));
+  final profile = ref.watch(profileProvider(id));
+  final panel = profile != null && isPanelProfile(profile);
+  if (managed && !panel) return tailnetProxiesOf(const {});
+  if (profile?.type == ProfileType.custom) {
     final groups = ref.watch(proxyGroupsProvider(id)).requireValue;
     final proxies = ref.watch(customProxiesProvider).requireValue;
     final names = {for (final group in groups) ...?group.proxies};
@@ -93,7 +96,15 @@ Future<TailnetProxies> tailnetTargets(Ref ref, int id) async {
     });
   }
   final preview = await ref.watch(sourcePreviewProvider(id).future);
-  return tailnetProxiesOf(preview == null ? const {} : _outboundsOf(preview));
+  if (preview == null) return tailnetProxiesOf(const {});
+  if (!panel) return tailnetProxiesOf(_outboundsOf(preview));
+  return tailnetProxiesOf({
+    'proxies': [
+      for (final item in preview.proxies)
+        if (!managed || item.managedTailnet)
+          {'name': item.name, 'type': item.type},
+    ],
+  });
 }
 
 @Riverpod(retry: _noRetry)

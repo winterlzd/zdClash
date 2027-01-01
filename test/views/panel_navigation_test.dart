@@ -417,12 +417,16 @@ class _PanelHarness {
 
   void navigationCases() {
     testWidgets(
-      'settings exposes Tailscale with official key and fee details',
+      'Tailscale starts with device management and offers official keys',
       (tester) async {
         await pump(tester);
         await press(tester, '设置');
         await press(tester, 'Tailscale');
         expect(find.text('启用 Tailscale'), findsOneWidget);
+        expect(find.text('管理设备'), findsOneWidget);
+        expect(find.text('认证密钥'), findsNothing);
+        await press(tester, '服务');
+        await press(tester, 'Tailscale 官方');
         expect(find.text('认证密钥'), findsOneWidget);
         expect(find.text('Tailscale 官网'), findsOneWidget);
         expect(

@@ -42,7 +42,7 @@ class TailscaleSetting extends _$TailscaleSetting
     with AutoDisposeNotifierMixin {
   @override
   Tailscale build() {
-    return const Tailscale();
+    return defaultTailscale;
   }
 }
 

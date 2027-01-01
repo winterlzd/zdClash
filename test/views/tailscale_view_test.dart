@@ -99,9 +99,6 @@ void main() {
     return container;
   }
 
-  String? hintOfDialog(WidgetTester tester) =>
-      tester.widget<InputDialog>(find.byType(InputDialog)).hintText;
-
   testWidgets('the TUN off note follows the saved TUN option', (tester) async {
     final container = await pumpView(
       tester,
@@ -259,6 +256,7 @@ void main() {
       tester,
       overrides: [
         initProvider.overrideWithBuild((_, _) => true),
+        tailscaleSettingProvider.overrideWithBuild((_, _) => const Tailscale()),
         profilesProvider.overrideWith(() => TestProfiles([base])),
         currentProfileIdProvider.overrideWithBuild((_, _) => base.id),
         tailnetTargetsProvider.overrideWith(
@@ -269,11 +267,12 @@ void main() {
     );
     await tester.tap(find.byType(Switch));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(EditableText), 'tskey-auth-example');
-    await tester.tap(find.text('Submit'));
+    expect(find.byType(EditableText), findsNothing);
+    await tester.tap(find.text('Upstream'));
     await tester.pumpAndSettle();
     expect(scoped.read(tailscaleSettingProvider).enable, isFalse);
-    await tester.tap(find.text('Upstream'));
+    await tester.enterText(find.byType(EditableText), 'tskey-auth-example');
+    await tester.tap(find.text('Submit'));
     await tester.pumpAndSettle();
     expect(
       scoped.read(currentProfileProvider)?.overrides.tailscaleDialerProxy,
@@ -281,6 +280,13 @@ void main() {
     );
     expect(scoped.read(tailscaleSettingProvider).enable, isTrue);
     expect(find.text('tskey-auth-example'), findsNothing);
+    expect(scoped.read(tailscaleSettingProvider).authKey, 'tskey-auth-example');
+    for (final enabled in [false, true]) {
+      await tester.tap(find.byType(Switch));
+      await tester.pumpAndSettle();
+      expect(find.byType(EditableText), findsNothing);
+      expect(scoped.read(tailscaleSettingProvider).enable, enabled);
+    }
   });
 
   testWidgets('an upstream GLOBAL the subscription dropped shows red', (
@@ -305,31 +311,6 @@ void main() {
       tester.widget<Text>(find.text('GLOBAL')).style!.color,
       tester.element(find.text('GLOBAL')).colorScheme.error,
     );
-  });
-
-  testWidgets('the default is off with official links and a required key', (
-    tester,
-  ) async {
-    final container = await pumpView(tester, view: const TailnetView());
-    expect(container.read(tailscaleSettingProvider).enable, isFalse);
-    expect(find.text('Control server'), findsNothing);
-    expect(find.text('Sign in with a browser'), findsNothing);
-    expect(find.text('Tailscale website'), findsOneWidget);
-    expect(find.text('Get an auth key'), findsOneWidget);
-    expect(find.textContaining('Zhendong'), findsOneWidget);
-    expect(find.text('Required'), findsOneWidget);
-    await tester.tap(find.byType(Switch));
-    await tester.pumpAndSettle();
-    expect(hintOfDialog(tester), 'tskey-auth-…');
-    await tester.tap(find.text('Cancel'));
-    await tester.pumpAndSettle();
-    expect(container.read(tailscaleSettingProvider).enable, isFalse);
-    expect(find.text('Device name'), findsNothing);
-    await tester.tap(find.text('Advanced settings'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Device name'));
-    await tester.pumpAndSettle();
-    expect(hintOfDialog(tester), 'Optional, empty uses mi-11');
   });
 
   testWidgets(

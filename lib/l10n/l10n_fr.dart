@@ -5519,6 +5519,47 @@ class AppLocalizationsFr extends AppLocalizations {
   String get enableTailscale => 'Activer Tailscale';
 
   @override
+  String get tailnetService => 'Service';
+
+  @override
+  String get tailnetManagedNote =>
+      'Connectez-vous à zdClash et choisissez un proxy en amont pour enregistrer cet appareil. L’authentification et les relais DERP passent par ce proxy. Le coefficient du trafic relayé est le double de celui du proxy. Les appareils peuvent se connecter directement.';
+
+  @override
+  String get tailnetManage => 'Gérer les appareils';
+
+  @override
+  String get tailnetDeviceLimit =>
+      'Limite atteinte. Supprimez un appareil et réessayez.';
+
+  @override
+  String get tailnetAccountUnavailable =>
+      'Ce service est indisponible pour votre compte. Vérifiez votre abonnement ou contactez l’administrateur.';
+
+  @override
+  String get tailnetManagedFailure =>
+      'Service des appareils inaccessible. Vérifiez votre proxy en amont et réessayez.';
+
+  @override
+  String get tailnetDeviceDelete =>
+      'Retirer cet appareil du réseau ? Vous devrez l’enregistrer à nouveau.';
+
+  @override
+  String get tailnetDeviceNameHint =>
+      'Utilisez 1 à 63 lettres minuscules, chiffres ou tirets. Le premier et le dernier caractère doivent être une lettre ou un chiffre.';
+
+  @override
+  String get tailnetExpired => 'Expiré';
+
+  @override
+  String get tailnetManagedProxy =>
+      'Choisissez un proxy en amont dans Tailscale. Le service Zhendong exclut les connexions directes et les groupes de proxys.';
+
+  @override
+  String get tailnetManageHint =>
+      'Pour gérer vos appareils, démarrez le proxy et choisissez un proxy en amont dans Tailscale.';
+
+  @override
   String get tailnetNotice =>
       'Les frais Tailscale sont à votre charge. Votre clé ne sera pas envoyée aux serveurs de Zhendong.';
 
@@ -5537,6 +5578,10 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get tailnetProxyRequired =>
       'Choisissez un proxy pour ce profil. Tailscale ne peut pas utiliser un groupe en connexion directe.';
+
+  @override
+  String get tailnetManagedPathNote =>
+      'Une connexion directe ne passe pas par le proxy en amont. Le trafic relayé par DERP utilise ce proxy et est facturé au double de son tarif.';
 
   @override
   String get tailnetPathNote =>

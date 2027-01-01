@@ -108,7 +108,7 @@ const defaultFilters = [
 
 const defaultAppSettingProps = AppSettingProps();
 const defaultVpnProps = VpnProps();
-const defaultTailscale = Tailscale();
+const defaultTailscale = Tailscale(controlUrl: zhendongControl);
 const defaultAuthenticationProps = AuthenticationProps();
 const defaultNetworkProps = NetworkProps();
 const defaultProxiesStyleProps = ProxiesStyleProps();
@@ -699,6 +699,7 @@ abstract class Tailscale with _$Tailscale {
 }
 
 const tailscaleOutbound = 'TAILSCALE';
+const zhendongControl = 'https://net.zhendong.gay:18443';
 const tailscaleControl = 'https://controlplane.tailscale.com';
 
 bool isTailnetKey(String value) =>
@@ -719,14 +720,30 @@ List<String> meshOutboundsOf(bool tailscale) => [
 extension TailscaleExt on Tailscale {
   bool get official => controlUrl.isEmpty || controlUrl == tailscaleControl;
 
-  Tailscale get localSettings => !official
-      ? copyWith(enable: false, authKey: '', controlUrl: '', exitNode: '')
-      : !isTailnetKey(authKey)
-      ? copyWith(enable: false, authKey: '')
-      : this;
+  bool get managed => controlUrl == zhendongControl;
+
+  Tailscale get localSettings {
+    if (managed) return copyWith(authKey: '', ephemeral: false);
+    if (official && isTailnetKey(authKey)) return this;
+    if (controlUrl.isEmpty && !enable && authKey.isEmpty) {
+      return copyWith(
+        controlUrl: zhendongControl,
+        ephemeral: false,
+        exitNode: '',
+      );
+    }
+    return copyWith(
+      enable: false,
+      authKey: '',
+      controlUrl: tailscaleControl,
+      exitNode: '',
+    );
+  }
 
   bool canJoin(String? proxy) =>
-      enable && official && isTailnetKey(authKey) && isTailnetProxy(proxy);
+      enable &&
+      (managed || official && isTailnetKey(authKey)) &&
+      isTailnetProxy(proxy);
 
   List<String> get outbounds => meshOutboundsOf(enable);
 
@@ -742,14 +759,16 @@ extension TailscaleExt on Tailscale {
     return copyWith(hostname: await defaultHostname());
   }
 
-  Map<String, Object> coreJson() => {
+  Map<String, Object> coreJson({int? managedProfileId}) => {
     'enable': true,
     'accept-routes': acceptRoutes,
-    'ephemeral': ephemeral,
+    'ephemeral': !managed && ephemeral,
     'exit-node-allow-lan-access': exitNodeAllowLanAccess,
     if (hostname.isNotEmpty) 'hostname': hostname,
-    if (authKey.isNotEmpty) 'auth-key': authKey,
-    'control-url': tailscaleControl,
+    if (official && authKey.isNotEmpty) 'auth-key': authKey,
+    'control-url': managed ? zhendongControl : tailscaleControl,
+    if (managed && managedProfileId != null)
+      'state-dir': 'tailscale/zhendong-$managedProfileId',
     'proxy-only': true,
     if (exitNode.isNotEmpty) 'exit-node': exitNode,
   };

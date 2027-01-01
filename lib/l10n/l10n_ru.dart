@@ -5465,6 +5465,47 @@ class AppLocalizationsRu extends AppLocalizations {
   String get enableTailscale => 'Включить Tailscale';
 
   @override
+  String get tailnetService => 'Сервис';
+
+  @override
+  String get tailnetManagedNote =>
+      'Войдите в zdClash и выберите вышестоящий прокси для автоматической регистрации устройства. Авторизация и ретрансляция DERP идут через него. Коэффициент трафика DERP вдвое выше, чем у прокси. Устройства могут подключаться напрямую.';
+
+  @override
+  String get tailnetManage => 'Управление устройствами';
+
+  @override
+  String get tailnetDeviceLimit =>
+      'Достигнут лимит устройств. Удалите одно устройство и повторите попытку.';
+
+  @override
+  String get tailnetAccountUnavailable =>
+      'Сервис недоступен для вашей учётной записи. Проверьте подписку или обратитесь к администратору.';
+
+  @override
+  String get tailnetManagedFailure =>
+      'Нет связи со службой устройств. Проверьте вышестоящий прокси и повторите попытку.';
+
+  @override
+  String get tailnetDeviceDelete =>
+      'Удалить это устройство из сети? Для повторного подключения потребуется регистрация.';
+
+  @override
+  String get tailnetDeviceNameHint =>
+      'Введите от 1 до 63 строчных латинских букв, цифр или дефисов. В начале и конце должна быть буква или цифра.';
+
+  @override
+  String get tailnetExpired => 'Срок истёк';
+
+  @override
+  String get tailnetManagedProxy =>
+      'Выберите вышестоящий прокси на странице Tailscale. Для сервиса Zhendong нельзя выбрать прямое соединение или группу прокси.';
+
+  @override
+  String get tailnetManageHint =>
+      'Чтобы управлять устройствами, запустите службу прокси и выберите вышестоящий прокси на странице Tailscale.';
+
+  @override
   String get tailnetNotice =>
       'Вы оплачиваете услуги Tailscale самостоятельно. Ключ не передаётся на серверы Zhendong.';
 
@@ -5483,6 +5524,10 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get tailnetProxyRequired =>
       'Выберите прокси для этого профиля. Группа с прямым подключением не подходит.';
+
+  @override
+  String get tailnetManagedPathNote =>
+      'При прямом подключении устройства обходят прокси. Трафик DERP идёт через выбранный прокси и учитывается с удвоенным коэффициентом.';
 
   @override
   String get tailnetPathNote =>

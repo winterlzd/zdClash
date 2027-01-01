@@ -1,0 +1,32 @@
+[Unit]
+Description=Headscale private coordination server
+After=network-online.target
+Wants=network-online.target
+[Service]
+User=headscale
+Group=headscale
+ExecStart=/usr/local/bin/headscale serve
+Restart=on-failure
+RestartSec=5
+StateDirectory=headscale
+StateDirectoryMode=0700
+RuntimeDirectory=headscale
+RuntimeDirectoryMode=0700
+Environment=GOMEMLIMIT=145MiB
+Environment=GOMAXPROCS=1
+UMask=0077
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectHome=yes
+ProtectSystem=strict
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+LockPersonality=yes
+[Install]
+WantedBy=multi-user.target

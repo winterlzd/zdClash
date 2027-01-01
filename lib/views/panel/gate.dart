@@ -92,6 +92,9 @@ class _PanelGateState extends ConsumerState<PanelGate> {
       if (_api.session != null) {
         final cached = ref.read(currentProfileProvider);
         if (!widget.skipAutoSetup && cached != null && isPanelProfile(cached)) {
+          ref
+              .read(managedSessionProvider.notifier)
+              .bind(cached.id, _api.session!);
           setState(() {
             _account = PanelAccount.local(cached);
             _restoring = false;
@@ -169,6 +172,7 @@ class _PanelGateState extends ConsumerState<PanelGate> {
 
   Future<void> _logout({bool expired = false}) async {
     if (!mounted || (!expired && _api.session == null)) return;
+    ref.read(managedSessionProvider.notifier).clear();
     unawaited(_api.logout());
     Navigator.of(context).popUntil((route) => route.isFirst);
     setState(() {
@@ -265,6 +269,11 @@ class _PanelGateState extends ConsumerState<PanelGate> {
         return;
       }
       if (!switching) await _profile.synchronize(_api, email, sub);
+      if (mounted && _api.session == session) {
+        ref
+            .read(managedSessionProvider.notifier)
+            .bind(panelProfileId(email), session);
+      }
     } catch (error) {
       if (_api.session == session) _failure = error;
     } finally {

@@ -208,7 +208,7 @@ final class TailnetAppliedProvider extends $FunctionalProvider<bool, bool, bool>
   }
 }
 
-String _$tailnetAppliedHash() => r'9ac88095ece98dba466b0aa66cbc46a2b425539f';
+String _$tailnetAppliedHash() => r'fe8a8d63d258be2fae5b4731d70ffa4fdfb97636';
 
 @ProviderFor(tailnetStatus)
 final tailnetStatusProvider = TailnetStatusProvider._();
@@ -340,7 +340,7 @@ final class TailnetPhaseProvider
   }
 }
 
-String _$tailnetPhaseHash() => r'e533019d3dc14187cdf4a75fc315e3f79be7b5bd';
+String _$tailnetPhaseHash() => r'4d763ed8dbc2dc64515f84462e32d5516db1f78d';
 
 @ProviderFor(tailnetLive)
 final tailnetLiveProvider = TailnetLiveProvider._();
@@ -381,3 +381,169 @@ final class TailnetLiveProvider extends $FunctionalProvider<bool, bool, bool>
 }
 
 String _$tailnetLiveHash() => r'7649f71454c6d043c56af22aa56dbb93e06a19e1';
+
+@ProviderFor(ManagedSession)
+final managedSessionProvider = ManagedSessionProvider._();
+
+final class ManagedSessionProvider
+    extends $NotifierProvider<ManagedSession, ManagedIdentity?> {
+  ManagedSessionProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'managedSessionProvider',
+        isAutoDispose: false,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$managedSessionHash();
+
+  @$internal
+  @override
+  ManagedSession create() => ManagedSession();
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(ManagedIdentity? value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<ManagedIdentity?>(value),
+    );
+  }
+}
+
+String _$managedSessionHash() => r'fcd532e7a15e31dede9c2a5bac3728c04ea08783';
+
+abstract class _$ManagedSession extends $Notifier<ManagedIdentity?> {
+  ManagedIdentity? build();
+  @$mustCallSuper
+  @override
+  WhenComplete runBuild() {
+    final ref = this.ref as $Ref<ManagedIdentity?, ManagedIdentity?>;
+    final element =
+        ref.element
+            as $ClassProviderElement<
+              AnyNotifier<ManagedIdentity?, ManagedIdentity?>,
+              ManagedIdentity?,
+              Object?,
+              Object?
+            >;
+    return element.handleCreate(ref, build);
+  }
+}
+
+@ProviderFor(managedClient)
+final managedClientProvider = ManagedClientProvider._();
+
+final class ManagedClientProvider
+    extends $FunctionalProvider<ManagedClient?, ManagedClient?, ManagedClient?>
+    with $Provider<ManagedClient?> {
+  ManagedClientProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'managedClientProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$managedClientHash();
+
+  @$internal
+  @override
+  $ProviderElement<ManagedClient?> $createElement($ProviderPointer pointer) =>
+      $ProviderElement(pointer);
+
+  @override
+  ManagedClient? create(Ref ref) {
+    return managedClient(ref);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(ManagedClient? value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<ManagedClient?>(value),
+    );
+  }
+}
+
+String _$managedClientHash() => r'210d39f4fc0a94e977014a04683a9f349714d5d3';
+
+@ProviderFor(tailnetRegistration)
+final tailnetRegistrationProvider = TailnetRegistrationProvider._();
+
+final class TailnetRegistrationProvider
+    extends $FunctionalProvider<AsyncValue<int?>, int?, FutureOr<int?>>
+    with $FutureModifier<int?>, $FutureProvider<int?> {
+  TailnetRegistrationProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'tailnetRegistrationProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$tailnetRegistrationHash();
+
+  @$internal
+  @override
+  $FutureProviderElement<int?> $createElement($ProviderPointer pointer) =>
+      $FutureProviderElement(pointer);
+
+  @override
+  FutureOr<int?> create(Ref ref) {
+    return tailnetRegistration(ref);
+  }
+}
+
+String _$tailnetRegistrationHash() =>
+    r'279f76f41974d6857542bf26fe6c62e8d6444293';
+
+@ProviderFor(managedDeviceList)
+final managedDeviceListProvider = ManagedDeviceListProvider._();
+
+final class ManagedDeviceListProvider
+    extends
+        $FunctionalProvider<
+          AsyncValue<ManagedDevices?>,
+          ManagedDevices?,
+          FutureOr<ManagedDevices?>
+        >
+    with $FutureModifier<ManagedDevices?>, $FutureProvider<ManagedDevices?> {
+  ManagedDeviceListProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'managedDeviceListProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$managedDeviceListHash();
+
+  @$internal
+  @override
+  $FutureProviderElement<ManagedDevices?> $createElement(
+    $ProviderPointer pointer,
+  ) => $FutureProviderElement(pointer);
+
+  @override
+  FutureOr<ManagedDevices?> create(Ref ref) {
+    return managedDeviceList(ref);
+  }
+}
+
+String _$managedDeviceListHash() => r'7ae20f59b6b68442fd60311cd72e4f0a1336345c';

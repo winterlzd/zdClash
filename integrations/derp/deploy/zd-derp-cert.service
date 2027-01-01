@@ -1,0 +1,9 @@
+[Unit]
+Description=Activate a renewed DERP certificate
+[Service]
+Type=oneshot
+ExecStart=/usr/local/libexec/zd-derp-cert
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
