@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.9.14 (2027-01-01)
+
+**Features**
+
+- **tailscale** Choose an upstream proxy in Tailscale to register with your Zhendong account. Rename and remove devices in the app. Direct peers bypass the proxy. DERP traffic counts at twice the selected proxy rate. Official sign-in now asks for the key only once. (7edd5b2)
+- **tsubasa** Use UDP port hopping with Tsubasa subscriptions, share links and custom nodes. (db7d545)
+- **desktop** Switch the system proxy and TUN on or off independently. Tailscale now uses a narrower layout on wide screens. (b55dc2c)
+
 ## v0.9.13 (2026-12-31)
 
 **Features**
