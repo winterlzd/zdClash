@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.9.15 (2027-01-02)
+
+**Features**
+
+- **zdclash** Explore subscription regions on the dashboard map and trace the route on connection or node changes. Sign in to a custom Xboard domain, browse documentation by category, and view node status in two columns on wide screens. Block dedicated Google location and Maps domains and improve Android WebRTC protection and update downloads. (3f900e3)
+
 ## v0.9.14 (2027-01-01)
 
 **Features**

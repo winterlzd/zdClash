@@ -2,6 +2,24 @@
   "schemaVersion": 2,
   "versions": [
     {
+      "version": "0.9.15",
+      "tag": "v0.9.15",
+      "date": "2027-01-02",
+      "prerelease": false,
+      "groups": [
+        {
+          "type": "feat",
+          "entries": [
+            {
+              "id": "3f900e3",
+              "scope": "zdclash",
+              "text": "Explore subscription regions on the dashboard map and trace the route on connection or node changes. Sign in to a custom Xboard domain, browse documentation by category, and view node status in two columns on wide screens. Block dedicated Google location and Maps domains and improve Android WebRTC protection and update downloads."
+            }
+          ]
+        }
+      ]
+    },
+    {
       "version": "0.9.14",
       "tag": "v0.9.14",
       "date": "2027-01-01",
