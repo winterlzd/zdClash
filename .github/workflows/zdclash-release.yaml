@@ -1,0 +1,166 @@
+name: Publish zdClash
+
+on:
+  workflow_run:
+    workflows: [build]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Stable tag to publish
+        required: true
+        type: string
+      run_id:
+        description: Successful build run for the tag
+        required: true
+        type: string
+
+permissions:
+  actions: read
+  contents: write
+
+concurrency:
+  group: zdclash-release-${{ inputs.tag || github.event.workflow_run.head_branch }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: >-
+      github.repository == 'winterlzd/zdClash' &&
+      (github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       startsWith(github.event.workflow_run.head_branch, 'v') &&
+       !contains(github.event.workflow_run.head_branch, '-')))
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ inputs.tag || github.event.workflow_run.head_branch }}
+      RUN_ID: ${{ inputs.run_id || github.event.workflow_run.id }}
+    steps:
+      - name: Verify the tagged build
+        id: build
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ && "$RUN_ID" =~ ^[0-9]+$ ]]
+          tag_sha=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --jq 'select(.object.type == "commit") | .object.sha')
+          [[ "$tag_sha" =~ ^[a-f0-9]{40}$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" |
+            jq -e --arg tag "$TAG" --arg sha "$tag_sha" --arg repo "$GITHUB_REPOSITORY" '
+              .path == ".github/workflows/build.yaml" and .event == "push" and
+              .head_branch == $tag and .head_sha == $sha and
+              .head_repository.full_name == $repo and .conclusion == "success"
+            '
+          echo "sha=$tag_sha" >> "$GITHUB_OUTPUT"
+
+      - name: Check out the release source
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.build.outputs.sha }}
+          submodules: recursive
+          persist-credentials: false
+
+      - name: Download the tagged build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ env.RUN_ID }}
+          path: artifacts
+
+      - name: Assemble and check the publication
+        run: |
+          set -euo pipefail
+          version=${TAG#v}
+          mkdir release
+          python3 - <<'PY'
+          import hashlib
+          import json
+          import os
+          from pathlib import Path
+
+          tag = os.environ["TAG"]
+          version = tag.removeprefix("v")
+          sha = os.environ["BUILD_SHA"]
+          artifacts = Path("artifacts")
+          output = Path("release")
+          extensions = {
+              "android": {"apk"},
+              "linux": {"AppImage", "deb", "rpm"},
+              "macos": {"dmg"},
+              "windows": {"portable.zip", "setup.exe"},
+          }
+          packages = {
+              (platform, arch)
+              for platform in extensions
+              for arch in ("amd64", "arm64")
+          } | {("android", "armv7")}
+          for platform, arch in sorted(packages):
+              directory = artifacts / f"artifact-{platform}-{arch}"
+              manifest = json.loads((directory / "manifest.json").read_text())
+              prefix = f"FlClash-{version}-{platform}-{arch}"
+              expected = {
+                  prefix + ("-" if platform == "windows" else ".") + extension
+                  for extension in extensions[platform]
+              }
+              entries = manifest["artifacts"]
+              if len(entries) != len(expected) or {entry["name"] for entry in entries} != expected:
+                  raise SystemExit(f"Unexpected asset names in {directory}")
+              for entry in entries:
+                  path = directory / entry["name"]
+                  if (entry["commit"], entry["version"], entry["os"], entry["arch"]) != (
+                      sha, version, platform, arch
+                  ):
+                      raise SystemExit(f"Build metadata does not match {path}")
+                  with path.open("rb") as source:
+                      checksum = hashlib.file_digest(source, "sha256").hexdigest()
+                  if checksum != entry["sha256"] or path.stat().st_size != entry["size"]:
+                      raise SystemExit(f"Checksum or size does not match {path}")
+                  path.rename(output / path.name.replace("FlClash-", "zdClash-", 1))
+
+          changelog = json.loads(Path("changelog.json").read_text())
+          [change] = [entry for entry in changelog["versions"] if entry["tag"] == tag]
+          sections = [f"## zdClash {version}"]
+          sections.extend(
+              "\n".join(f"- {entry['text']}" for entry in group["entries"])
+              for group in change["groups"]
+          )
+          sections.append(
+              "选择与设备架构匹配的安装包。"
+              "Android 大多数手机使用 `android-arm64.apk`。"
+              "Windows 提供安装版和便携版。"
+              "使用 `SHA256SUMS` 校验下载文件。"
+          )
+          payload = json.dumps(
+              {"schemaVersion": changelog["schemaVersion"], "versions": [change]},
+              ensure_ascii=False,
+          ).replace(">", r"\u003e")
+          sections.append(f"<!-- flclash:changelog:json\n{payload}\n-->")
+          Path("release-notes.md").write_text("\n\n".join(sections) + "\n")
+          PY
+          for arch in amd64 arm64; do
+            binary="zd-derp-linux-$arch"
+            chmod +x "artifacts/zd-derp/$binary"
+            tar -C artifacts/zd-derp -czf "release/zd-derp-$version-linux-$arch.tar.gz" "$binary"
+          done
+          for plugin in ZdHeadscale ZdMachineBindings; do
+            plugin_version=$(jq -er '.version' "artifacts/$plugin/config.json")
+            (cd artifacts && zip -qr "../release/$plugin-$plugin_version.zip" "$plugin")
+          done
+          mkdir source
+          git archive --prefix="zdClash-$version/" HEAD | tar -xf - -C source
+          for submodule in concord plugins/prism_ui; do
+            git -C "$submodule" archive "$(git rev-parse "HEAD:$submodule")" |
+              tar -xf - -C "source/zdClash-$version/$submodule"
+          done
+          tar -czf "release/zdClash-$version-source.tar.gz" -C source "zdClash-$version"
+          (
+            cd release
+            sha256sum -- * > SHA256SUMS
+            sha256sum --check SHA256SUMS
+          )
+        env:
+          BUILD_SHA: ${{ steps.build.outputs.sha }}
+
+      - name: Publish with verified assets
+        run: |
+          gh release create "$TAG" release/* --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "zdClash ${TAG#v}" --notes-file release-notes.md --draft
+          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false --latest
