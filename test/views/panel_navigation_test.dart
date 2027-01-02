@@ -358,6 +358,7 @@ class _PanelHarness {
     ];
     final container = ProviderContainer(
       overrides: [
+        sourcePreviewProvider.overrideWith((_, _) async => null),
         profilesProvider.overrideWith(
           () => TestProfiles(proxies ? [profile] : []),
         ),

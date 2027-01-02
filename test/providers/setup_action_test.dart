@@ -4990,25 +4990,17 @@ void main() {
             .applyProfile(force: true),
         isTrue,
       );
-      final rules = pushed!.patch
-          .where(
-            (entry) =>
-                entry.op == PatchOp.prepend && entry.path.single == 'rules',
-          )
-          .map((entry) => entry.value);
-      expect(
-        rules,
-        contains(
-          equals([
-            {
-              'rule': 'DOMAIN,a.example',
-              'outbound': ['Media'],
-              'otherwise': 'match',
-            },
-            'DOMAIN,b.example,HK',
-          ]),
-        ),
+      final rules = pushed!.patch.firstWhere(
+        (entry) => entry.op == PatchOp.prepend && entry.path.single == 'rules',
       );
+      expect(rules.value, [
+        {
+          'rule': 'DOMAIN,a.example',
+          'outbound': ['Media'],
+          'otherwise': 'match',
+        },
+        'DOMAIN,b.example,HK',
+      ]);
     });
 
     test('leaving an editor rebuilds the profile only once its inputs '
@@ -6408,21 +6400,19 @@ void main() {
       expect(recipe.source, await appPath.getProfilePath('${profile.id}'));
       expect(
         recipe.patch
-            .where((entry) => entry.op == PatchOp.prepend)
-            .map((entry) => entry.toJson()),
-        contains(
-          equals({
-            'op': 'prepend',
-            'path': '/rules',
-            'value': [
-              {
-                'rule': 'DOMAIN,added.test',
-                'outbound': ['MATCH'],
-                'otherwise': 'match',
-              },
-            ],
-          }),
-        ),
+            .firstWhere((entry) => entry.op == PatchOp.prepend)
+            .toJson(),
+        {
+          'op': 'prepend',
+          'path': '/rules',
+          'value': [
+            {
+              'rule': 'DOMAIN,added.test',
+              'outbound': ['MATCH'],
+              'otherwise': 'match',
+            },
+          ],
+        },
       );
       expect(await configFile.readAsString(), 'previous');
       expect(globalState.lastConfigCounts, (groups: 2, proxies: 3, rules: 5));
