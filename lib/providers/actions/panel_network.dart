@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/core/core.dart';
 import 'package:fl_clash/models/custom_proxy_names.dart';
@@ -11,6 +13,43 @@ const _domestic = [
   'https://doh.pub/dns-query',
 ];
 const _foreign = 'zdClash-foreign-dns';
+
+// Maps also shares www.google.com with Search. Only match dedicated hosts.
+const _locationRules = [
+  'DOMAIN,userlocation.googleapis.com,REJECT',
+  'DOMAIN,locationhistory-pa.googleapis.com,REJECT',
+  'DOMAIN,locationhistoryaggregates-pa.googleapis.com,REJECT',
+  'DOMAIN,maps.google.com,REJECT',
+  'DOMAIN,maps.google.cn,REJECT',
+  'DOMAIN,googlemaps.com,REJECT',
+  'DOMAIN,www.googlemaps.com,REJECT',
+  'DOMAIN,maps.google.com.hk,REJECT',
+  'DOMAIN,maps.google.com.tw,REJECT',
+  'DOMAIN,maps.google.co.jp,REJECT',
+  'DOMAIN,maps.google.co.uk,REJECT',
+  'DOMAIN,maps.google.de,REJECT',
+  'DOMAIN,maps.google.fr,REJECT',
+  'DOMAIN,mt0.google.com,REJECT',
+  'DOMAIN,mt1.google.com,REJECT',
+  'DOMAIN,mt2.google.com,REJECT',
+  'DOMAIN,mt3.google.com,REJECT',
+  'DOMAIN,maps.googleapis.com,REJECT',
+  'DOMAIN,maps-pa.googleapis.com,REJECT',
+  'DOMAIN,maps.gstatic.com,REJECT',
+  'DOMAIN,maps.app.goo.gl,REJECT',
+  'DOMAIN,maps.googleapis.cn,REJECT',
+  'DOMAIN,maps.gstatic.cn,REJECT',
+  'DOMAIN,streetviewpixels-pa.googleapis.com,REJECT',
+];
+const _locationPatch = PatchEntry.prepend(['rules'], _locationRules);
+const _networkProtectionPatch = PatchEntry.prepend(
+  ['rules'],
+  [
+    ..._locationRules,
+    r'DOMAIN-REGEX,(?i)(^|\.)(stun|turn)s?[0-9]*([.-]|$),REJECT',
+    'DST-PORT,3478/5349/19302-19309,REJECT-DROP',
+  ],
+);
 
 String? _dnsExit(ProfilePreview source) {
   const localTypes = {'direct', 'reject', 'pass', 'dns'};
@@ -32,7 +71,12 @@ String? _dnsExit(ProfilePreview source) {
   return first;
 }
 
-List<PatchEntry> panelNetworkPatch(ProfilePreview source) {
+List<PatchEntry> profileNetworkPatch(ProfilePreview? source, {String? os}) {
+  if (source == null) {
+    return (os ?? Platform.operatingSystem) == 'android'
+        ? const [_networkProtectionPatch]
+        : const [_locationPatch];
+  }
   final exit = _dnsExit(source);
   // Only the main resolver has lazy fallback. Policy matches bypass it.
   return [
@@ -75,12 +119,6 @@ List<PatchEntry> panelNetworkPatch(ProfilePreview source) {
         },
       },
     ),
-    const PatchEntry.prepend(
-      ['rules'],
-      [
-        r'DOMAIN-REGEX,(?i)(^|\.)(stun|turn)s?[0-9]*([.-]|$),REJECT',
-        'DST-PORT,3478/5349/19302-19309,REJECT-DROP',
-      ],
-    ),
+    _networkProtectionPatch,
   ];
 }

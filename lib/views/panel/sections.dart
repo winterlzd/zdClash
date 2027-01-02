@@ -24,7 +24,6 @@ class _SectionState extends State<_Section> {
   late Future<List<dynamic>> _result = _load();
   bool _busy = false;
   Timer? _paymentCheck;
-  String _filter = '';
 
   @override
   void dispose() {
@@ -198,12 +197,14 @@ class _SectionState extends State<_Section> {
       if (widget.page == _Page.traffic) {
         return _TrafficView(records: panelRows(data.first));
       }
+      if (widget.page == _Page.docs) {
+        return _Docs(data: data.first, go: widget.go);
+      }
       if (widget.page == _Page.profile) return personal(data);
       final items = switch (widget.page) {
         _Page.orders => orders(panelRows(data.first)),
         _Page.order => order(panelMap(data.first), panelRows(data.last)),
         _Page.cards => cards(panelMap(data.first)),
-        _Page.docs => docs(data.first),
         _Page.tickets => tickets(panelRows(data.first)),
         _Page.ticket => ticket(panelMap(data.first)),
         _Page.invite => invite(data),
@@ -212,15 +213,6 @@ class _SectionState extends State<_Section> {
       return Column(
         children: [
           if (_busy) const LinearProgressIndicator(),
-          if (widget.page == _Page.docs)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: TextField(
-                decoration: InputDecoration(hintText: l.search),
-                onChanged: (value) =>
-                    setState(() => _filter = value.trim().toLowerCase()),
-              ),
-            ),
           Expanded(
             child: items.isEmpty
                 ? Center(child: Text(l.noData))
@@ -240,25 +232,6 @@ class _SectionState extends State<_Section> {
       );
     },
   );
-
-  List<Widget> docs(dynamic data) {
-    final groups = data is PanelData ? data : <String, dynamic>{'': data};
-    return [
-      for (final group in groups.entries)
-        for (final doc in panelRows(group.value))
-          if ('${group.key} ${doc['title']}'.toLowerCase().contains(_filter))
-            _Box(
-              '${doc['title']}',
-              detail: '${group.key}   ${_date(doc['updated_at'])}',
-              actions: [
-                button(
-                  l.view,
-                  () async => widget.go(_Page.article, '${doc['id']}'),
-                ),
-              ],
-            ),
-    ];
-  }
 }
 
 class _Fields extends StatefulWidget {

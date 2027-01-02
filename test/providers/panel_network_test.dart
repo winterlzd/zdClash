@@ -13,7 +13,7 @@ void main() {
     matchRules: ['MATCH,Auto', 'MATCH,主线路 #1'],
   );
   Map dns(ProfilePreview preview) =>
-      panelNetworkPatch(
+      profileNetworkPatch(
             preview,
           ).singleWhere((p) => p.path.first == 'dns').value!
           as Map;
@@ -36,7 +36,7 @@ void main() {
     ]);
     expect(settings['default-nameserver'], settings['fallback']);
     expect(settings['direct-nameserver'], isNull);
-    final provider = panelNetworkPatch(source).first;
+    final provider = profileNetworkPatch(source).first;
     expect(
       (settings['nameserver-policy'] as Map).keys.single,
       'rule-set:${provider.path.last}',
@@ -78,9 +78,62 @@ void main() {
   );
 
   test('STUN and TURN restrictions are prepended to subscription rules', () {
-    final entry = panelNetworkPatch(source).last;
+    final entry = profileNetworkPatch(source).last;
     expect(entry.path, ['rules']);
     expect(entry.op, PatchOp.prepend);
-    expect(entry.value, contains('DST-PORT,3478/5349/19302-19309,REJECT-DROP'));
+    final locations =
+        profileNetworkPatch(null, os: 'linux').single.value as List;
+    expect((entry.value as List).skip(locations.length), [
+      r'DOMAIN-REGEX,(?i)(^|\.)(stun|turn)s?[0-9]*([.-]|$),REJECT',
+      'DST-PORT,3478/5349/19302-19309,REJECT-DROP',
+    ]);
+  });
+
+  test('ordinary Android profiles prepend the same STUN and TURN rules', () {
+    final panel = profileNetworkPatch(source, os: 'android');
+    final ordinary = profileNetworkPatch(null, os: 'android');
+    expect(ordinary.single.toJson(), panel.last.toJson());
+  });
+
+  test('location and Maps restrictions use exact dedicated domains', () {
+    final rules = profileNetworkPatch(null, os: 'linux').single.value as List;
+    final domains = <String>{};
+    for (final rule in rules.cast<String>()) {
+      final parts = rule.split(',');
+      expect(parts, ['DOMAIN', parts[1], 'REJECT']);
+      domains.add(parts[1]);
+    }
+    expect(
+      domains,
+      containsAll([
+        'userlocation.googleapis.com',
+        'locationhistory-pa.googleapis.com',
+        'locationhistoryaggregates-pa.googleapis.com',
+        'maps.google.com',
+        'maps.googleapis.com',
+        'maps.gstatic.com',
+        'maps.app.goo.gl',
+        'maps-pa.googleapis.com',
+      ]),
+    );
+    for (final name in [
+      'www.google.com',
+      'accounts.google.com',
+      'mail.google.com',
+      'play.googleapis.com',
+      'www.gstatic.com',
+      'youtube.com',
+    ]) {
+      expect(domains, isNot(contains(name)));
+    }
+    expect(
+      (profileNetworkPatch(source).last.value as List).take(rules.length),
+      rules,
+    );
+    for (final os in ['linux', 'macos', 'windows']) {
+      final entry = profileNetworkPatch(null, os: os).single;
+      expect(entry.op, PatchOp.prepend);
+      expect(entry.value, rules);
+    }
   });
 }

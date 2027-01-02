@@ -138,7 +138,7 @@ class _ServerSnapshot {
     );
   }
 
-  String summary(AppLocalizations l) {
+  List<String> summary(AppLocalizations l) {
     final availability = _measurement(
       panelMap(meta['network_availability'])['pct'],
     );
@@ -162,7 +162,7 @@ class _ServerSnapshot {
         '${l.networkSpeed}  ${_bytes(traffic['total_bytes_per_second'])}/s   ↑ ${_bytes(traffic['out_bytes_per_second'])}/s   ↓ ${_bytes(traffic['in_bytes_per_second'])}/s',
       if (traffic['reporting'] != null && traffic['machines'] != null)
         '${l.server}  ${traffic['reporting']} / ${traffic['machines']}    ${_clock(traffic['updated_at'])}',
-    ].join('\n');
+    ];
   }
 }
 
@@ -284,8 +284,20 @@ class _ServersState extends State<_Servers>
     }
     return _Box(
       '${l.panelServers}   ${nodes.where((n) => _on(n.node['is_online'])).length} / ${nodes.length}',
-      detail: snapshot.summary(l),
-      content: _seconds == 0 ? null : Text(l.panelProbeRetry(_seconds)),
+      content: Wrap(
+        spacing: 24,
+        runSpacing: 8,
+        children: [
+          for (final metric in snapshot.summary(l))
+            Text(
+              metric,
+              style: AppTextStyle.subheadline
+                  .of(context)
+                  .copyWith(color: context.colorScheme.onSurfaceVariant),
+            ),
+          if (_seconds > 0) Text(l.panelProbeRetry(_seconds)),
+        ],
+      ),
       actions: [
         FilledButton(
           onPressed: () => widget.go(_Page.proxies),
@@ -331,42 +343,69 @@ class _ServersState extends State<_Servers>
         return order == 0 ? a.index.compareTo(b.index) : order;
       });
     }
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: TextField(
-            decoration: InputDecoration(hintText: l.search),
-            onChanged: (v) => setState(() => _filter = v.trim().toLowerCase()),
-          ),
-        ),
-        if (_error != null)
-          TextButton(
-            onPressed: restartPolling,
-            child: Text('${panelError(context, _error)}   ${l.retry}'),
-          ),
-        if (snapshot == null && _error == null) const LinearProgressIndicator(),
-        if (snapshot != null)
-          Expanded(
-            child: PrismListView(
-              padding: const EdgeInsets.all(16),
-              gap: 12,
-              itemCount: math.max(1, nodes.length) + 1,
-              itemBuilder: (_, i) {
-                if (i == 0) return _header(snapshot);
-                if (nodes.isEmpty) return Center(child: Text(l.noData));
-                final node = nodes[i - 1];
-                return _NodeStatus(
-                  node: node,
-                  expanded: _expanded == node.id,
-                  toggle: () => setState(
-                    () => _expanded = _expanded == node.id ? null : node.id,
-                  ),
-                );
-              },
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 1200),
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: TextField(
+                decoration: InputDecoration(hintText: l.search),
+                onChanged: (v) =>
+                    setState(() => _filter = v.trim().toLowerCase()),
+              ),
             ),
-          ),
-      ],
+            if (_error != null)
+              TextButton(
+                onPressed: restartPolling,
+                child: Text('${panelError(context, _error)}   ${l.retry}'),
+              ),
+            if (snapshot == null && _error == null)
+              const LinearProgressIndicator(),
+            if (snapshot != null)
+              Expanded(
+                child: LayoutBuilder(
+                  builder: (context, box) =>
+                      _cards(snapshot, nodes, _wide(context, box)),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _cards(_ServerSnapshot snapshot, List<_Server> nodes, bool wide) {
+    Widget card(_Server node) => _NodeStatus(
+      node: node,
+      expanded: _expanded == node.id,
+      toggle: () =>
+          setState(() => _expanded = _expanded == node.id ? null : node.id),
+    );
+    final rows = wide ? (nodes.length + 1) ~/ 2 : nodes.length;
+    return PrismListView(
+      padding: EdgeInsets.fromLTRB(16, 16, 16, 16 + context.bottomInset),
+      gap: 12,
+      itemCount: math.max(1, rows) + 1,
+      itemBuilder: (_, i) {
+        if (i == 0) return _header(snapshot);
+        if (nodes.isEmpty) return Center(child: Text(l.noData));
+        if (!wide) return card(nodes[i - 1]);
+        final left = (i - 1) * 2;
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 12,
+          children: [
+            Expanded(child: card(nodes[left])),
+            Expanded(
+              child: left + 1 < nodes.length
+                  ? card(nodes[left + 1])
+                  : const SizedBox.shrink(),
+            ),
+          ],
+        );
+      },
     );
   }
 }

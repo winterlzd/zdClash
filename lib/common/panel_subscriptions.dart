@@ -3,7 +3,7 @@ import 'dart:math' as math;
 import 'package:fl_clash/common/xboard.dart';
 
 class PanelSubscriptions {
-  PanelSubscriptions(this.main, PanelData data, this.id) {
+  PanelSubscriptions(this.main, PanelData data, this.id, {this.endpoint}) {
     for (final row in panelRows(data['tokens'])) {
       final key = int.tryParse('${row['id']}');
       if (key == null || key <= 0 || row['status'] != 'active') continue;
@@ -15,7 +15,7 @@ class PanelSubscriptions {
         continue;
       }
       try {
-        panelSubscription('${row['subscribe_url']}');
+        panelSubscription('${row['subscribe_url']}', endpoint: endpoint);
         choices[key] = row;
       } on PanelFailure {
         continue;
@@ -23,6 +23,7 @@ class PanelSubscriptions {
     }
   }
 
+  final String? endpoint;
   final PanelData main;
   final int? id;
   final choices = <int, PanelData>{};

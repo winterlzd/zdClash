@@ -9,6 +9,10 @@ class AppLocalizationsEs extends AppLocalizations {
   AppLocalizationsEs([String locale = 'es']) : super(locale);
 
   @override
+  String get panelDomainHint =>
+      'Introduce un dominio válido, como panel.example.com';
+
+  @override
   String get panelChangeEndpoint => 'Cambiar servidor del servicio';
 
   @override
@@ -301,6 +305,34 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get panelTokens => 'Suscripciones secundarias';
+
+  @override
+  String get routeMap => 'Mapa de ruta';
+
+  @override
+  String get traceRoute => 'Trazar ruta';
+
+  @override
+  String get traceDisclosure =>
+      'Se rastrea la IP de salida desde la red del dispositivo. Las IP públicas se envían a IP.SB para estimar ubicaciones. Las desconocidas se dejan en blanco.';
+
+  @override
+  String get traceIncomplete => 'Salida no alcanzada';
+
+  @override
+  String get traceUnavailable => 'Ruta no disponible';
+
+  @override
+  String get traceEstimate => 'Ubicaciones IP estimadas';
+
+  @override
+  String get traceDevice => 'Dispositivo';
+
+  @override
+  String get traceConnect => 'Conéctate para trazar la ruta';
+
+  @override
+  String get traceNoReply => 'Sin respuesta';
 
   @override
   String get panelRegions => 'Regiones';

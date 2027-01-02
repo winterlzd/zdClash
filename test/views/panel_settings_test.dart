@@ -39,6 +39,7 @@ class _Api extends Xboard {
   int usage = 128;
   bool revoked = false;
   bool offline = false;
+  bool grouped = false;
   @override
   Future<PanelData> request(
     String endpoint, {
@@ -87,9 +88,21 @@ class _Api extends Xboard {
       },
       'knowledge/fetch' =>
         query?['id'] == null
-            ? [
-                {'id': 1, 'title': 'Guide'},
-              ]
+            ? grouped
+                  ? {
+                      'Start': [
+                        {'id': 1, 'title': 'Guide'},
+                        {'id': 2, 'title': 'Install'},
+                      ],
+                      'Account': [
+                        {'id': 3, 'title': 'Billing'},
+                      ],
+                    }
+                  : [
+                      {'id': 1, 'title': 'Guide', 'category': 'Start'},
+                      {'id': 2, 'title': 'Install', 'category': 'Start'},
+                      {'id': 3, 'title': 'Billing', 'category': 'Account'},
+                    ]
             : {
                 'title': 'Guide',
                 'body': '''## Getting started
@@ -139,12 +152,14 @@ void main() {
     WidgetTester tester, {
     Size size = const Size(360, 810),
     int? subId,
+    String? endpoint,
     Completer<void>? slowInfo,
   }) async {
     api = _Api()..slowInfo = slowInfo;
     FlutterSecureStorage.setMockInitialValues({
+      'zd.panel.host': ?endpoint,
       'zd.panel.session': PanelSession(
-        panelHosts.first,
+        endpoint ?? panelHosts.first,
         'example',
         subId: subId,
       ).encode(),
@@ -306,11 +321,40 @@ void main() {
     expect(api.session?.subId, 8);
   });
 
+  for (final size in [const Size(360, 810), const Size(1300, 900)]) {
+    testWidgets('categories and search narrow down articles at $size', (
+      tester,
+    ) async {
+      await pump(tester, size: size);
+      api.grouped = size.width >= 800;
+      if (size.width < 800) await tap(tester, '设置');
+      await tap(tester, '使用文档');
+      expect(find.text('Account'), findsNWidgets(2));
+      await tester.tap(find.text('Start').first);
+      await tester.pumpAndSettle();
+      expect(find.text('Billing'), findsNothing);
+      await tester.enterText(find.byType(EditableText), 'INSTALL');
+      await tester.pumpAndSettle();
+      expect(find.text('Install'), findsOneWidget);
+      expect(find.text('Guide'), findsNothing);
+    });
+  }
+
+  testWidgets('a custom domain restores its own session and dashboard', (
+    tester,
+  ) async {
+    const domain = 'panel.example.org';
+    await pump(tester, endpoint: domain);
+    expect(api.session?.host, domain);
+    expect(find.text(domain), findsOneWidget);
+    expect(find.text('Zhendong 代理'), findsNothing);
+  });
+
   testWidgets('article renders selectable Markdown blocks and links', (
     tester,
   ) async {
     await pump(tester);
-    for (final label in ['设置', '使用文档', '查看']) {
+    for (final label in ['设置', '使用文档', 'Guide']) {
       await tap(tester, label);
     }
     expect(find.text('Getting started'), findsOneWidget);

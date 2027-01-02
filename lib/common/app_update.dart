@@ -146,12 +146,14 @@ Future<String> fileSha256(String path) {
 Future<void> clearUpdateDownloads() async {
   try {
     await app?.clearDownloads();
-    await safeDeletePath(await appPath.updateDirPath);
   } on PlatformException catch (error) {
     commonPrint.log(
       'Clearing system downloads failed: ${compactError(error)}',
       logLevel: LogLevel.warning,
     );
+  }
+  try {
+    await safeDeletePath(await appPath.updateDirPath);
   } on FileSystemException catch (error) {
     commonPrint.log(
       'Clearing update downloads failed: ${compactError(error)}',

@@ -14,7 +14,6 @@ import 'package:fl_clash/common/release_asset.dart';
 import 'package:fl_clash/common/release_version.dart';
 import 'package:fl_clash/common/string.dart';
 import 'package:fl_clash/enum/enum.dart';
-import 'package:fl_clash/plugins/app.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:path/path.dart' show join;
 
@@ -256,24 +255,15 @@ class Request {
     }
     final path = join(directory, name);
     final uri = releaseAssetUri(tag, name);
-    await _releaseFile(name, () async {
-      if (app case final android?) {
-        await android.downloadFile(
-          uri,
-          path,
-          title: name,
-          onReceiveProgress: onReceiveProgress ?? (_, _) {},
-          cancelToken: cancelToken ?? CancelToken(),
-        );
-      } else {
-        await releaseDio.downloadUri(
-          uri,
-          path,
-          onReceiveProgress: onReceiveProgress,
-          cancelToken: cancelToken,
-        );
-      }
-    });
+    await _releaseFile(
+      name,
+      () => releaseDio.downloadUri(
+        uri,
+        path,
+        onReceiveProgress: onReceiveProgress,
+        cancelToken: cancelToken,
+      ),
+    );
     if (await fileSha256(path) != expected) {
       throw ReleaseNotVerifiedException(name);
     }
@@ -281,17 +271,11 @@ class Request {
   }
 }
 
-// DownloadManager reports an HTTP failure by its status code.
 Future<T> _releaseFile<T>(String name, Future<T> Function() fetch) async {
   try {
     return await fetch();
   } on DioException catch (error) {
     if (error.response?.statusCode == HttpStatus.notFound) {
-      throw ReleaseFileMissingException(name);
-    }
-    rethrow;
-  } on SystemDownloadException catch (error) {
-    if (error.reason == HttpStatus.notFound) {
       throw ReleaseFileMissingException(name);
     }
     rethrow;

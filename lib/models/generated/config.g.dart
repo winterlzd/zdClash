@@ -394,7 +394,7 @@ _VpnProps _$VpnPropsFromJson(Map<String, dynamic> json) => _VpnProps(
   enable: json['enable'] as bool? ?? true,
   systemProxy: json['systemProxy'] as bool? ?? true,
   ipv6: json['ipv6'] as bool? ?? false,
-  allowBypass: json['allowBypass'] as bool? ?? true,
+  allowBypass: json['allowBypass'] as bool? ?? false,
   dnsHijacking: json['dnsHijacking'] as bool? ?? false,
   inet4Address: json['inet4Address'] as String? ?? '',
   inet6Address: json['inet6Address'] as String? ?? '',

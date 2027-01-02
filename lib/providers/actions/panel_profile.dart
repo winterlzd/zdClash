@@ -13,8 +13,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 const _origin = 'https://net.zhendong.gay';
 
-int panelProfileId(String email) {
-  final digest = sha256.convert(utf8.encode('$_origin/$email'));
+int panelProfileId(String email, {String? host}) {
+  final origin = host == null || panelHosts.contains(host)
+      ? _origin
+      : 'https://$host';
+  final digest = sha256.convert(utf8.encode('$origin/$email'));
   return int.parse(digest.toString().substring(0, 15), radix: 16);
 }
 
@@ -95,7 +98,7 @@ class PanelProfile {
   Future<void> synchronize(Xboard api, String email, PanelData sub) async {
     final session = api.session;
     if (session == null) throw const PanelExpired();
-    final id = panelProfileId(email);
+    final id = panelProfileId(email, host: session.host);
     if (container.read(profilesProvider).any((p) => p.id != id)) {
       await clear();
       if (api.session != session) return;
@@ -110,7 +113,7 @@ class PanelProfile {
       if (container.read(profilesProvider).isNotEmpty) await clear();
       return;
     }
-    final uri = panelSubscription(url as String);
+    final uri = panelSubscription(url as String, endpoint: session.host);
     final bytes = await api.download(uri);
     await _queue(() async {
       if (api.session != session) return;

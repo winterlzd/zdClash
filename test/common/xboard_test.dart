@@ -11,6 +11,7 @@ import 'package:passkeys/authenticator.dart';
 import 'package:passkeys/types.dart';
 
 part 'xboard_chat_cases.dart';
+part 'xboard_endpoint_cases.dart';
 
 class _Server implements HttpClientAdapter {
   _Server(this.answer);
@@ -74,6 +75,7 @@ class _Keys extends Fake implements PasskeyAuthenticator {
 
 void main() {
   const signedIn = PanelSession('net.zhendong.gay', 'Bearer example');
+  _customEndpoints();
   _chatCases(signedIn);
   _routingEvents(signedIn);
 
@@ -86,7 +88,10 @@ void main() {
       final api = Xboard(adapter: adapter);
       addTearDown(api.close);
       expect(api.host, 'net.math-academy.top');
-      expect(() => api.selectHost('example.org'), throwsA(isA<PanelFailure>()));
+      expect(
+        () => api.selectHost('http://example.org'),
+        throwsA(isA<PanelFailure>()),
+      );
       api.selectHost('net.zdk.cool');
       final session = await api.login('user@example.org', 'example');
       expect(session.host, 'net.zdk.cool');

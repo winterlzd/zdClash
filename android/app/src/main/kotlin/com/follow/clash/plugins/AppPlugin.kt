@@ -16,6 +16,7 @@ import android.provider.Settings
 import androidx.core.view.OnApplyWindowInsetsListener
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import com.follow.clash.ServiceController
 import com.follow.clash.SystemCaStore
 import com.follow.clash.VpnConsentRequest
 import com.follow.clash.common.Components
@@ -24,6 +25,8 @@ import com.follow.clash.common.registerReceiverCompat
 import com.follow.clash.getPackageIconPath
 import com.follow.clash.getPackageLabel
 import com.follow.clash.packages.PackageResolver
+import com.follow.clash.service.ProxyService
+import com.follow.clash.service.VpnService
 import com.follow.clash.showToast
 import com.google.gson.Gson
 import io.flutter.embedding.engine.plugins.FlutterPlugin
@@ -151,6 +154,14 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
 
     override fun onMethodCall(call: MethodCall, result: Result) {
         when (call.method) {
+            "protectTraceSocket" -> reply(result) {
+                when (val service = ServiceController.runner.connectedService()) {
+                    is VpnService -> service.protect(call.arguments as Int)
+                    is ProxyService -> true
+                    else -> false
+                }
+            }
+
             "watchNetwork" -> {
                 if (call.arguments == true) networkWatcher?.start() else networkWatcher?.stop()
                 result.success(true)

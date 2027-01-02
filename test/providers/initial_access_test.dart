@@ -73,6 +73,12 @@ void main() {
     expect(saved().dnsHijacking, isTrue);
   });
 
+  test('VPN bypass requires an explicit saved setting', () {
+    expect(Config.fromJson({}).vpnProps.allowBypass, isFalse);
+    expect(VpnProps.fromJson({}).allowBypass, isFalse);
+    expect(VpnProps.fromJson({'allowBypass': true}).allowBypass, isTrue);
+  });
+
   test(
     'smart selection uses the visible internet apps once after permission',
     () async {

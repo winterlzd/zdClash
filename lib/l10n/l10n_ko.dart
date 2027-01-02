@@ -9,6 +9,9 @@ class AppLocalizationsKo extends AppLocalizations {
   AppLocalizationsKo([String locale = 'ko']) : super(locale);
 
   @override
+  String get panelDomainHint => '올바른 도메인을 입력하세요 (예: panel.example.com)';
+
+  @override
   String get panelChangeEndpoint => '서비스 엔드포인트 변경';
 
   @override
@@ -293,6 +296,34 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get panelTokens => '하위 구독';
+
+  @override
+  String get routeMap => '경로 지도';
+
+  @override
+  String get traceRoute => '경로 추적';
+
+  @override
+  String get traceDisclosure =>
+      '기기 네트워크에서 출구 IP까지 추적합니다. 공인 IP를 IP.SB로 전송하여 위치를 추정하며 알 수 없는 위치는 비워 둡니다.';
+
+  @override
+  String get traceIncomplete => '출구에 도달하지 못함';
+
+  @override
+  String get traceUnavailable => '추적 불가';
+
+  @override
+  String get traceEstimate => '추정 IP 위치';
+
+  @override
+  String get traceDevice => '기기';
+
+  @override
+  String get traceConnect => '연결 후 추적 가능';
+
+  @override
+  String get traceNoReply => '응답 없음';
 
   @override
   String get panelRegions => '지역';

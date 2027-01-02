@@ -11,6 +11,8 @@ import 'package:fl_clash/common/xboard.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/features/form/form_page.dart';
 import 'package:fl_clash/features/form/form_row.dart';
+import 'package:fl_clash/features/route_map/route_map_card.dart';
+import 'package:fl_clash/features/route_map/session.dart';
 import 'package:fl_clash/l10n/l10n.dart';
 import 'package:fl_clash/models/custom_proxy_names.dart';
 import 'package:fl_clash/models/models.dart'
@@ -46,6 +48,7 @@ part 'layout.dart';
 part 'overview.dart';
 part 'servers.dart';
 part 'sections.dart';
+part 'docs.dart';
 part 'article.dart';
 part 'billing.dart';
 part 'traffic.dart';
@@ -122,7 +125,10 @@ class PanelAccount {
   String get email => user['email'] as String? ?? '';
   String? get link {
     try {
-      return panelSubscription('${subscription['subscribe_url']}').toString();
+      return panelSubscription(
+        '${subscription['subscribe_url']}',
+        endpoint: subscriptions?.endpoint,
+      ).toString();
     } on PanelFailure {
       return null;
     }
@@ -413,6 +419,7 @@ class _PanelState extends ConsumerState<UserPanel> {
 
   Widget _body(bool wide) => switch (_page) {
     _Page.dashboard => _Dashboard(
+      host: widget.api.host,
       wide: wide,
       editing: _editingWide != null,
       onDone: _finishEdit,
@@ -533,7 +540,12 @@ class _PanelState extends ConsumerState<UserPanel> {
                                     ),
                                   ),
                                 ),
-                              Positioned.fill(child: _body(wide)),
+                              Positioned.fill(
+                                child: _RouteMonitor(
+                                  wide: wide,
+                                  child: _body(wide),
+                                ),
+                              ),
                             ],
                           ),
                         ),

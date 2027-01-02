@@ -80,8 +80,8 @@ class _PanelGateState extends ConsumerState<PanelGate> {
   Future<void> _restore() async {
     try {
       _api.session = await PanelStorage.session();
-      final preferred = await PanelStorage.host();
-      if (preferred != null && panelHosts.contains(preferred)) {
+      final preferred = panelDomain(await PanelStorage.host());
+      if (preferred != null) {
         _api.selectHost(preferred);
       }
     } catch (_) {
@@ -113,7 +113,7 @@ class _PanelGateState extends ConsumerState<PanelGate> {
   }
 
   Future<void> _selectHost(String host) async {
-    if (_busy || !panelHosts.contains(host) || host == _api.host) return;
+    if (_busy || panelDomain(host) != host || host == _api.host) return;
     final session = _api.session;
     if (session != null) {
       final l = context.appLocalizations;
@@ -235,7 +235,12 @@ class _PanelGateState extends ConsumerState<PanelGate> {
       if (selected != null && tokens['tokens'] is! List) {
         throw const PanelFailure();
       }
-      final subscriptions = PanelSubscriptions(main, tokens, selected);
+      final subscriptions = PanelSubscriptions(
+        main,
+        tokens,
+        selected,
+        endpoint: session.host,
+      );
       if (switching && subscriptions.unavailable) throw const PanelFailure();
       final sub = subscriptions.subscription;
       if (switching) {
@@ -272,7 +277,7 @@ class _PanelGateState extends ConsumerState<PanelGate> {
       if (mounted && _api.session == session) {
         ref
             .read(managedSessionProvider.notifier)
-            .bind(panelProfileId(email), session);
+            .bind(panelProfileId(email, host: session.host), session);
       }
     } catch (error) {
       if (_api.session == session) _failure = error;
@@ -338,6 +343,7 @@ class _PanelGateState extends ConsumerState<PanelGate> {
         return false;
       },
       child: PanelLogin(
+        key: ValueKey(_api.host),
         busy: _busy,
         api: _api,
         authenticate: _authenticate,

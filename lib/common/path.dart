@@ -105,13 +105,8 @@ class AppPath {
     return join(await homeDirPath, coreTempDirectoryName, 'temp$uniqueId');
   }
 
-  /// On Android the app's external downloads directory, the one the system
-  /// download manager can write to.
   Future<String> get updateDirPath async {
-    final directory = system.isAndroid
-        ? await downloadDirPath
-        : (await cacheDir.future).path;
-    return join(directory, 'update');
+    return join((await cacheDir.future).path, 'update');
   }
 
   Future<String> get lockFilePath async {

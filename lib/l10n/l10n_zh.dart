@@ -9,6 +9,9 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
+  String get panelDomainHint => '请输入有效域名，例如 panel.example.com';
+
+  @override
   String get panelChangeEndpoint => '切换服务端点';
 
   @override
@@ -291,6 +294,34 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get panelTokens => '子订阅令牌';
+
+  @override
+  String get routeMap => '线路地图';
+
+  @override
+  String get traceRoute => '路由追踪';
+
+  @override
+  String get traceDisclosure =>
+      '通过设备网络探测到出口 IP 的路径。将向 IP.SB 查询公网跳点的大致位置，无法定位的跳点保留为空。';
+
+  @override
+  String get traceIncomplete => '未到达出口';
+
+  @override
+  String get traceUnavailable => '无法探测路由';
+
+  @override
+  String get traceEstimate => 'IP 位置为估算值';
+
+  @override
+  String get traceDevice => '本机';
+
+  @override
+  String get traceConnect => '连接后可追踪出口';
+
+  @override
+  String get traceNoReply => '无响应';
 
   @override
   String get panelRegions => '地区';

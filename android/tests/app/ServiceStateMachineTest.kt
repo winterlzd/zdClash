@@ -2930,7 +2930,9 @@ class ServiceStateMachineTest {
     fun `a lost binding blocks idle even before the release job starts`() = runTest {
         val host = FakeHost(backgroundScope)
         host.machine.requestStart(vpnOptions()).await()
+        assertEquals(host.service, host.runner.connectedService())
         host.system.lose()
+        assertNull(host.runner.connectedService())
         val stop = host.machine.requestStop()
         assertFalse(host.machine.changes.value!!.settled)
         stop.await()

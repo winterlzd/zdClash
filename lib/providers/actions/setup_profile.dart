@@ -93,7 +93,7 @@ class SetupProfileBuilder {
         ),
       ),
     );
-    if (panel != null) patch.addAll(panelNetworkPatch(panel));
+    patch.addAll(profileNetworkPatch(panel));
     return source.withPatch(
       patch,
       hostEffects: !_ref.read(isDeveloperBuildProvider),

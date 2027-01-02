@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:fl_clash/common/xboard.dart';
+import 'package:fl_clash/features/route_map/route_map_card.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
@@ -404,10 +405,10 @@ void main() {
       await press('关闭');
       await press('排序 · 默认');
       await press('CT 延迟 ↑');
-      double top(String name) =>
-          tester.getTopLeft(find.textContaining(name)).dy;
-      expect(top('Bravo'), lessThan(top('Tokyo A')));
-      expect(top('Tokyo B'), greaterThan(top('Tokyo A')));
+      Offset pos(String name) => tester.getTopLeft(find.textContaining(name));
+      expect(pos('Bravo').dy, pos('Tokyo A').dy);
+      expect(pos('Bravo').dx, lessThan(pos('Tokyo A').dx));
+      expect(pos('Tokyo B').dy, greaterThan(pos('Tokyo A').dy));
       await press('地区 · 全部');
       await press('🇯🇵 JP (2)');
       expect(find.textContaining('Bravo'), findsNothing);
@@ -556,6 +557,14 @@ void main() {
       (tester) async {
         await pump(tester, panel(), size, ready: true);
         expect(find.byType(StatusCard), findsOneWidget);
+        final map = tester.getRect(find.byType(RouteMapCard));
+        final status = tester.getRect(find.byType(StatusCard));
+        if (size.width > 1000) {
+          expect(map.left, greaterThan(status.right));
+          expect(map.top, closeTo(status.top, 1));
+        } else {
+          expect(map.bottom, lessThan(status.top));
+        }
         final subscription = find
             .ancestor(of: find.text('Zhendong 代理'), matching: find.byType(Card))
             .first;

@@ -9,6 +9,9 @@ class AppLocalizationsJa extends AppLocalizations {
   AppLocalizationsJa([String locale = 'ja']) : super(locale);
 
   @override
+  String get panelDomainHint => '有効なドメインを入力してください（例：panel.example.com）';
+
+  @override
   String get panelChangeEndpoint => '接続先サーバーを切り替え';
 
   @override
@@ -293,6 +296,34 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get panelTokens => 'サブトークン';
+
+  @override
+  String get routeMap => 'ルートマップ';
+
+  @override
+  String get traceRoute => '経路を追跡';
+
+  @override
+  String get traceDisclosure =>
+      '端末のネットワークから出口 IP まで追跡します。公開 IP を IP.SB に送信して位置を推定します。不明な位置は空欄になります。';
+
+  @override
+  String get traceIncomplete => '出口に未到達';
+
+  @override
+  String get traceUnavailable => '追跡できません';
+
+  @override
+  String get traceEstimate => 'IP の推定位置';
+
+  @override
+  String get traceDevice => '端末';
+
+  @override
+  String get traceConnect => '接続後に追跡できます';
+
+  @override
+  String get traceNoReply => '応答なし';
 
   @override
   String get panelRegions => '地域';

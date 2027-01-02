@@ -93,6 +93,8 @@ internal class NotificationModule(
             setContentIntent(intent.toPendingIntent)
             setPriority(NotificationCompat.PRIORITY_LOW)
             setCategory(NotificationCompat.CATEGORY_SERVICE)
+            setLocalOnly(true)
+            setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             setOngoing(true)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 foregroundServiceBehavior = FOREGROUND_SERVICE_IMMEDIATE

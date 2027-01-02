@@ -2,6 +2,7 @@ part of 'panel.dart';
 
 enum _Module {
   status,
+  networkTakeover,
   subscription,
   picker,
   nodes,
@@ -9,8 +10,8 @@ enum _Module {
   mode,
   groups,
   divider,
+  routeMap,
   connections,
-  networkTakeover,
   speed,
   usage,
   trend,
@@ -21,6 +22,7 @@ enum _Module {
       this == status || this == subscription || this == divider;
 
   Glyph get glyph => switch (this) {
+    routeMap => AppGlyphs.radar,
     status => AppGlyphs.status,
     subscription => AppGlyphs.profiles,
     picker => AppGlyphs.link,
@@ -36,6 +38,7 @@ enum _Module {
   };
 
   String label(AppLocalizations l) => switch (this) {
+    routeMap => l.routeMap,
     status => l.status,
     subscription => l.subscriptionInfo,
     picker => l.panelSubProxy,
@@ -67,10 +70,11 @@ class _Layout {
     final defaults = wide
         ? _Module.values
         : const [
+            _Module.routeMap,
             _Module.status,
+            _Module.networkTakeover,
             _Module.subscription,
             _Module.picker,
-            _Module.networkTakeover,
             _Module.connections,
             _Module.speed,
             _Module.usage,
@@ -91,6 +95,13 @@ class _Layout {
       for (final name in saved) ?available.remove(name),
       ...available.values,
     ];
+    if (saved.isNotEmpty && !saved.contains(_Module.routeMap.name)) {
+      order.remove(_Module.routeMap);
+      order.insert(
+        wide ? order.indexOf(_Module.divider) + 1 : 0,
+        _Module.routeMap,
+      );
+    }
     hidden = ref.watch(appSettingProvider.select((s) => s.panelHidden));
   }
 

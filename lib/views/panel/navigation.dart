@@ -17,13 +17,32 @@ class PanelHostButton extends StatelessWidget {
   final String host;
   final ValueChanged<String>? select;
 
+  Future<void> _custom(BuildContext context) async {
+    if (!context.mounted) return;
+    final l = context.appLocalizations;
+    final value = await dialogs.showCommonDialog<String>(
+      child: InputDialog(
+        title: 'Xboard · ${l.domain}',
+        value: panelHosts.contains(host) ? '' : host,
+        hintText: 'panel.example.com',
+        keyboardType: TextInputType.url,
+        selectAll: true,
+        validator: (v) => panelDomain(v) == null ? l.panelDomainHint : null,
+      ),
+    );
+    final domain = panelDomain(value);
+    if (context.mounted && domain != null && domain != host) {
+      select?.call(domain);
+    }
+  }
+
   @override
   Widget build(BuildContext context) => PopupAnchor(
     targetBuilder: (open) => ListItem(
       onTap: select == null ? null : open,
       leading: const GlyphIcon(AppGlyphs.swap),
       title: Text(context.appLocalizations.panelChangeEndpoint),
-      subtitle: Text(host),
+      subtitle: Text(host, maxLines: 2, overflow: TextOverflow.ellipsis),
       trailing: const GlyphIcon(AppGlyphs.chevronDown, size: 18),
     ),
     popupBuilder: (_) => PopupMenu(
@@ -36,6 +55,11 @@ class PanelHostButton extends StatelessWidget {
               if (context.mounted && value != host) select?.call(value);
             },
           ),
+        PopupMenuItem(
+          label: context.appLocalizations.other,
+          checked: !panelHosts.contains(host),
+          onPressed: () => _custom(context),
+        ),
       ],
     ),
   );
@@ -180,6 +204,7 @@ class _Settings extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: 16,
             children: [
+              if (system.isDesktop) group(const [SystemProxyItem(), TUNItem()]),
               group([
                 if (!local)
                   ListItem(
@@ -207,7 +232,6 @@ class _Settings extends StatelessWidget {
                   Text(l.autoRunDesc, style: AppTextStyle.footnote.of(context)),
                 ],
               ),
-              if (system.isDesktop) group(const [SystemProxyItem(), TUNItem()]),
               group([
                 ListItem.open(
                   leading: const GlyphIcon(AppGlyphs.paintbrush),

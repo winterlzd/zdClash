@@ -9,6 +9,9 @@ class AppLocalizationsRu extends AppLocalizations {
   AppLocalizationsRu([String locale = 'ru']) : super(locale);
 
   @override
+  String get panelDomainHint => 'Введите домен, например panel.example.com';
+
+  @override
   String get panelChangeEndpoint => 'Сменить сервер сервиса';
 
   @override
@@ -301,6 +304,34 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get panelTokens => 'Доп. подписки';
+
+  @override
+  String get routeMap => 'Карта маршрута';
+
+  @override
+  String get traceRoute => 'Трассировка';
+
+  @override
+  String get traceDisclosure =>
+      'Путь до выходного IP через сеть устройства. Публичные IP отправляются в IP.SB для оценки местоположения. Неизвестные позиции остаются пустыми.';
+
+  @override
+  String get traceIncomplete => 'Выход не достигнут';
+
+  @override
+  String get traceUnavailable => 'Трассировка недоступна';
+
+  @override
+  String get traceEstimate => 'Примерное расположение IP';
+
+  @override
+  String get traceDevice => 'Устройство';
+
+  @override
+  String get traceConnect => 'Подключитесь для трассировки';
+
+  @override
+  String get traceNoReply => 'Нет ответа';
 
   @override
   String get panelRegions => 'Регионы';

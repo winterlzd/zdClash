@@ -57,6 +57,9 @@ internal class ServiceRunner(
 
     val bindingIdentity: Any? get() = bound
 
+    fun connectedService(): ManagedService? =
+        bound?.takeUnless { it.lost }?.binding?.connectedService()
+
     suspend fun retire() {
         if (bound?.lost == true) release() else stop()
     }

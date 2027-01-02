@@ -64,13 +64,36 @@ class PanelRequestFailure extends PanelFailure {
 
 const panelHosts = ['net.math-academy.top', 'net.zhendong.gay', 'net.zdk.cool'];
 
-Uri panelSubscription(String value) {
+final _domainLabel = RegExp(r'^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$');
+
+String? panelDomain(String? input) {
+  if (input == null) return null;
+  var value = input.trim().toLowerCase();
+  if (value.startsWith('https://')) value = value.substring(8);
+  if (value.endsWith('/')) value = value.substring(0, value.length - 1);
+  if (value.length > 253) return null;
+  final labels = value.split('.');
+  if (labels.length < 2 ||
+      !labels.every(_domainLabel.hasMatch) ||
+      !RegExp(r'^[a-z]').hasMatch(labels.last)) {
+    return null;
+  }
+  return value;
+}
+
+// The preset mirrors share an account system. A custom panel stands alone.
+bool _allowsHost(String candidate, String? endpoint) =>
+    endpoint == null || panelHosts.contains(endpoint)
+    ? panelHosts.contains(candidate)
+    : candidate == endpoint && panelDomain(candidate) == candidate;
+
+Uri panelSubscription(String value, {String? endpoint}) {
   final uri = Uri.tryParse(value);
   if (uri == null ||
       uri.scheme != 'https' ||
       uri.port != 443 ||
       uri.userInfo.isNotEmpty ||
-      !panelHosts.contains(uri.host) ||
+      !_allowsHost(uri.host, endpoint) ||
       uri.path.length < 2 ||
       uri.hasFragment) {
     throw const PanelFailure();
@@ -96,7 +119,7 @@ class PanelSession {
 
   String encode() => jsonEncode([host, authorization, ?marker, ?subId]);
 
-  static PanelSession? decode(String? value) {
+  static PanelSession? decode(String? value, {String? endpoint}) {
     if (value == null) return null;
     try {
       final data = jsonDecode(value);
@@ -106,7 +129,7 @@ class PanelSession {
       if (subId != null && subId <= 0) return null;
       if (data
           case [final String host, final String cookies, final String marker]
-          when panelHosts.contains(host) &&
+          when _allowsHost(host, endpoint) &&
               cookies.isNotEmpty &&
               marker.isNotEmpty) {
         return PanelSession(host, cookies, marker: marker, subId: subId);
@@ -114,7 +137,7 @@ class PanelSession {
       if (data case [
         final String host,
         final String auth,
-      ] when panelHosts.contains(host) && auth.trim().isNotEmpty) {
+      ] when _allowsHost(host, endpoint) && auth.trim().isNotEmpty) {
         return PanelSession(host, auth, subId: subId);
       }
     } on FormatException {
@@ -151,8 +174,9 @@ class Xboard {
   String get host => session?.host ?? _preferredHost;
 
   void selectHost(String value) {
-    if (!panelHosts.contains(value)) throw const PanelFailure();
-    _preferredHost = value;
+    final domain = panelDomain(value);
+    if (domain == null) throw const PanelFailure();
+    _preferredHost = domain;
   }
 
   void close() => _http.close(force: true);
@@ -234,11 +258,13 @@ class Xboard {
   }) async {
     final current = session;
     if (!guest && current == null) throw const PanelExpired();
-    final preferred = pinnedHost ?? subscription?.host ?? host;
-    if (!panelHosts.contains(preferred)) throw const PanelFailure();
+    final endpoint = host;
+    final preferred = pinnedHost ?? subscription?.host ?? endpoint;
+    if (!_allowsHost(preferred, endpoint)) throw const PanelFailure();
     final verb = method ?? (body == null ? 'GET' : 'POST');
     // A timed out checkout, transfer or ticket may already have succeeded.
     final retry =
+        panelHosts.contains(preferred) &&
         pinnedHost == null &&
         (path == '/api/v1/passport/auth/login' ||
             path == '/api/v1/passport/passkey/login/options' ||
@@ -248,7 +274,7 @@ class Xboard {
                 !path.endsWith('/invite/save')));
     PanelRequestFailure? lastFailure;
     for (final server in {preferred, if (retry) ...panelHosts}) {
-      if (current != session) throw const PanelExpired();
+      if (current != session || host != endpoint) throw const PanelExpired();
       final uri =
           subscription?.replace(host: server) ?? Uri.https(server, path, query);
       try {
@@ -278,7 +304,7 @@ class Xboard {
                 : ResponseType.plain,
           ),
         );
-        if (current != session) throw const PanelExpired();
+        if (current != session || host != endpoint) throw const PanelExpired();
         final code = response.statusCode!;
         if (code >= 500 || (code >= 300 && code < 400)) {
           lastFailure = PanelRequestFailure(
@@ -363,7 +389,7 @@ class Xboard {
       (await request(endpoint, query: query))['data'];
 
   Future<Uint8List> download(Uri source) async {
-    final uri = panelSubscription(source.toString());
+    final uri = panelSubscription(source.toString(), endpoint: host);
     final response = await _request(
       '',
       subscription: uri.replace(

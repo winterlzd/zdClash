@@ -9,6 +9,10 @@ class SystemAction extends _$SystemAction {
   @override
   void build() {}
 
+  Future<bool> protectTraceSocket(int fd) async =>
+      await app?.methodChannel.invokeMethod<bool>('protectTraceSocket', fd) ==
+      true;
+
   Future<List<Package>> getPackages() async {
     final packages = await app?.getPackages() ?? [];
     if (!listEquals(packages, ref.read(packagesProvider))) {

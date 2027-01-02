@@ -2,8 +2,27 @@ part of 'panel.dart';
 
 const _dashboardGap = 14.0;
 
+class _RouteMonitor extends ConsumerWidget {
+  const _RouteMonitor({required this.wide, required this.child});
+  final bool wide;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final key = '${_Layout._prefix(wide)}${_Module.routeMap.name}';
+    final hidden = ref.watch(
+      appSettingProvider.select((s) => s.panelHidden.contains(key)),
+    );
+    if (!hidden) {
+      ref.watch(routeSessionProvider.select((_) => true));
+    }
+    return child;
+  }
+}
+
 class _Dashboard extends ConsumerWidget {
   const _Dashboard({
+    required this.host,
     required this.wide,
     required this.editing,
     required this.onDone,
@@ -13,6 +32,7 @@ class _Dashboard extends ConsumerWidget {
   });
   final bool wide;
   final bool editing;
+  final String host;
   final VoidCallback onDone;
   final ValueChanged<int?>? select;
   final PanelAccount account;
@@ -28,7 +48,11 @@ class _Dashboard extends ConsumerWidget {
         final l = context.appLocalizations;
         final overview = account.overview == null ? null : snapshot.data;
         final cards = <_Module, Widget>{
-          _Module.subscription: _Subscription(account: account, go: go),
+          _Module.subscription: _Subscription(
+            account: account,
+            go: go,
+            title: panelHosts.contains(host) ? l.panelDashboardName : host,
+          ),
           if (account.subscriptions case final subscriptions?)
             _Module.picker: _SubscriptionPicker(
               subscriptions: subscriptions,
@@ -36,6 +60,27 @@ class _Dashboard extends ConsumerWidget {
               manage: () => go(_Page.profile),
             ),
           if (ready) ...{
+            _Module.routeMap: RouteMapCard(
+              editing: editing,
+              fade: !wide && layout.order.first == _Module.routeMap,
+              includeOverview: account.subscriptions?.id == null,
+              hints: {
+                for (final node in overview?.nodes ?? const <PanelData>[])
+                  if (node['name'] case final String name)
+                    name.trim(): [
+                      if (node['country_code'] case final String code) code,
+                      if (node['region_code'] case final String code) code,
+                      if (node['tags'] case final List tags)
+                        ...tags.whereType<String>(),
+                    ],
+              },
+              badges: {
+                for (final row in panelRows(
+                  account.subscriptions?.token?['region_badges'],
+                ))
+                  '${row['code']}'.toUpperCase(),
+              },
+            ),
             _Module.status: const StatusCard(),
             if (system.isDesktop)
               _Module.networkTakeover: const _NetworkTakeover(),
@@ -55,13 +100,16 @@ class _Dashboard extends ConsumerWidget {
             _Module.tokens: overview._summary(l, go, account.stats),
           },
         };
-        return _cards(
-          context,
-          ref,
-          layout,
-          cards,
-          snapshot.connectionState == ConnectionState.waiting &&
-              overview == null,
+        return LayoutBuilder(
+          builder: (context, box) => _cards(
+            context,
+            box.maxHeight,
+            ref,
+            layout,
+            cards,
+            snapshot.connectionState == ConnectionState.waiting &&
+                overview == null,
+          ),
         );
       },
     );
@@ -69,6 +117,7 @@ class _Dashboard extends ConsumerWidget {
 
   Widget _cards(
     BuildContext context,
+    double height,
     WidgetRef ref,
     _Layout layout,
     Map<_Module, Widget> cards,
@@ -86,6 +135,17 @@ class _Dashboard extends ConsumerWidget {
     if (!columns) visible.remove(_Module.divider);
     final l = context.appLocalizations;
     final padding = EdgeInsets.fromLTRB(16, 10, 16, 24 + context.bottomInset);
+    final firstPage =
+        !wide &&
+        !editing &&
+        visible.length > 2 &&
+        visible[0] == _Module.routeMap &&
+        visible[1] == _Module.status;
+    final controls = firstPage && visible[2] == _Module.networkTakeover;
+    final leading = firstPage
+        ? visible.take(controls ? 3 : 2).toList()
+        : const <_Module>[];
+    if (firstPage) visible.removeRange(0, leading.length);
     return SingleChildScrollView(
       padding:
           padding - DashboardEditBadge.room.resolve(Directionality.of(context)),
@@ -98,6 +158,31 @@ class _Dashboard extends ConsumerWidget {
             spacing: 12,
             children: [
               if (loading) const LinearProgressIndicator(),
+              if (firstPage)
+                Padding(
+                  padding: DashboardEditBadge.room,
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      minHeight: math.max(0, height - padding.vertical),
+                    ),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      spacing: _dashboardGap,
+                      children: [
+                        for (final item in leading)
+                          RepaintBoundary(child: cards[item]),
+                        Center(
+                          child: GlyphIcon(
+                            AppGlyphs.chevronDown,
+                            size: 18,
+                            color: context.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
               DashboardCardFlow<_Module>(
                 key: ValueKey(wide),
                 widgets: visible,
@@ -204,7 +289,12 @@ class _SubscriptionPicker extends StatelessWidget {
 }
 
 class _Subscription extends StatelessWidget {
-  const _Subscription({required this.account, required this.go});
+  const _Subscription({
+    required this.account,
+    required this.go,
+    required this.title,
+  });
+  final String title;
   final PanelAccount account;
   final _Go go;
 
@@ -214,7 +304,7 @@ class _Subscription extends StatelessWidget {
     if (account.localProfile case final profile?) {
       final expiry = profile.subscriptionInfo?.expire ?? 0;
       return _Box(
-        l.panelDashboardName,
+        title,
         detail: [
           l.local,
           if (profile.lastUpdateDate case final updated?)
@@ -237,10 +327,7 @@ class _Subscription extends StatelessWidget {
         spacing: 8,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            l.panelDashboardName,
-            style: AppTextStyle.title2.of(context, emphasized: true),
-          ),
+          Text(title, style: AppTextStyle.title2.of(context, emphasized: true)),
           Text(
             account.email,
             style: AppTextStyle.subheadline

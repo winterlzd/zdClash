@@ -9,7 +9,7 @@ abstract final class PanelStorage {
   static const _hostKey = 'zd.panel.host';
 
   static Future<PanelSession?> session() async =>
-      PanelSession.decode(await _vault.read(key: _key));
+      PanelSession.decode(await _vault.read(key: _key), endpoint: await host());
   static Future<void> save(PanelSession session) =>
       _vault.write(key: _key, value: session.encode());
   static Future<void> clear() => _vault.delete(key: _key);

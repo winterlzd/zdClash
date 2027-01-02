@@ -9,6 +9,10 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get panelDomainHint =>
+      'Enter a valid domain, such as panel.example.com';
+
+  @override
   String get panelChangeEndpoint => 'Switch service endpoint';
 
   @override
@@ -302,6 +306,34 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get panelTokens => 'Sub-subscriptions';
+
+  @override
+  String get routeMap => 'Route map';
+
+  @override
+  String get traceRoute => 'Trace route';
+
+  @override
+  String get traceDisclosure =>
+      'Trace to the observed exit IP over the device network. Public hop addresses are sent to IP.SB for approximate locations. Missing hops stay unlocated.';
+
+  @override
+  String get traceIncomplete => 'Exit not reached';
+
+  @override
+  String get traceUnavailable => 'Trace unavailable';
+
+  @override
+  String get traceEstimate => 'Approximate IP locations';
+
+  @override
+  String get traceDevice => 'Device';
+
+  @override
+  String get traceConnect => 'Connect to trace the exit';
+
+  @override
+  String get traceNoReply => 'No reply';
 
   @override
   String get panelRegions => 'Regions';

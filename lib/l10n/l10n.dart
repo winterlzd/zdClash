@@ -105,6 +105,12 @@ abstract class AppLocalizations {
     Locale('zh'),
   ];
 
+  /// No description provided for @panelDomainHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a valid domain, such as panel.example.com'**
+  String get panelDomainHint;
+
   /// No description provided for @panelChangeEndpoint.
   ///
   /// In en, this message translates to:
@@ -662,6 +668,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Sub-subscriptions'**
   String get panelTokens;
+
+  /// No description provided for @routeMap.
+  ///
+  /// In en, this message translates to:
+  /// **'Route map'**
+  String get routeMap;
+
+  /// No description provided for @traceRoute.
+  ///
+  /// In en, this message translates to:
+  /// **'Trace route'**
+  String get traceRoute;
+
+  /// No description provided for @traceDisclosure.
+  ///
+  /// In en, this message translates to:
+  /// **'Trace to the observed exit IP over the device network. Public hop addresses are sent to IP.SB for approximate locations. Missing hops stay unlocated.'**
+  String get traceDisclosure;
+
+  /// No description provided for @traceIncomplete.
+  ///
+  /// In en, this message translates to:
+  /// **'Exit not reached'**
+  String get traceIncomplete;
+
+  /// No description provided for @traceUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Trace unavailable'**
+  String get traceUnavailable;
+
+  /// No description provided for @traceEstimate.
+  ///
+  /// In en, this message translates to:
+  /// **'Approximate IP locations'**
+  String get traceEstimate;
+
+  /// No description provided for @traceDevice.
+  ///
+  /// In en, this message translates to:
+  /// **'Device'**
+  String get traceDevice;
+
+  /// No description provided for @traceConnect.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect to trace the exit'**
+  String get traceConnect;
+
+  /// No description provided for @traceNoReply.
+  ///
+  /// In en, this message translates to:
+  /// **'No reply'**
+  String get traceNoReply;
 
   /// No description provided for @panelRegions.
   ///

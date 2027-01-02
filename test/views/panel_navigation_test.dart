@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:fl_clash/common/xboard.dart';
 import 'package:fl_clash/enum/enum.dart';
+import 'package:fl_clash/features/route_map/route_map_card.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
@@ -224,11 +225,13 @@ void main() {
       expect(find.byType(SortHandle), findsNothing);
       expect(subscription, findsOneWidget);
       expect(find.byTooltip('移除 订阅信息'), findsNothing);
+      final map = find.byType(RouteMapCard);
       final start = tester.getCenter(status);
       final destination = wide
           ? tester.getRect(connections).topCenter +
                 Offset(0, tester.getSize(status).height / 2)
-          : start + Offset(0, tester.getSize(subscription).height + 14);
+          : tester.getRect(map).topCenter +
+                Offset(0, tester.getSize(status).height / 2);
       final drag = await tester.startGesture(
         start,
         kind: wide ? PointerDeviceKind.mouse : PointerDeviceKind.touch,
@@ -246,10 +249,7 @@ void main() {
           greaterThan(tester.getCenter(subscription).dx),
         );
       } else {
-        expect(
-          tester.getCenter(status).dy,
-          greaterThan(tester.getCenter(subscription).dy),
-        );
+        expect(tester.getCenter(status).dy, lessThan(tester.getCenter(map).dy));
       }
       final remove = find.byTooltip('移除 实时连接');
       await tester.ensureVisible(remove);
@@ -259,7 +259,7 @@ void main() {
       final s = container.read(appSettingProvider);
       expect(
         (wide ? s.panelDesktopOrder : s.panelMobileOrder).first,
-        'subscription',
+        wide ? 'networkTakeover' : 'status',
       );
       expect(wide ? s.panelMobileOrder : s.panelDesktopOrder, isEmpty);
       expect(s.panelHidden, hasLength(1));
@@ -575,14 +575,20 @@ class _PanelHarness {
         await press(tester, '设置');
         expect(find.text(panelHosts.first), findsOneWidget);
         await press(tester, '切换服务端点');
-        await press(tester, 'net.zhendong.gay');
+        await press(tester, '其他');
+        final field = find.descendant(
+          of: find.byType(InputDialog),
+          matching: find.byType(EditableText),
+        );
+        await tester.enterText(field, 'https://Panel.Example.org/');
+        await press(tester, '提交');
         expect(api.session, isNotNull);
         await press(tester, '确定');
         expect(find.byType(PanelLogin), findsOneWidget);
         expect(api.session, isNull);
-        expect(api.host, 'net.zhendong.gay');
+        expect(api.host, 'panel.example.org');
         expect(await const FlutterSecureStorage().readAll(), {
-          'zd.panel.host': 'net.zhendong.gay',
+          'zd.panel.host': 'panel.example.org',
         });
       },
     );
