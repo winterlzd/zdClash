@@ -209,6 +209,7 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     final container = ProviderContainer(
       overrides: [
+        sourcePreviewProvider.overrideWith((_, _) async => null),
         profilesProvider.overrideWith(TestProfiles.new),
         setupActionProvider.overrideWith(_PanelSetup.new),
       ],
